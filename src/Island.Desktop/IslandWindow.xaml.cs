@@ -46,9 +46,6 @@ internal partial class IslandWindow : Window
     {
         InitializeComponent();
         SetResourceReference(SurfaceProperty, "Island.Surface");
-
-        // A click on a control would otherwise make Island the active window. The Tasks window is for the keyboard.
-        PreviewGotKeyboardFocus += (_, e) => e.Handled = true;
     }
 
     /// <summary>Assistive technology asks to open (true) or close the card.</summary>

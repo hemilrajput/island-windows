@@ -28,7 +28,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-20 Codex | Parser and fixtures only. Disabled in the app: no installed version has been verified. |
 | I-21 Claude Code | Connected with approval and run in six real one-shot sessions. A real permission prompt, tool denial, interrupt and API failure are not tested. |
 | I-22 Adapter controls | `island claude` previews, connects and disconnects. No version check yet, Settings shows when Claude Code last reported since Island started, not whether its hooks are installed. |
-| I-23 Performance | Script and results below. Idle with Claude Code off and launch after sign-in still open. |
+| I-23 Performance | Script and results below, measured before the redesign. Launch after sign-in still open. |
 | I-24 Packaging | Unsigned private package with install, upgrade, rollback and uninstall scripts, and optional start at sign-in. Tested in a temporary folder on this PC only: no clean PC, no real sign-in and no emergency recovery test. |
 | I-25, I-26 | Not started. |
 | I-27 Now playing | Implemented and unit-tested. The open card has not been checked in the real app with a player. |
@@ -69,7 +69,7 @@ Commit 4de516b, with a follow-up from a code review. Each new test in 4de516b wa
 | 4 Obsolete waiting alerts | The timeline in the issue, second wait, display loss, late receipt. | - |
 | 5 Idle task lists | No timer, rows or source checks with 50 finished tasks and no open list. | - |
 | 6 Claude Code status | Off, unavailable, listening and received, through a second enablement. | - |
-| 7 Measurements | Script validates counters, saves samples and checks the display of each alert. Tried with a 260 DIP width. | Idle with Claude Code off. 150% scaling is not available here: this PC uses 125%. |
+| 7 Measurements | Script validates counters, saves samples and checks the display of each alert. Tried with a 260 DIP width. | 150% scaling is not available here: this PC uses 125%. |
 
 ## Performance
 
@@ -80,7 +80,8 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 | Idle CPU, whole machine, before the issue #1 changes | under 0.5% | mean 0.065%, highest second 2.3%, 600 samples |
 | Idle with motion (fc54ef1), Claude Code on, 2 runs of 600 samples | under 0.5% | mean 0.135% and 0.021%, p95 0.39% and 0.19%, highest second 9.4%. Builds and other work ran during the first. A third run was stopped when Windows ran low on memory |
 | Idle, Claude Code on, 3 runs of 600 samples (5494832) | under 0.5% | mean 0.097%, 0.081% and 0.082%, p95 0.39%, 0.20% and 0.39%, highest second 8.2%. Builds ran on the PC at the same time |
-| Private working set, those three runs | under 120 MiB | median 62, 49 and 53 MiB, peak 85 MiB. Handles rose within a run, by up to 85, but did not build up from one run to the next |
+| Idle, Claude Code off, 3 runs of 600 samples (5494832) | under 0.5% | mean 0.010%, 0.101% and 0.014%, p95 0%, 0.39% and 0%, highest second 10.2%. Private working set p95 49, 52 and 63 MiB, peak 67 MiB. Builds ran on the PC at the same time |
+| Private working set, the three runs with Claude Code on | under 120 MiB | median 62, 49 and 53 MiB, peak 85 MiB. Handles rose within a run, by up to 85, but did not build up from one run to the next |
 | Private working set, the two fc54ef1 runs | under 120 MiB | median 64 and 58 MiB, peak 79 MiB |
 | Private working set, first run above | under 120 MiB | median 47 MiB, peak 55 MiB |
 | Warm launch, five times | 2 s | median 0.84 s, slowest 0.98 s. An earlier set had one at 2.06 s |
@@ -94,12 +95,13 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 
 ## Everyday island (M6)
 
+- Real app, Release build, two displays, top-edge shape with the frosted surface: an accessibility client opened the card, pressed the Controls tab and closed it. The card and the controls page drew correctly in pictures of Island's own window. With the current Windows client, Island never became the active window, also with the default look. With the older .NET client it did become active when the card opened. The cause is probably that client, but this is not proven. A real mouse click has not been tested.
 - Real app, Debug build: the mute shortcut message muted the one microphone, both islands showed the sign, and one click on the sign turned it back on. Starting Island and using the shortcut did not take focus. With music playing, islands that show counts only did not name the song.
 - Island's own code on this PC's hardware, outside the app: volume, sound on and off, power plan, and brightness on both the laptop and the monitor. Changes made in Windows were followed too. Everything was put back to its earlier value.
 - That run found that laptop brightness could be read only once per process. Fixed, with a regression test.
 - Package: install, upgrade, rollback and uninstall in a temporary folder. Uninstall removed only Island's own shortcut, sign-in entry and hooks, and kept the settings.
 - The redesigned card, Tasks window and Settings were inspected as pictures drawn by the app's own windows with made-up content: dark, light and the high contrast palette, at full and narrow width, and Settings at double text size. Tests check that each page is exactly as tall as its content.
-- The top-edge shape and the frosted surface were inspected the same way over four made-up wallpapers, dark and light. They have no switch in Settings yet and have not been seen on a real desktop.
+- The top-edge shape and the frosted surface were inspected the same way over four made-up wallpapers, dark and light. They have no switch in Settings yet.
 - Still weak in those pictures: at double text size, section headings and small descriptions in Settings keep their size. At 280 DIPs wide, long song titles are cut early.
 - A window that was created while the islands were hidden, for example by docking while locked, leaves two drawing objects behind when it closes. This is older than the redesign and closing it differently did not help. Windows allows 10,000 per program.
 - Known problem: clicking the island through an accessibility tool makes Island the active window. A click with a real mouse has not been checked.
