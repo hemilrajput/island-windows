@@ -162,6 +162,7 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 
 - The Home page on the desktop of each display. Setting: `desktopWidget`.
 - Tests: the place in every corner at 100% and 150% with a negative work area, displays without room, one widget for each display with its own privacy, lock, Hide all, a removed display, no measuring and no clock while covered, and its place right above the real desktop and below other windows. Pictures were reviewed in black, dark and light.
+- In the running app both displays, at 125% and 100%, had theirs in the chosen corner. Once settled, Island used less than 1% of one core with both on, and 121 MB.
 - Not run: "Show desktop" (Windows key and D), a click on the wallpaper with other windows open, desktop icons under the widget, 150% on hardware.
 
 ## Own websites
