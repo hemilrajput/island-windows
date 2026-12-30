@@ -50,6 +50,40 @@ public class DesktopLifecycleTests
         Assert.Null(OverlayWindow.GetBounds(survivor));
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // Such as docking while the session is locked.
+    public void Twenty_reconnects_release_their_window_and_drawing_objects(bool shown) => OnDispatcher(() =>
+    {
+        using var hub = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
+        using var windows = new WindowCoordinator(hub);
+        long generation = 0;
+        windows.SetReliable(shown);
+        Reconnect(5); // Fill the framework's own caches first.
+        (uint User, uint Drawing) before = Count();
+        Reconnect(20);
+        (uint User, uint Drawing) after = Count();
+        Assert.Equal(2, windows.HostCount);
+        Assert.InRange((int)after.User - (int)before.User, -100, 5);
+        Assert.InRange((int)after.Drawing - (int)before.Drawing, -100, 5);
+
+        void Reconnect(int times)
+        {
+            for (int i = 0; i < times; i++)
+            {
+                windows.Apply(new Topology(++generation, [A]), IslandSettings.Default);
+                windows.Apply(new Topology(++generation, [A, B]), IslandSettings.Default);
+            }
+
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+
+        static (uint, uint) Count() => (GetGuiResources(-1, 1), GetGuiResources(-1, 0));
+    });
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetGuiResources(nint process, uint kind);
+
     [Fact]
     public void Reapplying_a_snapshot_keeps_the_same_windows() => OnDispatcher(() =>
     {

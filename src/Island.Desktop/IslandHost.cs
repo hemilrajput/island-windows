@@ -52,7 +52,6 @@ internal sealed class IslandHost : IDisposable
         try
         {
             OverlayWindow.MakePassive(Handle);
-            Place();
         }
         catch
         {
@@ -81,7 +80,6 @@ internal sealed class IslandHost : IDisposable
         _surface = surface;
         _display = display;
         ApplyView(settings);
-        Place();
         ApplyVisibility();
     }
 
@@ -212,6 +210,12 @@ internal sealed class IslandHost : IDisposable
             return;
         }
 
+        // Resizing a transparent window that was never shown leaks GDI objects, so wait until it is needed.
+        if (!_requestedVisible)
+        {
+            return;
+        }
+
         // The first move puts the HWND on its monitor. Its own DPI then decides the final rectangle.
         MoveIfNeeded(target.Value);
         int dpi = OverlayWindow.GetDpi(Handle);
@@ -246,6 +250,7 @@ internal sealed class IslandHost : IDisposable
 
     private void ApplyVisibility()
     {
+        Place(); // Does nothing to the window unless it should be visible.
         if (_requestedVisible && _hasRoom)
         {
             _window.Show();
