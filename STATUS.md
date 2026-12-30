@@ -134,9 +134,11 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - New slate colours, a Home page, a sound wave, clipboard cards and a resting island with battery, time and network, after a concept picture supplied by the user. Icons, code and wording are our own.
 - Drawn off screen with made-up content and reviewed: every page attached at 460 DIPs in dark, light and the high contrast palette, Home at 280, the floating card in dark, and the resting island from 120 to 240 DIPs.
 - Island's own code on this PC, outside the app: battery, network, processor, memory, graphics and drive space gave believable values, about 1 ms for each reading. Windows gives the temperature only to administrators here, so the drive is shown instead.
+- Real app, Release build of `f38f07d`, attached and frosted, two unsaved displays at 125% and 100%: Home opened on both, and Time, Shelf, Controls and Tasks on the first, through assistive technology. All drew correctly, the active window never changed, and no names were shown.
+- Same run, whole machine, single short samples: 0.013% CPU over 15 s with Home open on each display, 0.000% over 15 s at rest. Private memory 92 to 121 MiB, so it can pass the 120 MiB goal. After a start, Island is busy for about 35 s, up to 5.7% in one 5 s sample. The cause was not examined, nor whether earlier builds did the same.
 - One layout test, `New_pages_fit_and_every_tab_can_be_hit`, failed once and then passed in 24 further runs, alone, in its group and under load. The cause is unknown. The check now reports the page and its height.
 - Known limits: at 168 DIPs the sound wave does not fit beside battery, time and network. It fits from about 200. At 280 DIPs long task and event names are cut, and Home scrolls on a display with counts only.
-- Not run: the wave with real music, temperature on a PC that offers it, a PC without a battery, Narrator, 200% text, high contrast switched on in Windows, performance with Home open.
+- Not run: the wave with real music, temperature on a PC that offers it, a PC without a battery, Narrator, 200% text, high contrast switched on in Windows, the Clipboard page in the running app, the full performance plan.
 
 ## Issue #2, part 1
 
