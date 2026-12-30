@@ -25,6 +25,9 @@ public sealed record Surface(
     bool IdentityConfirmed,
     DisplayIdentity? Identity = null)
 {
+    /// <summary>Saving this display would be enough to recognise it reliably.</summary>
+    public bool CanConfirm { get; init; }
+
     /// <summary>Clones and unrecognised displays can never show details, whatever their settings say.</summary>
     public bool MustBeGeneric => IsClone || !IdentityConfirmed || Profile is null;
 }

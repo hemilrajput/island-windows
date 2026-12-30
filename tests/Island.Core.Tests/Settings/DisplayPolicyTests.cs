@@ -1,5 +1,6 @@
 using Island.Core.Displays;
 using Island.Core.Geometry;
+using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tests.Displays;
 
@@ -44,6 +45,41 @@ public class DisplayPolicyTests
         Surface unknown = Match(Saved, Laptop, Desk with { Identity = new("other", "model-c") }).Screens[1];
         Assert.True(unknown.MustBeGeneric);
         Assert.Equal(PrivacyLevel.Generic, DisplayPolicy.Resolve(unknown, Saved).Privacy);
+    }
+
+    [Fact]
+    public void Every_restriction_has_its_own_reason_and_message()
+    {
+        Assert.Equal(PrivacyReason.None, Reason(Saved, Laptop));
+        Assert.Equal(PrivacyReason.Unsaved, Reason(IslandSettings.Default, Laptop));
+        // Saving alone reveals nothing.
+        Assert.Equal(PrivacyReason.CountsOnly, Reason(
+            SettingsEditor.AddProfile(IslandSettings.Default, LaptopIdentity, LaptopId, "Laptop"), Laptop));
+        Assert.Equal(PrivacyReason.Mirrored, Reason(Saved, Laptop with { IsClone = true }));
+        Assert.Equal(PrivacyReason.Unverified, Reason(Saved, Laptop with { Identity = null }));
+        Assert.Equal(PrivacyReason.Unverified, DisplayPolicy.Resolve(
+            DisplayPolicy.MatchProfiles(new Topology(1, [Laptop]) { Complete = false }, Saved).Screens[0], Saved).Reason);
+        // Saving would not help when two displays cannot be told apart, so it is not suggested.
+        Assert.Equal(PrivacyReason.Unverified, Reason(
+            IslandSettings.Default, Laptop, Desk with { Identity = DeskIdentity with { Model = "model-a" } }));
+
+        string[] messages = [.. Enum.GetValues<PrivacyReason>().Select(PrivacyText.Message)];
+        Assert.Equal(messages.Length, messages.Distinct().Count());
+
+        static PrivacyReason Reason(IslandSettings settings, params Surface[] screens) =>
+            DisplayPolicy.Resolve(Match(settings, screens).Screens[0], settings).Reason;
+    }
+
+    [Fact]
+    public void Personal_display_is_offered_only_while_it_may_show_details()
+    {
+        IslandSettings deskOff = SettingsEditor.UpdateProfile(Saved, DeskId, p => p with { Overrides = new() });
+        Topology both = Match(deskOff, Laptop, Desk);
+        Assert.Equal(Laptop.Id, WindowPrivacy.FindPersonal(both, deskOff, Desk.Id)?.Id);
+        Assert.Null(WindowPrivacy.FindPersonal(both, deskOff, Laptop.Id)); // Never the one asking.
+        Assert.Null(WindowPrivacy.FindPersonal(Match(deskOff, Desk), deskOff, Desk.Id));
+        IslandSettings disabled = SettingsEditor.UpdateProfile(deskOff, LaptopId, p => p with { Enabled = false });
+        Assert.Null(WindowPrivacy.FindPersonal(Match(disabled, Laptop, Desk), disabled, Desk.Id));
     }
 
     [Fact]

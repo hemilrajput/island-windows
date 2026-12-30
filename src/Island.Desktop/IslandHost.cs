@@ -29,6 +29,7 @@ internal sealed class IslandHost : IDisposable
     private IslandView _view;
     private TaskItem? _alert;
     private bool _redacted;
+    private bool _personalAvailable;
     private bool _requestedVisible;
     private bool _motion;
     private bool _hasRoom;
@@ -51,6 +52,7 @@ internal sealed class IslandHost : IDisposable
         _window.MouseLeave += OnMouseLeave;
         _window.MouseLeftButtonUp += OnClick;
         _window.Tasks.SettingsRequested += OnSettings;
+        _window.Tasks.PersonalRequested += OnPersonal;
         try
         {
             OverlayWindow.MakePassive(Handle);
@@ -66,6 +68,8 @@ internal sealed class IslandHost : IDisposable
     public event Action<IslandHost, bool>? ExpandRequested;
 
     public event Action<IslandHost>? SettingsRequested;
+
+    public event Action<IslandHost>? PersonalRequested;
 
     public event Action<IslandHost>? CollapseRequested;
 
@@ -87,9 +91,26 @@ internal sealed class IslandHost : IDisposable
         ApplyVisibility();
     }
 
-    private PrivacyLevel Privacy => _redacted ? PrivacyLevel.Generic : _display.Privacy;
+    private PrivacyReason Reason => _redacted ? PrivacyReason.Unverified : _display.Reason;
 
-    public void RefreshTasks() => _window.SetTasks(_tasks, _tasks.Snapshot, Privacy);
+    private PrivacyLevel Privacy => Reason == PrivacyReason.None ? PrivacyLevel.Details : PrivacyLevel.Generic;
+
+    private bool OffersPersonal => _personalAvailable && !_redacted && Reason != PrivacyReason.None;
+
+    public void RefreshTasks() => _window.SetTasks(_tasks, _tasks.Snapshot, Reason, OffersPersonal);
+
+    /// <summary>Whether another display may show the details withheld here.</summary>
+    public void SetPersonalAvailable(bool available)
+    {
+        if (_personalAvailable != available)
+        {
+            _personalAvailable = available;
+            RefreshTasks();
+            Place(); // The offer needs its own row.
+        }
+    }
+
+    public void Explain(string text) => _window.Tasks.Explain(text);
 
     /// <summary>Withholds details while a display change is unconfirmed.</summary>
     public void SetRedacted(bool redacted)
@@ -171,8 +192,10 @@ internal sealed class IslandHost : IDisposable
         _window.MouseLeave -= OnMouseLeave;
         _window.MouseLeftButtonUp -= OnClick;
         _window.Tasks.SettingsRequested -= OnSettings;
+        _window.Tasks.PersonalRequested -= OnPersonal;
         ExpandRequested = null;
         SettingsRequested = null;
+        PersonalRequested = null;
         CollapseRequested = null;
         _source.RemoveHook(OnMessage);
         _window.Close();
@@ -266,7 +289,7 @@ internal sealed class IslandHost : IDisposable
 
     private PixelRect? Bounds(IslandView view, int dpi) => PlacementPolicy.CalculateBounds(_surface.Work, dpi, view switch
     {
-        IslandView.Expanded => _display.Expanded(Privacy),
+        IslandView.Expanded => _display.Expanded(Privacy, OffersPersonal),
         IslandView.Banner => _display.Banner,
         _ => _display.Compact,
     });
@@ -356,6 +379,8 @@ internal sealed class IslandHost : IDisposable
     }
 
     private void OnSettings() => SettingsRequested?.Invoke(this);
+
+    private void OnPersonal() => PersonalRequested?.Invoke(this);
 
     private void OnClick(object sender, MouseButtonEventArgs e) => ExpandRequested?.Invoke(this, true);
 

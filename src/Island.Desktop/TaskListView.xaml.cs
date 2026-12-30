@@ -32,7 +32,7 @@ internal partial class TaskListView : UserControl
             if (_hub is { } hub && Window.GetWindow(this)?.WindowState != WindowState.Minimized)
             {
                 Refreshes++;
-                Update(hub, hub.Snapshot, PrivacyLevel.Details);
+                Update(hub, hub.Snapshot, PrivacyReason.None);
             }
         };
         IsVisibleChanged += (_, _) => ScheduleAges();
@@ -40,6 +40,9 @@ internal partial class TaskListView : UserControl
 
     /// <summary>The button only appears where a subscriber can open the settings.</summary>
     public event Action? SettingsRequested;
+
+    /// <summary>Asks to show the tasks on a display that allows details.</summary>
+    public event Action? PersonalRequested;
 
     /// <summary>Row refreshes caused only by the passing of time.</summary>
     internal int Refreshes { get; private set; }
@@ -56,14 +59,20 @@ internal partial class TaskListView : UserControl
 
     private void ScheduleAges() => _ages.IsEnabled = IsVisible && _rows.Count > 0;
 
-    public void Update(TaskHub hub, TaskSnapshot snapshot, PrivacyLevel privacy)
+    /// <summary>Replaces the reason until the next update.</summary>
+    public void Explain(string text) => Reason.Text = text;
+
+    public void Update(TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false)
     {
         _hub = hub;
-        bool details = privacy == PrivacyLevel.Details;
+        bool details = reason == PrivacyReason.None;
         IslandStatus status = snapshot.Status;
-        Counts.Text = $"Active: {status.Active}\nWaiting for you: {status.Waiting}\nUnread: {status.Unread}\nDetails are hidden on this display.";
-        Counts.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
-        ChooseButton.Visibility = details || SettingsRequested is null ? Visibility.Collapsed : Visibility.Visible;
+        Counts.Text = $"{status.Active} active · {status.Waiting} waiting for you";
+        Reason.Text = PrivacyText.Message(reason);
+        ChooseButton.Content = PrivacyText.Action(reason);
+        ChooseButton.Visibility = SettingsRequested is null ? Visibility.Collapsed : Visibility.Visible;
+        PersonalButton.Visibility = offersPersonal ? Visibility.Visible : Visibility.Collapsed;
+        Restricted.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
         Empty.Visibility = details && snapshot.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!details)
         {
@@ -116,6 +125,8 @@ internal partial class TaskListView : UserControl
     }
 
     private void OnChoose(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+
+    private void OnPersonal(object sender, RoutedEventArgs e) => PersonalRequested?.Invoke();
 
     private void OnAction(object sender, RoutedEventArgs e)
     {

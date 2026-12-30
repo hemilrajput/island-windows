@@ -25,7 +25,7 @@ internal partial class IslandWindow : Window
 
     public IslandWindow() => InitializeComponent();
 
-    public void SetTasks(TaskHub hub, TaskSnapshot snapshot, PrivacyLevel privacy)
+    public void SetTasks(TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false)
     {
         IslandStatus status = snapshot.Status;
         string text = status.GenericText; // Too narrow for project names, so always neutral.
@@ -36,10 +36,10 @@ internal partial class IslandWindow : Window
         Dot.Visibility = waiting ? Visibility.Collapsed : Visibility.Visible;
         Dot.SetResourceReference(
             System.Windows.Shapes.Shape.FillProperty, status.Active > 0 ? "Island.Active" : "Island.Secondary");
-        CardTitle.Text = status.Unread > 0 ? $"Tasks ({status.Unread} unread)" : "Tasks";
+        CardUnread.Text = status.Unread > 0 ? $"{status.Unread} unread" : string.Empty;
         if (_view == IslandView.Expanded)
         {
-            Tasks.Update(hub, snapshot, privacy);
+            Tasks.Update(hub, snapshot, reason, offersPersonal);
         }
         else
         {

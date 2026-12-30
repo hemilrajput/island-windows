@@ -26,6 +26,9 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
     /// <summary>Someone wants to change what this display shows.</summary>
     public event Action<SurfaceId>? SettingsRequested;
 
+    /// <summary>Someone wants the details withheld on this display shown on one that allows them.</summary>
+    public event Action<SurfaceId>? PersonalRequested;
+
     /// <summary>
     /// An island that could present alerts no longer can. Raised only after every window is up to date.
     /// </summary>
@@ -75,6 +78,12 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
         foreach (Surface surface in diff.Added)
         {
             Create(surface);
+        }
+
+        foreach (IslandHost host in _hosts.Values.ToArray())
+        {
+            bool available = WindowPrivacy.FindPersonal(enabled, settings, host.SurfaceId) is not null;
+            Guard(host, () => host.SetPersonalAvailable(available));
         }
 
         RefreshVisibility();
@@ -141,6 +150,9 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
         }
     }
 
+    /// <summary>Says something on one open card until its next update.</summary>
+    public void Explain(SurfaceId surface, string text) => _hosts.GetValueOrDefault(surface)?.Explain(text);
+
     public void CollapseAll() => Collapse(_expanded);
 
     public void Dispose()
@@ -190,6 +202,7 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
             host.SetRedacted(_redacted);
             host.ExpandRequested += RequestExpand;
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
+            host.PersonalRequested += h => PersonalRequested?.Invoke(h.SurfaceId);
             host.CollapseRequested += Collapse;
             _hosts.Add(surface.Id, host);
         }

@@ -1,3 +1,4 @@
+using Island.Core.Presentation;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -105,14 +106,10 @@ internal partial class SettingsWindow : Window
 
         int number = Order(_topology).ToList().FindIndex(s => s.Id == screen.Id) + 1;
         DisplayTitle.Text = $"Display {number}{(profile is null ? "" : $": {profile.Label}")}";
+        PrivacyReason reason = DisplayPolicy.Resolve(screen, settings).Reason;
         DisplayInfo.Text =
             $"{screen.Bounds.Width} x {screen.Bounds.Height} at {screen.Dpi * 100 / 96}%{(screen.Primary ? ", primary" : "")}. "
-            + (screen.IsClone ? "This display is duplicated, so it only shows counts."
-                : !_topology.Complete ? "Windows did not identify every output, so all displays only show counts."
-                : screen.Identity is null ? "Windows did not identify this display, so it only shows counts."
-                : profile is null ? "Not saved yet. It only shows counts."
-                : !screen.IdentityConfirmed ? "It cannot be told apart from a similar display, so it only shows counts."
-                : string.Empty);
+            + $"{PrivacyText.Message(reason)} {PrivacyText.NextStep(reason)}".Trim();
 
         DisplayProfile[] unused =
             [.. settings.Profiles.Where(p => !_topology.Screens.Any(s => s.Profile == p.Id))];

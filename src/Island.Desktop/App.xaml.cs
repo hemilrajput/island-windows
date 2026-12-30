@@ -78,9 +78,9 @@ public partial class App : Application
         _windows.SettingsRequested += surface =>
         {
             _windows.CollapseAll();
-            ShowSettings();
-            _settingsWindow!.Select(surface);
+            ShowSettingsFor(surface);
         };
+        _windows.PersonalRequested += surface => OpenTasksOnPersonal(surface, t => _windows.Explain(surface, t));
         _displays.Unreliable += () => _windows.SetReliable(false);
         _displays.Updated += () =>
         {
@@ -232,12 +232,45 @@ public partial class App : Application
     {
         if (_taskWindow is { } window)
         {
-            window.Refresh(window.NativeBounds is { } bounds ? ResolveWindowPrivacy(bounds) : PrivacyLevel.Generic);
+            PrivacyReason reason = window.NativeBounds is { } bounds && !_displays!.IsPending
+                ? WindowPrivacy.Explain(bounds, _topology, _settings!.Current) : PrivacyReason.Unverified;
+            window.Refresh(reason, reason != PrivacyReason.None && FindPersonal(TaskWindowSurface()) is not null);
         }
     }
 
     private PrivacyLevel ResolveWindowPrivacy(PixelRect bounds) =>
         _displays!.IsPending ? PrivacyLevel.Generic : WindowPrivacy.Resolve(bounds, _topology, _settings!.Current);
+
+    private SurfaceId? TaskWindowSurface() => _taskWindow?.NativeBounds is not { } b ? null
+        : _topology.Screens.FirstOrDefault(s =>
+            s.Bounds.Left <= b.Left + b.Width / 2 && b.Left + b.Width / 2 < s.Bounds.Right
+            && s.Bounds.Top <= b.Top + b.Height / 2 && b.Top + b.Height / 2 < s.Bounds.Bottom)?.Id;
+
+    private Surface? FindPersonal(SurfaceId? asking) => _displays!.IsPending || !_windows!.IsVisible
+        ? null : WindowPrivacy.FindPersonal(_topology, _settings!.Current, asking);
+
+    /// <summary>The display may have gone since it was offered, so look again and otherwise reveal nothing.</summary>
+    private void OpenTasksOnPersonal(SurfaceId? asking, Action<string> explain)
+    {
+        if (FindPersonal(asking) is { } personal)
+        {
+            _windows!.CollapseAll();
+            OpenTasks(personal);
+        }
+        else
+        {
+            explain("Your personal display isn’t available right now. Project details stay hidden.");
+        }
+    }
+
+    private void ShowSettingsFor(SurfaceId? surface)
+    {
+        ShowSettings();
+        if (surface is { } id)
+        {
+            _settingsWindow!.Select(id);
+        }
+    }
 
     private SurfaceId? FindSurface(PixelRect? monitor) =>
         monitor is null ? null : _topology.Screens.FirstOrDefault(s => s.Bounds == monitor)?.Id;
@@ -405,9 +438,11 @@ public partial class App : Application
         {
             _taskWindow = new TaskWindow(_tasks!) { ResolvePrivacy = ResolveWindowPrivacy };
             _taskWindow.Moved += UpdateTaskWindow;
-            _taskWindow.SettingsRequested += ShowSettings;
+            _taskWindow.SettingsRequested += () => ShowSettingsFor(TaskWindowSurface());
+            _taskWindow.PersonalRequested += () =>
+                OpenTasksOnPersonal(TaskWindowSurface(), t => _taskWindow?.Explain(t));
             _taskWindow.Closed += (_, _) => _taskWindow = null;
-            _taskWindow.Refresh(PrivacyLevel.Generic); // Until its display is known.
+            _taskWindow.Refresh(PrivacyReason.Unverified); // Until its display is known.
         }
 
         _taskWindow.Open(screen);

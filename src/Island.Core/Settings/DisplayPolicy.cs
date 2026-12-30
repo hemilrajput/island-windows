@@ -3,14 +3,20 @@ using Island.Core.Geometry;
 
 namespace Island.Core.Settings;
 
+/// <summary>Why a display only shows counts. None means project details are allowed.</summary>
+public enum PrivacyReason { None, Unsaved, CountsOnly, Mirrored, Unverified }
+
 /// <summary>Settings resolved for one live surface. Runtime hiding is applied separately.</summary>
-public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyLevel Privacy, FullscreenMode Fullscreen)
+public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyReason Reason, FullscreenMode Fullscreen)
 {
-    /// <summary>Counts need far less room than a task list.</summary>
-    public PanelSpec Expanded(PrivacyLevel shown) => Compact with
+    public PrivacyLevel Privacy => Reason == PrivacyReason.None ? PrivacyLevel.Details : PrivacyLevel.Generic;
+
+    /// <summary>Counts need far less room than a task list, plus a row when they offer another display.</summary>
+    public PanelSpec Expanded(PrivacyLevel shown, bool offersPersonal = false) => Compact with
     {
         Width = PanelSpec.Expanded.Width,
-        Height = shown == PrivacyLevel.Details ? PanelSpec.Expanded.Height : PanelSpec.CountsHeight,
+        Height = shown == PrivacyLevel.Details ? PanelSpec.Expanded.Height
+            : new Dip(PanelSpec.CountsHeight.Value + (offersPersonal ? 40 : 0)),
     };
 
     public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64) };
@@ -36,9 +42,13 @@ public static class DisplayPolicy
                 || topology.Screens.Count(s => s.Identity?.Fingerprint == identity.Fingerprint) != 1
                     ? null
                     : settings.Profiles.FirstOrDefault(p => p.Fingerprint == identity.Fingerprint);
-            bool confirmed = topology.Complete && profile is not null && identity!.Model is not null
+            bool distinct = topology.Complete && identity?.Model is not null
+                && topology.Screens.Count(s => s.Identity?.Fingerprint == identity.Fingerprint) == 1
                 && topology.Screens.Count(s => s.Identity?.Model == identity.Model) == 1;
-            return surface with { Profile = profile?.Id, IdentityConfirmed = confirmed };
+            return surface with
+            {
+                Profile = profile?.Id, IdentityConfirmed = distinct && profile is not null, CanConfirm = distinct,
+            };
         }
     }
 
@@ -61,7 +71,11 @@ public static class DisplayPolicy
             o.Anchor ?? d.Anchor, new Dip(o.OffsetXDip ?? d.OffsetXDip), new Dip(o.TopGapDip ?? d.TopGapDip));
         return new EffectiveDisplay(
             enabled, compact,
-            surface.MustBeGeneric ? PrivacyLevel.Generic : o.Privacy ?? PrivacyLevel.Generic,
+            surface.IsClone ? PrivacyReason.Mirrored
+                : !surface.MustBeGeneric
+                    ? o.Privacy == PrivacyLevel.Details ? PrivacyReason.None : PrivacyReason.CountsOnly
+                : surface.Profile is null && surface.CanConfirm ? PrivacyReason.Unsaved
+                : PrivacyReason.Unverified,
             o.Fullscreen ?? d.Fullscreen);
     }
 }
@@ -69,15 +83,29 @@ public static class DisplayPolicy
 public static class WindowPrivacy
 {
     /// <summary>Details need every display the window touches to allow them.</summary>
-    public static PrivacyLevel Resolve(PixelRect window, Topology topology, IslandSettings settings)
+    public static PrivacyLevel Resolve(PixelRect window, Topology topology, IslandSettings settings) =>
+        Explain(window, topology, settings) == PrivacyReason.None ? PrivacyLevel.Details : PrivacyLevel.Generic;
+
+    /// <summary>The first restriction among the displays the window touches.</summary>
+    public static PrivacyReason Explain(PixelRect window, Topology topology, IslandSettings settings)
     {
         ArgumentNullException.ThrowIfNull(topology);
         Surface[] touched = [.. topology.Screens.Where(s =>
             window.Left < s.Bounds.Right && window.Right > s.Bounds.Left
             && window.Top < s.Bounds.Bottom && window.Bottom > s.Bounds.Top)];
-        return touched.Length > 0
-            && touched.All(s => DisplayPolicy.Resolve(s, settings).Privacy == PrivacyLevel.Details)
-                ? PrivacyLevel.Details
-                : PrivacyLevel.Generic;
+        return touched.Length == 0 ? PrivacyReason.Unverified
+            : touched.Select(s => DisplayPolicy.Resolve(s, settings).Reason)
+                .FirstOrDefault(r => r != PrivacyReason.None, PrivacyReason.None);
+    }
+
+    /// <summary>
+    /// A display that may show details right now, other than the one asking. Check again when it is used.
+    /// </summary>
+    public static Surface? FindPersonal(Topology topology, IslandSettings settings, SurfaceId? asking)
+    {
+        ArgumentNullException.ThrowIfNull(topology);
+        return topology.Screens
+            .Where(s => s.Id != asking && DisplayPolicy.Resolve(s, settings) is { Enabled: true, Reason: PrivacyReason.None })
+            .OrderByDescending(s => s.Primary).FirstOrDefault();
     }
 }

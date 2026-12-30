@@ -10,7 +10,7 @@ A compact panel should be readable at a glance and quiet while nothing changes. 
 |---|---|---|
 | Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. |
 | Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
-| Expanded card | 380 × 320 preferred, 380 × 208 with counts only | Filterable list of current and recent tasks with explicit actions. Scroll inside. With counts only, a button opens Settings for that display. |
+| Expanded card | 380 × 320 preferred, 380 × 176 with counts only | Filterable list of current and recent tasks with explicit actions. Scroll inside. With counts only it says why, opens Settings for that display and, if one is available, offers the tasks on a personal display (40 more DIPs). |
 | Task window | 560 × 440 preferred | Normal focusable WPF window for keyboard access and small-screen fallback. |
 | Settings | 820 × 620 preferred | Resizable conventional window, constrained to the chosen work area. |
 | Tray menu | Native menu | Tasks, Settings, Identify displays, Hide all / Show islands, Refresh displays, Exit. |

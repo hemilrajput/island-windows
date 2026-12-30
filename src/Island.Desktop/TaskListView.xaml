@@ -4,9 +4,17 @@
              x:ClassModifier="internal" Focusable="False">
     <StackPanel>
         <TextBlock x:Name="Empty" Text="No tasks yet" />
-        <TextBlock x:Name="Counts" TextWrapping="Wrap" LineHeight="24" />
-        <Button x:Name="ChooseButton" Content="Choose what to show" HorizontalAlignment="Left" Visibility="Collapsed"
-                MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnChoose" />
+        <StackPanel x:Name="Restricted" Visibility="Collapsed">
+            <TextBlock x:Name="Counts" TextWrapping="Wrap" Margin="0,0,0,8" />
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Width="22" Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                           Margin="0,2,0,0" AutomationProperties.Name="Private" />
+                <TextBlock x:Name="Reason" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        <Button x:Name="ChooseButton" HorizontalAlignment="Left" MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnChoose" />
+            <Button x:Name="PersonalButton" Content="Open Tasks on personal display" HorizontalAlignment="Left"
+                    MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnPersonal" />
+        </StackPanel>
         <ItemsControl x:Name="List" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

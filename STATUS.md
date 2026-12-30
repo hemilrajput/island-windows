@@ -36,7 +36,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 197 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 51 passed. None skipped.
+- `Island.Core.Tests`: 199 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 52 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -68,10 +68,18 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 | Measure | Goal | Result |
 |---|---|---|
 | Idle CPU, whole machine, before the issue #1 changes | under 0.5% | mean 0.065%, highest second 2.3%, 600 samples |
-| Private working set, same run | under 120 MiB | median 47 MiB, peak 55 MiB |
+| Idle with motion (fc54ef1), Claude Code on, 2 runs of 600 samples | under 0.5% | mean 0.135% and 0.021%, p95 0.39% and 0.19%, highest second 9.4%. Builds and other work ran during the first. A third run was stopped when Windows ran low on memory |
+| Private working set, those two runs | under 120 MiB | median 64 and 58 MiB, peak 79 MiB |
+| Private working set, first run above | under 120 MiB | median 47 MiB, peak 55 MiB |
 | Warm launch, five times | 2 s | median 0.84 s, slowest 0.98 s. An earlier set had one at 2.06 s |
 | Alert, send to pixels changed, 100 events | under 250 ms p95 | 96 counted: median 36 ms, p95 56 ms, slowest 1150 ms. None on the wrong display. Two had no detected pixel change and two found the island busy |
 | One hook process, separate from Island | - | median 67 ms |
+
+## Issue #2, part 1
+
+- One rule now decides both the privacy level and its reason, so the card, Tasks window and Settings give the same explanation. The card shows the unread count once.
+- Real app, laptop saved with names shown, second display unsaved: the second display gave the reason and no row actions, **Open Tasks on personal display** moved the window to the laptop and showed names only there, and Settings opened on the right display.
+- Not run: the personal display disappearing between the offer and the click, Narrator, 200% text, high contrast. Displays that cannot be verified can still be saved for their layout.
 
 ## Motion
 
@@ -79,7 +87,7 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Frame timing without a recorder, 20 changes per run on each display (120 and 96 DPI, 60 Hz): median 17 ms between frames.
 - Screen recordings on both displays: resizing the window showed the old picture in the wrong place for a frame, which is why it no longer resizes. In five of the last six recordings the shape never moved the wrong way, with one off-centre frame in two of them. In the sixth the island was missing from the picture partway through, probably covered by another window. An earlier laptop recording also had few frames and was not explained.
 - Alerts with motion, 8 events: all on the expected display, median 124 ms, slowest 159 ms. The script watches a point near the banner's edge, which the growing shape reaches later. The 100-event result above is from before motion.
-- Not run: idle use with motion, reduced motion switched in Windows by hand, hover by hand, 165 Hz.
+- Not run: reduced motion switched in Windows by hand, hover by hand, 165 Hz.
 
 ## Tested adapters
 

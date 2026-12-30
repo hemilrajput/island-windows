@@ -31,6 +31,7 @@ internal partial class TaskWindow : Window
         InitializeComponent();
         LocationChanged += (_, _) => Moved?.Invoke();
         SizeChanged += (_, _) => Moved?.Invoke();
+        Tasks.PersonalRequested += () => PersonalRequested?.Invoke();
     }
 
     /// <summary>The window may now touch a display with different privacy.</summary>
@@ -43,14 +44,21 @@ internal partial class TaskWindow : Window
 
     public event Action? SettingsRequested;
 
-    public void Refresh(PrivacyLevel privacy)
+    /// <summary>Someone wants the details withheld here shown on a display that allows them.</summary>
+    public event Action? PersonalRequested;
+
+    public void Explain(string text) => Tasks.Explain(text);
+
+    public void Refresh(PrivacyReason reason, bool offersPersonal = false)
     {
-        privacy = _held is null ? privacy : PrivacyLevel.Generic;
-        _detailed = privacy == PrivacyLevel.Details;
+        reason = _held is null || reason != PrivacyReason.None ? reason : PrivacyReason.Unverified;
+        _detailed = reason == PrivacyReason.None;
         TaskSnapshot snapshot = _tasks.Snapshot;
-        Summary.Text = snapshot.Status.GenericText;
+        int unread = snapshot.Status.Unread;
+        Summary.Text = snapshot.Status.GenericText + (unread > 0 ? $" · {unread} unread" : string.Empty);
+        ReadAllButton.Visibility = _detailed ? Visibility.Visible : Visibility.Collapsed;
         ReadAllButton.IsEnabled = snapshot.Status.Unread > 0;
-        Tasks.Update(_tasks, snapshot, privacy);
+        Tasks.Update(_tasks, snapshot, reason, offersPersonal);
     }
 
     /// <summary>Shows and activates the window, centred in the chosen work area.</summary>
@@ -107,7 +115,7 @@ internal partial class TaskWindow : Window
 
             _held = proposed;
             _frames = 0;
-            Refresh(PrivacyLevel.Generic);
+            Refresh(PrivacyReason.Unverified);
             UpdateLayout();
             CompositionTarget.Rendering += OnFrame;
         }

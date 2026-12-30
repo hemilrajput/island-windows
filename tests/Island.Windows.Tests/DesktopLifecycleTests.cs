@@ -1,3 +1,4 @@
+using Island.Core.Presentation;
 using Island.Windows.Ipc;
 using Island.Core.Protocol;
 using Island.Core.Agents;
@@ -198,12 +199,12 @@ public class DesktopLifecycleTests
         TaskItem item = hub.Snapshot.Items[0];
         window.SetView(IslandView.Expanded);
         window.Show();
-        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Details);
+        window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
         window.SetAlert(item, PrivacyLevel.Details, inline: true);
         window.UpdateLayout();
         Assert.Contains("secret-project", Texts(window));
 
-        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Generic);
+        window.SetTasks(hub, hub.Snapshot, PrivacyReason.CountsOnly);
         window.SetAlert(item, PrivacyLevel.Generic, inline: true);
         window.UpdateLayout();
         Assert.DoesNotContain("secret-project", Texts(window));
@@ -280,14 +281,14 @@ public class DesktopLifecycleTests
 
             return 0;
         });
-        window.Moved += () => window.Refresh(Allowed(window.NativeBounds!.Value));
+        window.Moved += () => window.Refresh(Allowed(window.NativeBounds!.Value) == PrivacyLevel.Details ? PrivacyReason.None : PrivacyReason.CountsOnly);
         try
         {
             var home = new PixelRect(100, 100, 700, 500);
             OverlayWindow.Move(handle, home);
             window.Show();
             Wait(200);
-            window.Refresh(PrivacyLevel.Details);
+            window.Refresh(PrivacyReason.None);
             Assert.Equal(1, window.Tasks.RowCount);
 
             foreach (PixelRect target in new PixelRect[]
@@ -334,19 +335,19 @@ public class DesktopLifecycleTests
 
         Assert.False(hub.HasTimer); // Nothing active, so nothing can become stale.
         var window = new IslandWindow { ShowActivated = false, Left = 0, Top = 0, Width = 380, Height = 320 };
-        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Details);
+        window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
         window.Show();
         Assert.Equal(0, window.Tasks.RowCount);
         Assert.False(window.Tasks.HasTimer);
 
         window.SetView(IslandView.Expanded);
-        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Details);
+        window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
         Wait(50);
         Assert.Equal(50, window.Tasks.RowCount);
         Assert.True(window.Tasks.HasTimer); // Someone can see the ages now.
 
         window.SetView(IslandView.Compact);
-        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Details);
+        window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
         Assert.Equal(0, window.Tasks.RowCount);
         Assert.False(window.Tasks.HasTimer);
         window.Close();
@@ -435,9 +436,26 @@ public class DesktopLifecycleTests
     });
 
     [Fact]
+    public void Restricted_task_window_offers_no_way_to_act_on_tasks() => OnDispatcher(() =>
+    {
+        using TaskHub hub = Hub();
+        hub.SendTest(null);
+        var window = new TaskWindow(hub);
+        window.Refresh(PrivacyReason.CountsOnly, offersPersonal: true);
+        Assert.Equal(Visibility.Collapsed, window.ReadAllButton.Visibility);
+        Assert.Equal(0, window.Tasks.RowCount);
+        Assert.Equal(PrivacyText.Message(PrivacyReason.CountsOnly), window.Tasks.Reason.Text);
+        window.Refresh(PrivacyReason.None);
+        Assert.Equal(Visibility.Visible, window.ReadAllButton.Visibility);
+        Assert.Equal(1, window.Tasks.RowCount);
+        window.Close();
+    });
+
+    [Fact]
     public void Counts_card_is_short_and_leads_to_settings_for_its_display() => OnDispatcher(() =>
     {
         Surface saved = A with { Identity = new DisplayIdentity("f", "m") };
+        Surface other = B with { Identity = new DisplayIdentity("g", "n") }; // Recognised but never saved.
         var id = new ProfileId(Guid.NewGuid());
         IslandSettings settings = SettingsEditor.UpdateProfile(
             SettingsEditor.AddProfile(IslandSettings.Default, saved.Identity!, id, "Laptop"), id,
@@ -446,24 +464,39 @@ public class DesktopLifecycleTests
         SurfaceId? requested = null;
         windows.SettingsRequested += surface => requested = surface;
         windows.SetReliable(true);
-        windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, B]), settings), settings);
+        windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, other]), settings), settings);
 
         IslandHost details = windows.Hosts.Single(h => h.SurfaceId == saved.Id), counts = windows.Hosts.Single(h => h.SurfaceId == B.Id);
         Assert.True(details.TrySetExpanded(true));
         Assert.True(counts.TrySetExpanded(true));
         Assert.Equal(320, Height(details));
-        Assert.Equal(208, Height(counts));
+        Assert.Equal(216, Height(counts)); // Room to offer the personal display.
         Assert.Null(Button(details));
 
         Button button = Button(counts)!;
-        Assert.True(button.TransformToAncestor(Root(counts)).Transform(new Point(0, button.ActualHeight)).Y <= 208 - 16);
+        Assert.True(button.TransformToAncestor(Root(counts)).Transform(new Point(0, button.ActualHeight)).Y <= 216 - 16);
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.Equal(B.Id, requested);
 
+        var card = (IslandWindow)Root(counts);
+        Assert.Equal(PrivacyText.Message(PrivacyReason.Unsaved), card.Tasks.Reason.Text);
+        SurfaceId? asked = null;
+        windows.PersonalRequested += surface => asked = surface;
+        Assert.True(card.Tasks.PersonalButton.IsVisible);
+        Assert.False(((IslandWindow)Root(details)).Tasks.PersonalButton.IsVisible);
+        card.Tasks.PersonalButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(B.Id, asked);
+
         windows.SetRedacted(true); // Details are withheld, so this card shrinks too.
-        Assert.Equal(208, Height(details));
+        Assert.Equal(176, Height(details));
+        Assert.False(card.Tasks.PersonalButton.IsVisible); // Nothing is trusted until a scan confirms it.
+        Assert.Equal(PrivacyText.Message(PrivacyReason.Unverified), card.Tasks.Reason.Text);
         windows.SetRedacted(false);
         Assert.Equal(320, Height(details));
+
+        windows.Apply(DisplayPolicy.MatchProfiles(new Topology(2, [other]), settings), settings);
+        Assert.False(card.Tasks.PersonalButton.IsVisible); // The personal display is gone.
+        Assert.Equal(176, Height(counts));
 
         // Each window converts with the DPI of the real monitor it is on.
         static long Height(IslandHost h) =>
