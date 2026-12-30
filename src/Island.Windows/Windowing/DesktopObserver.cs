@@ -135,9 +135,32 @@ public sealed unsafe partial class DesktopObserver : IDisposable
         }
     }
 
-    private static bool IsCandidate(nint hwnd)
+    /// <summary>Visible application windows of each process, topmost first.</summary>
+    internal static ILookup<uint, nint> ReadWindowsByProcess()
     {
-        if (!IsWindowVisible(hwnd) || IsIconic(hwnd)
+        var handles = new List<nint>();
+        GCHandle state = GCHandle.Alloc(handles);
+        try
+        {
+            _ = EnumWindows(&Collect, GCHandle.ToIntPtr(state));
+        }
+        finally
+        {
+            state.Free();
+        }
+
+        return handles.Where(IsApplicationWindow).ToLookup(h =>
+        {
+            _ = GetWindowThreadProcessId(h, out uint process);
+            return process;
+        });
+    }
+
+    private static bool IsCandidate(nint hwnd) => IsApplicationWindow(hwnd) && !IsIconic(hwnd);
+
+    private static bool IsApplicationWindow(nint hwnd)
+    {
+        if (!IsWindowVisible(hwnd)
             || (GetWindowLongPtr(hwnd, GwlExStyle) & (WsExTransparent | WsExToolWindow | WsExNoActivate)) != 0)
         {
             return false;

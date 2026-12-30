@@ -112,6 +112,10 @@ public sealed class TaskReducer(TimeProvider clock)
         return changed && Publish();
     }
 
+    /// <summary>The outcome can no longer be known. Keeps the row, without claiming success or failure.</summary>
+    public bool MarkUncertain(TaskKey key) =>
+        Edit(i => i.Key == key && i.IsActive && !i.Stale, i => i with { Stale = true });
+
     public bool MarkRead(TaskKey key) => Edit(i => i.Key == key && i.Unread, i => i with { Unread = false });
 
     public bool MarkAllRead() => Edit(i => i.Unread, i => i with { Unread = false });

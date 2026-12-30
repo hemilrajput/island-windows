@@ -4,7 +4,7 @@
 
 Show work in progress, requests for attention and outcomes in the same inbox on every enabled screen. Integrations are optional. A build, test run or agent continues even when Island is closed, busy or incompatible.
 
-Implement a deterministic synthetic source first, then a local reporter, then opt-in coding-tool adapters. The names and CLI commands below describe the **proposed implementation**. They will become usable after the corresponding [roadmap tickets](ROADMAP.md) have been completed.
+Implement a deterministic synthetic source first, then a local reporter, then opt-in coding-tool adapters. The names and CLI commands below describe the **proposed implementation**. The receiver, `island report` and the Claude Code hook command exist. See [STATUS.md](STATUS.md) for what has been tested.
 
 ## 1. Status transport
 
@@ -106,10 +106,22 @@ Use this inside a dedicated wrapper script. In a production wrapper, first check
 | Provider | Proposed event mapping | Guardrail |
 |---|---|---|
 | Codex | `UserPromptSubmit` starts a turn. `PermissionRequest` may set waiting. A supported later tool event can restore running. `Stop` can close that turn as finished. | Verify the installed host and hook version. Review trust in the tool. Never return approval JSON. |
-| Claude Code | `UserPromptSubmit` starts a turn. Supported permission or idle notifications may set waiting. `Stop` ends the response. | Keep subagent completion distinct. Never treat `SubagentStop` as a completed main turn. |
+| Claude Code | `UserPromptSubmit` starts a turn. A `permission_prompt` or `elicitation_dialog` notification sets waiting, and `PostToolUse` restores running. `Stop` finishes, `StopFailure` fails, and `Interrupt` or `SessionEnd` cancels. Idle notifications are ignored because they follow a finished turn. | Keep subagent completion distinct. Never treat `SubagentStop` as a completed main turn. |
 | Antigravity or another tool | Add a provider only after confirming the documented event surface for that version. | Offer generic CLI reporting while native support is unavailable. No polling private transcript files. |
 
 A session can contain many turns. A separate **adapter layer** must correlate provider session and turn identifiers to locally generated run IDs and monotonically increasing sequence numbers. Use a single serialised per-session broker inside the desktop process for this mapping. A short-lived hook can pass a bounded opaque correlation key and enum through a separate restricted adapter channel. Do not add provider keys to the public status payload.
+
+The adapter channel uses the same framing, limits and access rules on a second pipe, `Island.Agent.v1.<sessionId>.<localUserKey>`, which runs only while an agent source is enabled:
+
+| Field | Validation |
+|---|---|
+| `version` | Integer 1. |
+| `provider` | `codex` or `claudeCode`. |
+| `session` | 32 lowercase hex characters: a truncated SHA-256 of the tool's session ID. |
+| `turn` | Optional, same format, from the tool's turn or prompt ID. |
+| `event` | `started`, `waiting`, `resumed`, `finished`, `failed`, `cancelled` or `sessionEnded`. |
+
+Replies use the format above without an `eventId`. The project alias of an agent turn is always the tool's name.
 
 Define and test that secondary contract before implementing hooks. Only accept an allowlisted provider, opaque local session key, optional turn key and a lifecycle enum. No raw prompt or tool parameters. If a reliable unique turn key is unavailable and two active turns overlap, mark status uncertain and suppress completion. Never guess the project.
 
@@ -120,5 +132,7 @@ Define and test that secondary contract before implementing hooks. Only accept a
 3. Parse only the necessary allowlisted fields from hook input in memory. Discard the rest without logging. A notification hook has no security or approval authority. Return to the tool without an instruction or decision, even on timeout.
 4. Test start, waiting and completion in a harmless project. Confirm the tool still runs normally with Island closed and the receiver denied.
 5. Disconnect removes only records created by Island. Preserve user edits and provide a manual diff if the configuration changed externally.
+
+`island claude` previews the change to the user's Claude Code `settings.json`, `--connect` applies it and `--disconnect` removes only entries whose command is `island.exe hook claude`. The previous file is kept as `settings.json.island-backup`. A file with comments or an unexpected shape is left unchanged.
 
 The live provider documentation and implementation checkpoints are indexed in [REFERENCES.md](REFERENCES.md). Keep a tested-version matrix in the release notes as adapters become available.

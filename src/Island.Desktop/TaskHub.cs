@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using Island.Core.Agents;
 using Island.Core.Geometry;
 using Island.Core.Tasks;
 using Island.Windows.Windowing;
@@ -13,6 +14,7 @@ internal sealed class TaskHub : IDisposable
 {
     private readonly TaskReducer _reducer;
     private readonly TimeProvider _clock;
+    private readonly AgentCorrelator _agents;
     private readonly Dictionary<TaskKey, SourceWindow> _sources = [];
     private readonly DispatcherTimer _publish;
     private readonly DispatcherTimer _housekeeping;
@@ -21,6 +23,7 @@ internal sealed class TaskHub : IDisposable
     {
         _clock = clock;
         _reducer = new TaskReducer(clock);
+        _agents = new AgentCorrelator(clock);
         _publish = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromMilliseconds(250) };
         _publish.Tick += (_, _) => Publish();
         _housekeeping = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(30) };
@@ -64,6 +67,14 @@ internal sealed class TaskHub : IDisposable
 
         Accepted?.Invoke(transition);
         return result;
+    }
+
+    /// <summary>Returns false when every resulting report was refused for lack of room.</summary>
+    public bool Report(AgentSignal signal, SourceWindow? source)
+    {
+        AgentUpdate update = _agents.Apply(signal);
+        PublishIf(update.Uncertain.Count(_reducer.MarkUncertain) > 0);
+        return update.Reports.Count(r => Report(r, source) == ReduceResult.Busy) == 0;
     }
 
     /// <summary>Reports a made-up failed test run, using the last active window as its origin.</summary>

@@ -1,4 +1,5 @@
 using System.Text;
+using Island.Cli;
 using Island.Core.Protocol;
 using Island.Windows.Ipc;
 
@@ -18,12 +19,26 @@ const string Help = """
 
     Exit code 0 means the options were valid, even if Island is closed.
     Exit code 2 means the options were not valid.
+
+    island claude                 Show what connecting Claude Code would change.
+    island claude --connect       Add Island's hooks to your Claude Code settings.
+    island claude --disconnect    Remove only the hooks that Island added.
     """;
+
+if (args is ["hook", ..])
+{
+    return await HookCommand.RunAsync(args);
+}
 
 if (args is [] or ["--help" or "-h" or "help"] or ["report", "--help" or "-h"])
 {
     Console.WriteLine(Help);
     return 0;
+}
+
+if (args[0] == "claude")
+{
+    return ConnectCommand.Run(args[1..]);
 }
 
 if (args[0] != "report")

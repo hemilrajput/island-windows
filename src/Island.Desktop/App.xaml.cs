@@ -30,6 +30,7 @@ public partial class App : Application
     private TaskWindow? _taskWindow;
     private Topology _topology = Topology.Empty;
     private TaskHub? _tasks;
+    private IntegrationService? _integrations;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<TaskTransition> _held = [];
@@ -64,6 +65,7 @@ public partial class App : Application
 
         _settings = new SettingsService(new SettingsStore(SettingsStore.DefaultDirectory), Dispatcher);
         _tasks = new TaskHub(TimeProvider.System, Dispatcher);
+        _integrations = new IntegrationService(_tasks, Dispatcher);
         _windows = new WindowCoordinator(_tasks);
         _badges = new IdentifyBadges();
         _displays = new DisplayRegistry(new DisplayProbe(), Dispatcher, TimeProvider.System);
@@ -149,6 +151,7 @@ public partial class App : Application
 #if DEBUG
         _demo?.Dispose();
 #endif
+        _integrations?.Dispose();
         _alertTimer?.Stop();
         _alerts?.Clear();
         _tasks?.Dispose();
@@ -169,6 +172,7 @@ public partial class App : Application
     {
         IslandSettings settings = _settings!.Current;
         Theme.Apply(Resources, settings.Theme);
+        _integrations!.Apply(settings.Integrations with { Codex = false }); // Unverified, so never started.
         if (settings.PresentationHidden)
         {
             _taskWindow?.Close();
@@ -412,6 +416,7 @@ public partial class App : Application
             _settings!.SaveFailed ? "Your latest changes could not be saved and will be lost when Island closes." : null,
             _settings.LoadNotice,
             _shortcutNotice,
+            _integrations!.HasProblem ? "Island could not start its local receiver, so status reports are off. Do not run Island as administrator." : null,
             _observer!.IsComplete ? null : "Fullscreen detection is limited in this session.",
         ];
         string text = string.Join("\n", notices.Where(n => n is not null));

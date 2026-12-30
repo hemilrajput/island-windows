@@ -68,6 +68,8 @@ internal partial class SettingsWindow : Window
             ThemeChoice.SelectedIndex = (int)settings.Theme;
             Routing.SelectedIndex = (int)settings.Routing;
             Sound.IsChecked = settings.SoundEnabled;
+            BuildCli.IsChecked = settings.Integrations.BuildCli;
+            ClaudeCode.IsChecked = settings.Integrations.ClaudeCode;
             ShowDisplay(settings);
         }
         finally
@@ -180,6 +182,16 @@ internal partial class SettingsWindow : Window
         {
             bool enabled = Sound.IsChecked == true;
             _service.Update(s => s with { SoundEnabled = enabled });
+        }
+    }
+
+    private void OnIntegration(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool build = BuildCli.IsChecked == true, claude = ClaudeCode.IsChecked == true;
+            _service.Update(
+                s => s with { Integrations = s.Integrations with { BuildCli = build, ClaudeCode = claude } }, prompt: true);
         }
     }
 

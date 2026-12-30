@@ -80,7 +80,7 @@ This example represents two displays after the laptop has been confirmed by the 
 | `compactWidthDip` / `compactHeightDip` | Integers 120-400 / 32-64. Default 168 × 36 DIPs. |
 | `privacy` | `generic` or `details`. Global default must remain generic. Details require explicit opt-in on a confirmed individual profile. |
 | `fullscreen` | `hide` or `show`. The override never takes precedence over lock or presentation mode. |
-| `integrations` | Exact boolean flags. Missing flags are false. No producer is registered by detecting an installed tool alone. |
+| `integrations` | Exact boolean flags. Missing flags are false. No producer is registered by detecting an installed tool alone. `codex` is stored but has no effect until that adapter is verified. |
 | `profiles` | At most 64 saved profiles, each with a unique UUID, enabled flag, display label of 1-40 printable characters, a local fingerprint and partial overrides from the defaults object. |
 
 Treat settings as input. Cap file size at 256 KiB and JSON nesting at eight levels. Reject unknown keys and duplicate property names. A missing key takes its safe default, except `schemaVersion`, which is required. Reject unsupported enum values, invalid types and ambiguous overrides. Reject conflicting identifiers. Where a previously valid hardware fingerprint becomes ambiguous at runtime, withhold details and request reassignment.

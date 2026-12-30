@@ -78,6 +78,11 @@
                         <Button Content="Send test alert" HorizontalAlignment="Left" Click="OnTest" />
                     </StackPanel>
                 </WrapPanel>
+                <CheckBox x:Name="BuildCli" Content="Receive _build and test results from the island command" MinHeight="32"
+                          VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
+                <CheckBox x:Name="ClaudeCode" Content="Receive status from _Claude Code (also run: island claude --connect)" MinHeight="32"
+                          VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
+                <TextBlock Text="Codex is not available yet: it has not been tested with this version." TextWrapping="Wrap" Margin="0,4,0,12" />
                 <TextBlock Text="Choose a display to adjust it" Margin="0,4,0,8" />
                 <Canvas x:Name="Diagram" Height="170" SizeChanged="OnDiagramSize" />
                 <TextBlock x:Name="DisplayTitle" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,4" />

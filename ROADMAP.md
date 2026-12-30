@@ -41,8 +41,8 @@ Work in dependency order. Each ticket produces a testable result. Tick a box onl
 ## M4 · Local developer workflows
 
 - [ ] **I-17 — Status receiver.** Enforce [SECURITY.md](SECURITY.md), frame limits, local/session identity, deadlines, enablement flags and strict types.
-- [ ] **I-18 — CLI.** Implement report, help and dry-run. Provide optional PowerShell wrappers for Laravel tests and Next.js builds that preserve exit status.
-- [ ] **I-19 — Provider correlation.** Define the secondary adapter payload and fixture tests for overlapping turns, missing IDs and interrupted sessions. Keep all strings redacted.
+- [x] **I-18 — CLI.** Implement report, help and dry-run. Provide optional PowerShell wrappers for Laravel tests and Next.js builds that preserve exit status.
+- [x] **I-19 — Provider correlation.** Define the secondary adapter payload and fixture tests for overlapping turns, missing IDs and interrupted sessions. Keep all strings redacted.
 - [ ] **I-20 — Codex pilot.** Verify the installed version with synthetic sessions and user-approved hooks. Start with read-only lifecycle state.
 - [ ] **I-21 — Claude Code pilot.** Repeat start, waiting and completion tests, including subagents, tool denial and uninstall. Preserve existing hooks.
 - [ ] **I-22 — Adapter controls.** Report unavailable versions clearly and allow disconnection without changing any unrelated hook.
