@@ -54,7 +54,7 @@ Commit 4de516b, with a follow-up from a code review. Each new test in 4de516b wa
 | Item | Evidence | Still open |
 |---|---|---|
 | 1 Move or resize | Unit test. Screen capture of display 2 during 180 programmatic moves: 0 of 849 frames showed details, against 11 of 835 with the old code, and 0 of 876 after the resize fix. Real app at 125% and 100%: names hidden across the edge, on display 2 and after Win+Shift+Right, and shown again on display 1. That run found and fixed a window that grew 25% per round trip. | Mouse drag, 150% scaling and disconnecting while open, by hand. Hiding details as soon as any rescan starts was reviewed but has no automated test. |
-| 2 Partial display query | Injected paths in both orders, recovery to mirror and then extend, bounded retry. | Real Extend, Duplicate, Extend. |
+| 2 Partial display query | Injected paths in both orders, recovery to mirror and then extend, bounded retry. Real Extend, Duplicate, Extend with names allowed on the laptop: one island while mirrored, and none of 301 accessibility-tree checks after the switch found a name. Afterwards the layout and saved profile were unchanged and names showed only on the laptop. | A real query failure; it was only simulated. Screen capture during the switch. |
 | 3 One outcome per turn | The four sequences in the issue, a forgotten session, and a turn whose ID arrives late. A real Claude Code session sent its ID on every event. | - |
 | 4 Obsolete waiting alerts | The timeline in the issue, second wait, display loss, late receipt. | - |
 | 5 Idle task lists | No timer, rows or source checks with 50 finished tasks and no open list. | - |
@@ -95,7 +95,7 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 
 - H01-H16 as written. The scripted run covers parts of H01 (at 125% / 100%, not 150%) and of H15.
 - F02 buffer-too-small and zero-DPI faults. F01 and F12 are only partly covered by unit tests.
-- Lock, sleep, docking, rotation, Duplicate mode and performance measurements.
+- Lock, sleep, docking, rotation and performance measurements.
 
 ## Assumptions and limits
 
