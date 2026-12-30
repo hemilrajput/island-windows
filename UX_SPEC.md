@@ -72,6 +72,8 @@ Project aliases are user-configured and still treated as private. No logs, promp
 
 ## Settings experience
 
+Sections in this order: Displays, Alerts, Integrations, Appearance. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
+
 - **Displays** shows the arrangement scaled from virtual desktop coordinates. Translate by the minimum X and Y for the diagram only. Preserve aspect ratio, primary indicator and negative offsets. Show each display’s resolution and scaling.
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.
 - **Adjust this display** previews anchor, top gap, horizontal offset, compact width, privacy and fullscreen behaviour. Apply immediately with a 15-second undo for layout changes. Never preview private content on a protected screen.

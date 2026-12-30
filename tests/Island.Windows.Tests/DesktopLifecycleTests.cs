@@ -741,6 +741,46 @@ public class DesktopLifecycleTests
     });
 
     [Fact]
+    public void Settings_for_a_display_open_with_its_controls_in_view() => OnDispatcher(() =>
+    {
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "IslandTests-" + Guid.NewGuid().ToString("N"));
+        using var service = new SettingsService(new SettingsStore(directory), Dispatcher.CurrentDispatcher);
+        var window = new SettingsWindow(service);
+        window.Update(new Topology(1, [A, B with { Identity = new DisplayIdentity("g", "n") }]), "Notice");
+        window.Show();
+        window.ShowIntegrations();
+        Wait(200);
+        Assert.True(InView(window.BuildCli));
+        Viewer(window.DisplayTitle).ScrollToEnd();
+        Wait(100);
+        Assert.False(InView(window.DisplayTitle));
+
+        window.Select(B.Id);
+        Wait(200);
+        Assert.StartsWith("Display 2", window.DisplayTitle.Text);
+        Assert.True(InView(window.DisplayTitle));
+        Assert.True(InView(window.NewLabel));
+        window.Close();
+
+        static ScrollViewer Viewer(DependencyObject element)
+        {
+            while (element is not ScrollViewer)
+            {
+                element = VisualTreeHelper.GetParent(element);
+            }
+
+            return (ScrollViewer)element;
+        }
+
+        static bool InView(FrameworkElement element)
+        {
+            ScrollViewer scroll = Viewer(element);
+            double top = element.TransformToAncestor(scroll).Transform(default).Y;
+            return top >= 0 && top + element.ActualHeight <= scroll.ViewportHeight;
+        }
+    });
+
+    [Fact]
     public void Settings_respond_to_assistive_technology_toggles() => OnDispatcher(() =>
     {
         string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "IslandTests-" + Guid.NewGuid().ToString("N"));

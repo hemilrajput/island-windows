@@ -56,6 +56,7 @@ internal partial class SettingsWindow : Window
     {
         _selected = surface;
         Update(_topology, Notice.Text.Length == 0 ? null : Notice.Text);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => DisplayPanel.BringIntoView());
     }
 
     public void Update(Topology topology, string? notice)

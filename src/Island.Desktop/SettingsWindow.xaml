@@ -23,6 +23,11 @@
             <Setter Property="IsSnapToTickEnabled" Value="True" />
             <Setter Property="Margin" Value="0,0,0,10" />
         </Style>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+        </Style>
         <Style x:Key="Command" TargetType="TextBox">
             <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
             <Setter Property="Padding" Value="6,4" />
@@ -35,10 +40,7 @@
     </Window.Resources>
     <DockPanel Margin="16">
         <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,-8">
-            <Button Content="_Identify displays" Click="OnIdentify" />
-            <Button Content="_Refresh displays" Click="OnRefresh" />
             <Button x:Name="HideButton" Click="OnHide" />
-            <Button Content="Reset _layout" Click="OnResetLayout" />
             <Button x:Name="UndoButton" Content="_Undo layout change" Visibility="Collapsed" Click="OnUndo" />
             <Button Content="E_xit Island" Click="OnExit" />
         </WrapPanel>
@@ -52,41 +54,81 @@
         </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
+                <TextBlock Text="Displays" Style="{StaticResource Section}" Margin="0,0,0,8" />
+                <TextBlock Text="Choose a display to adjust it" Margin="0,0,0,8" />
                 <WrapPanel>
-                    <StackPanel Margin="0,0,24,0">
-                        <Label Content="Show islands _on" Target="{Binding ElementName=Mode}" />
-                        <ComboBox x:Name="Mode" SelectionChanged="OnGlobal">
-                            <ComboBoxItem Content="All displays" />
-                            <ComboBoxItem Content="Primary display only" />
-                            <ComboBoxItem Content="Saved displays only" />
-                        </ComboBox>
-                    </StackPanel>
-                    <StackPanel>
-                        <Label Content="_Theme" Target="{Binding ElementName=ThemeChoice}" />
-                        <ComboBox x:Name="ThemeChoice" SelectionChanged="OnGlobal">
-                            <ComboBoxItem Content="Follow Windows" />
-                            <ComboBoxItem Content="Dark" />
-                            <ComboBoxItem Content="Light" />
-                        </ComboBox>
-                    </StackPanel>
+                    <Button Content="_Identify displays" Click="OnIdentify" />
+                    <Button Content="_Refresh displays" Click="OnRefresh" />
+                    <Button Content="Reset _layout" Click="OnResetLayout" />
                 </WrapPanel>
-                <WrapPanel>
-                    <StackPanel Margin="0,0,24,0">
-                        <Label Content="Show _alerts on" Target="{Binding ElementName=Routing}" />
-                        <ComboBox x:Name="Routing" SelectionChanged="OnGlobal">
-                            <ComboBoxItem Content="The task's display" />
-                            <ComboBoxItem Content="The display I'm using" />
-                            <ComboBoxItem Content="Primary display only" />
-                        </ComboBox>
+                <Canvas x:Name="Diagram" Height="170" SizeChanged="OnDiagramSize" />
+                <StackPanel x:Name="DisplayPanel">
+                    <TextBlock x:Name="DisplayTitle" FontWeight="SemiBold" Margin="0,12,0,4" />
+                    <TextBlock x:Name="DisplayInfo" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                    <StackPanel x:Name="UnsavedPanel">
+                        <Label Content="_Name this display" Target="{Binding ElementName=NewLabel}" />
+                        <TextBox x:Name="NewLabel" MaxLength="40" Width="240" MinHeight="32" HorizontalAlignment="Left"
+                                 VerticalContentAlignment="Center" Margin="0,0,0,8" />
+                        <Button Content="_Save display" HorizontalAlignment="Left" Click="OnAdd" />
+                        <StackPanel x:Name="AssignPanel">
+                            <Label Content="Or use a saved _profile" Target="{Binding ElementName=SavedProfiles}" />
+                            <ComboBox x:Name="SavedProfiles" DisplayMemberPath="Label" />
+                            <Button Content="_Assign profile" HorizontalAlignment="Left" Click="OnAssign" />
+                        </StackPanel>
                     </StackPanel>
-                    <StackPanel>
-                        <CheckBox x:Name="Sound" Content="Play a so_und" MinHeight="32" VerticalContentAlignment="Center" Checked="OnSound" Unchecked="OnSound" />
-                        <Button Content="Send test alert" HorizontalAlignment="Left" Click="OnTest" />
-                    </StackPanel>
-                </WrapPanel>
-                <StackPanel x:Name="IntegrationsPanel" Margin="0,8,0,12">
-                    <TextBlock Text="Integrations" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"
-                               AutomationProperties.HeadingLevel="Level2" />
+
+                    <WrapPanel x:Name="ProfilePanel">
+                        <StackPanel Margin="0,0,24,0">
+                            <CheckBox x:Name="EnabledBox" Content="Show an island _here" MinHeight="32"
+                                      VerticalContentAlignment="Center" Checked="OnProtection" Unchecked="OnProtection" />
+                            <Label Content="Project _details" Target="{Binding ElementName=Privacy}" />
+                            <ComboBox x:Name="Privacy" SelectionChanged="OnProtection">
+                                <ComboBoxItem Content="Counts only" />
+                                <ComboBoxItem Content="Show project names" />
+                            </ComboBox>
+                            <Label Content="During _fullscreen apps" Target="{Binding ElementName=Fullscreen}" />
+                            <ComboBox x:Name="Fullscreen" SelectionChanged="OnProtection">
+                                <ComboBoxItem Content="Hide the island" />
+                                <ComboBoxItem Content="Keep the island visible" />
+                            </ComboBox>
+                            <Button Content="For_get this display" HorizontalAlignment="Left" Click="OnForget" />
+                        </StackPanel>
+                        <StackPanel>
+                            <Label Content="Position on the _top edge" Target="{Binding ElementName=Anchor}" />
+                            <ComboBox x:Name="Anchor" SelectionChanged="OnLayout">
+                                <ComboBoxItem Content="Left" />
+                                <ComboBoxItem Content="Centre" />
+                                <ComboBoxItem Content="Right" />
+                            </ComboBox>
+                            <Label x:Name="GapLabel" Target="{Binding ElementName=Gap}" />
+                            <Slider x:Name="Gap" Minimum="8" Maximum="240" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
+                            <Label x:Name="OffsetLabel" Target="{Binding ElementName=Offset}" />
+                            <Slider x:Name="Offset" Minimum="-4096" Maximum="4096" TickFrequency="1" SmallChange="4" LargeChange="24" ValueChanged="OnLayout" />
+                            <Label x:Name="WidthLabel" Target="{Binding ElementName=IslandWidth}" />
+                            <Slider x:Name="IslandWidth" Minimum="120" Maximum="400" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+                <StackPanel Margin="0,12,0,0">
+                    <Label Content="Show islands _on" Target="{Binding ElementName=Mode}" />
+                    <ComboBox x:Name="Mode" SelectionChanged="OnGlobal">
+                        <ComboBoxItem Content="All displays" />
+                        <ComboBoxItem Content="Primary display only" />
+                        <ComboBoxItem Content="Saved displays only" />
+                    </ComboBox>
+                </StackPanel>
+                <TextBlock Text="Alerts" Style="{StaticResource Section}" Margin="0,16,0,8" />
+                <Label Content="Show _alerts on" Target="{Binding ElementName=Routing}" />
+                <ComboBox x:Name="Routing" SelectionChanged="OnGlobal">
+                    <ComboBoxItem Content="The task's display" />
+                    <ComboBoxItem Content="The display I'm using" />
+                    <ComboBoxItem Content="Primary display only" />
+                </ComboBox>
+                <CheckBox x:Name="Sound" Content="Play a so_und" MinHeight="32" VerticalContentAlignment="Center" Checked="OnSound" Unchecked="OnSound" />
+                <Button Content="Send test alert" HorizontalAlignment="Left" Click="OnTest" />
+                <StackPanel x:Name="IntegrationsPanel" Margin="0,16,0,0">
+                    <TextBlock Text="Integrations" Style="{StaticResource Section}" Margin="0,0,0,4" />
                     <CheckBox x:Name="BuildCli" Content="Receive _build and test results from the island command" MinHeight="32"
                               VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
                     <TextBlock x:Name="BuildStatus" TextWrapping="Wrap" />
@@ -107,54 +149,13 @@
                     <Button x:Name="TestConnection" Content="Test _connection" HorizontalAlignment="Left" Click="OnConnectionTest" />
                     <TextBlock x:Name="ConnectionResult" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-                <TextBlock Text="Choose a display to adjust it" Margin="0,4,0,8" />
-                <Canvas x:Name="Diagram" Height="170" SizeChanged="OnDiagramSize" />
-                <TextBlock x:Name="DisplayTitle" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,4" />
-                <TextBlock x:Name="DisplayInfo" TextWrapping="Wrap" Margin="0,0,0,12" />
-
-                <StackPanel x:Name="UnsavedPanel">
-                    <Label Content="_Name this display" Target="{Binding ElementName=NewLabel}" />
-                    <TextBox x:Name="NewLabel" MaxLength="40" Width="240" MinHeight="32" HorizontalAlignment="Left"
-                             VerticalContentAlignment="Center" Margin="0,0,0,8" />
-                    <Button Content="_Save display" HorizontalAlignment="Left" Click="OnAdd" />
-                    <StackPanel x:Name="AssignPanel">
-                        <Label Content="Or use a saved _profile" Target="{Binding ElementName=SavedProfiles}" />
-                        <ComboBox x:Name="SavedProfiles" DisplayMemberPath="Label" />
-                        <Button Content="_Assign profile" HorizontalAlignment="Left" Click="OnAssign" />
-                    </StackPanel>
-                </StackPanel>
-
-                <WrapPanel x:Name="ProfilePanel">
-                    <StackPanel Margin="0,0,24,0">
-                        <CheckBox x:Name="EnabledBox" Content="Show an island _here" MinHeight="32"
-                                  VerticalContentAlignment="Center" Checked="OnProtection" Unchecked="OnProtection" />
-                        <Label Content="Project _details" Target="{Binding ElementName=Privacy}" />
-                        <ComboBox x:Name="Privacy" SelectionChanged="OnProtection">
-                            <ComboBoxItem Content="Counts only" />
-                            <ComboBoxItem Content="Show project names" />
-                        </ComboBox>
-                        <Label Content="During _fullscreen apps" Target="{Binding ElementName=Fullscreen}" />
-                        <ComboBox x:Name="Fullscreen" SelectionChanged="OnProtection">
-                            <ComboBoxItem Content="Hide the island" />
-                            <ComboBoxItem Content="Keep the island visible" />
-                        </ComboBox>
-                        <Button Content="For_get this display" HorizontalAlignment="Left" Click="OnForget" />
-                    </StackPanel>
-                    <StackPanel>
-                        <Label Content="Position on the _top edge" Target="{Binding ElementName=Anchor}" />
-                        <ComboBox x:Name="Anchor" SelectionChanged="OnLayout">
-                            <ComboBoxItem Content="Left" />
-                            <ComboBoxItem Content="Centre" />
-                            <ComboBoxItem Content="Right" />
-                        </ComboBox>
-                        <Label x:Name="GapLabel" Target="{Binding ElementName=Gap}" />
-                        <Slider x:Name="Gap" Minimum="8" Maximum="240" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
-                        <Label x:Name="OffsetLabel" Target="{Binding ElementName=Offset}" />
-                        <Slider x:Name="Offset" Minimum="-4096" Maximum="4096" TickFrequency="1" SmallChange="4" LargeChange="24" ValueChanged="OnLayout" />
-                        <Label x:Name="WidthLabel" Target="{Binding ElementName=IslandWidth}" />
-                        <Slider x:Name="IslandWidth" Minimum="120" Maximum="400" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
-                    </StackPanel>
-                </WrapPanel>
+                <TextBlock Text="Appearance" Style="{StaticResource Section}" Margin="0,16,0,8" />
+                <Label Content="_Theme" Target="{Binding ElementName=ThemeChoice}" />
+                <ComboBox x:Name="ThemeChoice" SelectionChanged="OnGlobal">
+                    <ComboBoxItem Content="Follow Windows" />
+                    <ComboBoxItem Content="Dark" />
+                    <ComboBoxItem Content="Light" />
+                </ComboBox>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

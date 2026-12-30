@@ -160,7 +160,7 @@ internal partial class TaskWindow : Window
         Moved?.Invoke(); // Details return only if the final position allows them.
     }
 
-    private void OnReadAll(object sender, RoutedEventArgs e) => 
+    private void OnReadAll(object sender, RoutedEventArgs e) =>
         _tasks.MarkRead(Tasks.UnreadKeys); // Only what the filter shows.
 
     private void OnFilter(object sender, RoutedEventArgs e) => Moved?.Invoke();

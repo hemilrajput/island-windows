@@ -36,7 +36,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 200 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 55 passed. None skipped.
+- `Island.Core.Tests`: 200 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 56 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -81,12 +81,13 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Real app, laptop saved with names shown, second display unsaved: the second display gave the reason and no row actions, **Open Tasks on personal display** moved the window to the laptop and showed names only there, and Settings opened on the right display.
 - Not run: the personal display disappearing between the offer and the click, Narrator, 200% text, high contrast. Displays that cannot be verified can still be saved for their layout.
 
-## Issue #2, part 3 so far
+## Issue #2, part 3
 
 - Rows are grouped under Needs review, Running and Recent. An empty list on a trusted display offers a test event and integration setup. Settings shows setup steps, the last status and a connection test for each integration, and Codex as unavailable.
 - Real app: empty list, restricted display, test event, first group and connection test all behaved as designed.
 - The Tasks window filters by All screens or This screen, using only a source window Island verified itself. A task without one, or whose window is minimised or closed, is Unassigned and stays under All screens. Unread failures without a source say Review in original tool. Mark all read affects only the rows shown.
 - Tests cover scroll and keyboard focus while rows change group, and the button losing focus after Mark read. In the real app the filter kept a task from the same display; a task from another display was only tested with made-up bounds.
+- Settings has four sections: Displays, Alerts, Integrations and Appearance. Opening it for a display scrolls to that display's controls, checked in the real app and by a test.
 - The hover card stays for now, so part 2 is on hold.
 - Not run: a build reported through the settings example.
 
