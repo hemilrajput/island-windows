@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using static Island.Windows.Displays.DisplayNative;
@@ -15,8 +17,6 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
 {
     private const int MaximumQueryAttempts = 3;
     private readonly SurfaceIdentityMap _identities = new();
-
-    public static bool IsRemoteSession => GetSystemMetrics(SmRemoteSession) != 0;
 
     public ValueTask<Topology> ReadAsync(long generation, CancellationToken token) =>
         new(Task.Run(() => Read(generation, token), token));
@@ -46,7 +46,7 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
         }
     }
 
-    private static List<RawMonitor> ReadMonitors(ILookup<string, string> targets)
+    private static List<RawMonitor> ReadMonitors(ILookup<string, RawTarget> targets)
     {
         var handles = new List<nint>();
         GCHandle state = GCHandle.Alloc(handles);
@@ -121,9 +121,11 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
     }
 
     /// <summary>Maps each GDI source name to its active target paths. Empty when lookup is unsupported.</summary>
-    private static ILookup<string, string> ReadTargets()
+    private static ILookup<string, RawTarget> ReadTargets()
     {
-        var pairs = new List<(string Source, string Target)>();
+        // Remote sessions must never match or overwrite local display profiles.
+        bool remote = GetSystemMetrics(SmRemoteSession) != 0;
+        var pairs = new List<(string Source, RawTarget Target)>();
         foreach (PathInfo path in QueryActivePaths())
         {
             SourceDeviceName source = default;
@@ -148,15 +150,27 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
                 : string.Empty;
 
             // An unnamed target must still count towards clone detection.
-            pairs.Add((
-                Text(source.GdiName, 32),
-                targetPath.Length > 0
-                    ? targetPath
-                    : $"target:{path.Target.Adapter.High:x}:{path.Target.Adapter.Low:x}:{path.Target.Id:x}"));
+            string fallback = $"target:{path.Target.Adapter.High:x}:{path.Target.Adapter.Low:x}:{path.Target.Id:x}";
+            pairs.Add((Text(source.GdiName, 32), targetPath.Length == 0
+                ? new RawTarget(fallback, null)
+                : new RawTarget(targetPath, remote ? null : Identify(targetPath, target))));
         }
 
         return pairs.ToLookup(p => p.Source, p => p.Target, StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>Hashes the path so no raw device identifier reaches settings or diagnostics.</summary>
+    private static DisplayIdentity Identify(string path, in TargetDeviceName target)
+    {
+        string? model = (target.Flags & EdidIdsValid) != 0
+            ? $"{target.EdidManufacturer:x4}{target.EdidProduct:x4}"
+            : null;
+        return new DisplayIdentity(
+            Hash($"{path.ToUpperInvariant()}|{model}"), model is null ? null : Hash($"model|{model}"));
+    }
+
+    private static string Hash(string text) =>
+        System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
     private static PathInfo[] QueryActivePaths()
     {

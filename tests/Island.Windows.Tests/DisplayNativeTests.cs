@@ -59,20 +59,23 @@ public class SurfaceIdentityMapTests
     public void Replacement_display_with_same_name_and_bounds_gets_a_new_id()
     {
         SurfaceId id = _map.Assign([A])[0].Id;
-        Assert.NotEqual(id, _map.Assign([A with { Targets = ["path-c"] }])[0].Id);
+        Assert.NotEqual(id, _map.Assign([A with { Targets = [Target("path-c")] }])[0].Id);
     }
 
     [Fact]
     public void Shared_source_and_duplicate_rectangles_become_one_clone_surface()
     {
-        Assert.True(Assert.Single(_map.Assign([A with { Targets = ["path-a", "path-b"] }])).IsClone);
+        Assert.True(Assert.Single(_map.Assign([A with { Targets = [Target("path-a"), Target("path-b")] }])).IsClone);
         Assert.True(Assert.Single(_map.Assign([A, B with { Bounds = A.Bounds }])).IsClone);
-        Assert.All(_map.Assign([A, B]), s => Assert.False(s.IsClone));
+        Assert.Null(_map.Assign([A with { Targets = [Target("path-a"), Target("path-b")] }])[0].Identity);
+        Assert.All(_map.Assign([A, B]), s => Assert.True(!s.IsClone && s.Identity is not null));
     }
 
     private static RawMonitor Monitor(string name, int left, string target)
     {
         var bounds = new PixelRect(left, 0, left + 1920, 1080);
-        return new RawMonitor(name, bounds, bounds with { Bottom = 1040 }, 96, false, [target]);
+        return new RawMonitor(name, bounds, bounds with { Bottom = 1040 }, 96, false, [Target(target)]);
     }
+
+    private static RawTarget Target(string path) => new(path, new DisplayIdentity("hash-" + path, "model"));
 }

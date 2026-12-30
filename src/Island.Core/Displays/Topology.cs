@@ -8,6 +8,12 @@ public readonly record struct SurfaceId(Guid Value);
 /// <summary>Persistent identity of saved display preferences.</summary>
 public readonly record struct ProfileId(Guid Value);
 
+/// <summary>
+/// Opaque local hashes. The fingerprint covers one target path and model; Model alone detects
+/// indistinguishable displays. A hint for recalling settings, not proof of ownership.
+/// </summary>
+public sealed record DisplayIdentity(string Fingerprint, string? Model);
+
 public sealed record Surface(
     SurfaceId Id,
     ProfileId? Profile,
@@ -16,7 +22,8 @@ public sealed record Surface(
     int Dpi,
     bool Primary,
     bool IsClone,
-    bool IdentityConfirmed)
+    bool IdentityConfirmed,
+    DisplayIdentity? Identity = null)
 {
     /// <summary>Clones and unrecognised displays can never show details, whatever their settings say.</summary>
     public bool MustBeGeneric => IsClone || !IdentityConfirmed || Profile is null;

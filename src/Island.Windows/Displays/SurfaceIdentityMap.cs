@@ -3,9 +3,12 @@ using Island.Core.Geometry;
 
 namespace Island.Windows.Displays;
 
+/// <summary>An active output. Identity is null when Windows gave no persistent path.</summary>
+internal sealed record RawTarget(string Key, DisplayIdentity? Identity);
+
 /// <summary>One enumerated desktop rectangle plus the display targets that show it, if known.</summary>
 internal sealed record RawMonitor(
-    string GdiName, PixelRect Bounds, PixelRect Work, int Dpi, bool Primary, IReadOnlyList<string> Targets);
+    string GdiName, PixelRect Bounds, PixelRect Work, int Dpi, bool Primary, IReadOnlyList<RawTarget> Targets);
 
 /// <summary>
 /// Assigns session-only surface IDs. Known targets decide identity; the GDI name is used only as
@@ -27,7 +30,7 @@ internal sealed class SurfaceIdentityMap
             RawMonitor monitor = group.OrderByDescending(m => m.Primary)
                 .ThenBy(m => m.GdiName, StringComparer.OrdinalIgnoreCase).First();
             string[] targets = [.. group.SelectMany(m => m.Targets)
-                .Select(t => t.ToUpperInvariant()).Distinct().Order(StringComparer.Ordinal)];
+                .Select(t => t.Key.ToUpperInvariant()).Distinct().Order(StringComparer.Ordinal)];
             string? key = targets.Length == 0 ? null : string.Join('\n', targets);
 
             Entry? match = _live.Find(e => !next.Exists(n => n.Id == e.Id) && (key is not null && e.TargetKey is not null
@@ -37,10 +40,13 @@ internal sealed class SurfaceIdentityMap
             SurfaceId id = match?.Id ?? new SurfaceId(Guid.NewGuid());
             next.Add(new Entry(id, key ?? match?.TargetKey, monitor.GdiName, monitor.Bounds));
 
-            // Saved profiles arrive with I-09. Until then every surface is unconfirmed and generic.
+            bool clone = targets.Length > 1 || group.Count() > 1;
+
+            // Unconfirmed until DisplayPolicy.MatchProfiles finds a unique saved profile.
             surfaces.Add(new Surface(
                 id, null, monitor.Bounds, monitor.Work, monitor.Dpi, monitor.Primary,
-                IsClone: targets.Length > 1 || group.Count() > 1, IdentityConfirmed: false));
+                clone, IdentityConfirmed: false,
+                clone || monitor.Targets.Count == 0 ? null : monitor.Targets[0].Identity));
         }
 
         _live = next;

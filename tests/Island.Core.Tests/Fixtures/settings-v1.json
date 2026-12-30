@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "displayMode": "all",
+  "routing": "sourceFirst",
+  "soundEnabled": false,
+  "launchAtSignIn": false,
+  "presentationHidden": false,
+  "motion": "system",
+  "theme": "system",
+  "hoverOpenMs": 220,
+  "hoverCloseMs": 350,
+  "shortcuts": {
+    "tasks": "Ctrl+Alt+I",
+    "presentation": "Ctrl+Alt+Shift+I"
+  },
+  "defaults": {
+    "anchor": "center",
+    "topGapDip": 8,
+    "offsetXDip": 0,
+    "compactWidthDip": 168,
+    "compactHeightDip": 36,
+    "privacy": "generic",
+    "fullscreen": "hide"
+  },
+  "integrations": {
+    "buildCli": false,
+    "codex": false,
+    "claudeCode": false
+  },
+  "profiles": [
+    {
+      "id": "9d8b5747-146e-4a05-badb-806a080711e2",
+      "label": "Laptop",
+      "fingerprint": "example-internal-01",
+      "enabled": true,
+      "overrides": {
+        "privacy": "details"
+      }
+    },
+    {
+      "id": "3f4b08bf-80e8-4f2f-ad2b-2ea0b7714624",
+      "label": "Desk monitor",
+      "fingerprint": "example-desk-02",
+      "enabled": true,
+      "overrides": {
+        "anchor": "right",
+        "topGapDip": 12,
+        "offsetXDip": -24,
+        "compactWidthDip": 192,
+        "privacy": "generic"
+      }
+    }
+  ]
+}

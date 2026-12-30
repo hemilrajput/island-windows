@@ -1,0 +1,109 @@
+using Island.Core.Displays;
+using Island.Core.Geometry;
+using Island.Core.Settings;
+using Island.Core.Tests.Displays;
+
+namespace Island.Core.Tests.Settings;
+
+public class DisplayPolicyTests
+{
+    private static readonly DisplayIdentity LaptopIdentity = new("laptop", "model-a");
+    private static readonly DisplayIdentity DeskIdentity = new("desk", "model-b");
+    private static readonly Surface Laptop = FakeDisplayFeed.Laptop with { Identity = LaptopIdentity };
+    private static readonly Surface Desk = FakeDisplayFeed.Left with { Identity = DeskIdentity };
+    private static readonly ProfileId LaptopId = new(Guid.NewGuid());
+    private static readonly ProfileId DeskId = new(Guid.NewGuid());
+
+    private static readonly IslandSettings Saved = IslandSettings.Default with
+    {
+        Profiles =
+        [
+            new(LaptopId, "Laptop", "laptop", true, new() { Privacy = PrivacyLevel.Details }),
+            new(DeskId, "Desk", "desk", true, new()
+            {
+                Anchor = PanelAnchor.Right, TopGapDip = 12, OffsetXDip = -24, CompactWidthDip = 192,
+                Privacy = PrivacyLevel.Details,
+            }),
+        ],
+    };
+
+    [Fact]
+    public void Matched_profiles_apply_and_reproduce_the_documented_position()
+    {
+        Topology matched = Match(Saved, Laptop, Desk);
+        EffectiveDisplay desk = DisplayPolicy.Resolve(matched.Screens[1], Saved);
+
+        Assert.Equal(PrivacyLevel.Details, desk.Privacy);
+        PixelRect? bounds = PlacementPolicy.CalculateBounds(new PixelRect(-2560, 0, 0, 1400), 96, desk.Compact);
+        Assert.Equal(new PixelRect(-224, 12, -32, 48), bounds);
+    }
+
+    [Fact]
+    public void Unknown_display_is_generic_and_never_inherits_from_primary()
+    {
+        Surface unknown = Match(Saved, Laptop, Desk with { Identity = new("other", "model-c") }).Screens[1];
+        Assert.True(unknown.MustBeGeneric);
+        Assert.Equal(PrivacyLevel.Generic, DisplayPolicy.Resolve(unknown, Saved).Privacy);
+    }
+
+    [Fact]
+    public void Same_model_pair_restores_layout_but_stays_generic()
+    {
+        Topology matched = Match(Saved, Laptop with { Identity = LaptopIdentity with { Model = "model-b" } }, Desk);
+        EffectiveDisplay desk = DisplayPolicy.Resolve(matched.Screens[1], Saved);
+        Assert.Equal(PanelAnchor.Right, desk.Compact.Anchor);
+        Assert.Equal(PrivacyLevel.Generic, desk.Privacy);
+    }
+
+    [Fact]
+    public void Clone_duplicate_fingerprint_and_missing_model_are_never_confirmed()
+    {
+        Assert.All(Match(Saved, Desk with { IsClone = true }).Screens, s => Assert.Null(s.Profile));
+        Assert.All(Match(Saved, Laptop with { Identity = DeskIdentity }, Desk).Screens, s => Assert.Null(s.Profile));
+        Assert.True(Match(Saved, Desk with { Identity = DeskIdentity with { Model = null } }).Screens[0].MustBeGeneric);
+    }
+
+    [Fact]
+    public void Display_mode_and_disabled_profiles_control_eligibility()
+    {
+        Surface unknown = FakeDisplayFeed.Portrait;
+        Assert.Equal([true, true, true], Enabled(Saved));
+        Assert.Equal([true, false, false], Enabled(Saved with { DisplayMode = DisplayMode.Primary }));
+        Assert.Equal([true, true, false], Enabled(Saved with { DisplayMode = DisplayMode.Selected }));
+        IslandSettings disabled = SettingsEditor.UpdateProfile(Saved, LaptopId, p => p with { Enabled = false });
+        Assert.Equal([false, true, true], Enabled(disabled));
+        Assert.Equal([false, false, false], Enabled(disabled with { DisplayMode = DisplayMode.Primary }));
+
+        bool[] Enabled(IslandSettings s) =>
+            [.. Match(s, Laptop, Desk, unknown).Screens.Select(x => DisplayPolicy.Resolve(x, s).Enabled)];
+    }
+
+    [Fact]
+    public void Assigning_a_profile_requires_a_fresh_privacy_choice()
+    {
+        var replacement = new DisplayIdentity("new-dock", "model-b");
+        IslandSettings assigned = SettingsEditor.AssignProfile(Saved, DeskId, replacement);
+        DisplayProfile desk = assigned.Profiles.Single(p => p.Id == DeskId);
+        Assert.Equal("new-dock", desk.Fingerprint);
+        Assert.Equal(PanelAnchor.Right, desk.Overrides.Anchor);
+        Assert.Equal(PrivacyLevel.Generic, desk.Overrides.Privacy);
+
+        Assert.Equal(DeskId, Assert.Single(SettingsEditor.AssignProfile(Saved, DeskId, LaptopIdentity).Profiles).Id);
+    }
+
+    [Fact]
+    public void Editor_adds_generic_profiles_and_resets_only_layout()
+    {
+        IslandSettings added = SettingsEditor.AddProfile(Saved, new("new", "m"), new ProfileId(Guid.NewGuid()), "TV");
+        Assert.Null(added.Profiles[2].Overrides.Privacy);
+        Assert.Same(added, SettingsEditor.AddProfile(added, new("new", "m"), new ProfileId(Guid.NewGuid()), "Again"));
+
+        DisplayProfile reset = SettingsEditor.ResetLayout(Saved).Profiles[1];
+        Assert.Null(reset.Overrides.Anchor);
+        Assert.Equal(PrivacyLevel.Details, reset.Overrides.Privacy);
+        Assert.Equal([LaptopId], SettingsEditor.ForgetProfile(Saved, DeskId).Profiles.Select(p => p.Id));
+    }
+
+    private static Topology Match(IslandSettings settings, params Surface[] screens) =>
+        DisplayPolicy.MatchProfiles(new Topology(1, screens), settings);
+}

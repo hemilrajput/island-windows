@@ -12,6 +12,7 @@ internal static unsafe partial class DisplayNative
     public const uint DisplayDeviceMirroringDriver = 8;
     public const uint GetSourceName = 1;
     public const uint GetTargetName = 2;
+    public const uint EdidIdsValid = 4;
     public const int SmRemoteSession = 0x1000;
     public static readonly nint PerMonitorAwareV2 = -4;
 
