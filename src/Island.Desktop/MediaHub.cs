@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using Island.Core.Media;
+using Island.Windows.Audio;
 
 namespace Island.Desktop;
 
@@ -7,6 +8,9 @@ namespace Island.Desktop;
 internal sealed class MediaHub(TimeProvider clock)
 {
     public event Action? Changed;
+
+    /// <summary>Opens a view of how loud the PC is. Null leaves pictures of sound still.</summary>
+    public Func<ISoundMeter>? Meter { get; init; }
 
     public event Action<MediaCommand, TimeSpan>? Requested;
 

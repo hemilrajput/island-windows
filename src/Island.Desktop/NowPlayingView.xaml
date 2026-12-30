@@ -3,41 +3,42 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Island.Desktop"
              x:ClassModifier="internal" Focusable="False">
-    <StackPanel>
-        <Border x:Name="Block" BorderThickness="0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Border x:Name="Cover" Width="96" Height="96" CornerRadius="12" Margin="0,0,16,0" RenderOptions.BitmapScalingMode="HighQuality">
-                    <Border x:Name="NoCover" CornerRadius="12" BorderThickness="1" Background="{DynamicResource Island.Tile}" BorderBrush="{DynamicResource Island.TileEdge}">
-                        <ContentControl Style="{DynamicResource Island.Glyph}" Content="&#xE8D6;" FontSize="32" Foreground="{DynamicResource Island.Secondary}" />
-                    </Border>
+    <Border x:Name="Block" BorderThickness="0">
+        <!-- ArrangeFor decides which cell each part takes. -->
+        <Grid VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border x:Name="Cover" Width="96" Height="96" CornerRadius="12" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality">
+                <Border x:Name="NoCover" CornerRadius="12" BorderThickness="1" Background="{DynamicResource Island.Tile}" BorderBrush="{DynamicResource Island.TileEdge}">
+                    <ContentControl Style="{DynamicResource Island.Glyph}" Content="&#xE8D6;" FontSize="32" Foreground="{DynamicResource Island.Secondary}" />
                 </Border>
-                <!-- Stands in where the song must stay private. -->
-                <local:StatusMark x:Name="Neutral" Glyph="&#xE8D6;" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Music" />
-                <DockPanel x:Name="Words" Grid.Column="1" LastChildFill="False">
-                    <TextBlock x:Name="TitleText" DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="ArtistText" DockPanel.Dock="Top" FontSize="13" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource Island.Active}" />
-                </DockPanel>
-                <StackPanel x:Name="Transport" Grid.Column="1" Orientation="Horizontal">
-                    <Button x:Name="Previous" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xE892;" AutomationProperties.Name="Previous" Click="OnPrevious" />
-                    <Button x:Name="Toggle" Style="{DynamicResource Island.PlayButton}" Margin="8,0" Click="OnToggle" />
-                    <Button x:Name="Next" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xE893;" AutomationProperties.Name="Next" Click="OnNext" />
-                </StackPanel>
-            </Grid>
-        </Border>
-        <DockPanel x:Name="Timeline" Height="20" Margin="0,12,0,0">
-            <TextBlock x:Name="Elapsed" DockPanel.Dock="Left" FontSize="12" MinWidth="36" VerticalAlignment="Center"
-                       Foreground="{DynamicResource Island.Secondary}" />
-            <TextBlock x:Name="Total" DockPanel.Dock="Right" FontSize="12" MinWidth="36" TextAlignment="Right" VerticalAlignment="Center"
-                       Foreground="{DynamicResource Island.Secondary}" />
+            </Border>
+            <!-- Stands in where the song must stay private. -->
+            <local:StatusMark x:Name="Neutral" Glyph="&#xE8D6;" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Music" />
+            <local:Waveform x:Name="Wave" Grid.Column="1" Grid.RowSpan="3" Width="106" Height="84" Margin="14,0,0,0" VerticalAlignment="Center" />
+            <StackPanel x:Name="Words" Grid.Column="2">
+                <TextBlock x:Name="TitleText" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="ArtistText" FontSize="13" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+            </StackPanel>
             <Slider x:Name="Seek" Style="{DynamicResource Island.FineSlider}" Minimum="0" IsMoveToPointEnabled="True" SmallChange="5" LargeChange="15" VerticalAlignment="Center"
                     AutomationProperties.Name="Position in song" ValueChanged="OnSeek"
                     Thumb.DragStarted="OnDragStarted" Thumb.DragCompleted="OnDragCompleted" />
-        </DockPanel>
-    </StackPanel>
+            <TextBlock x:Name="Elapsed" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}" />
+            <TextBlock x:Name="Total" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}" />
+            <StackPanel x:Name="Transport" Orientation="Horizontal">
+                <Button x:Name="Previous" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xE892;" AutomationProperties.Name="Previous" Click="OnPrevious" />
+                <Button x:Name="Toggle" Style="{DynamicResource Island.PlayButton}" Margin="6,0" Click="OnToggle" />
+                <Button x:Name="Next" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xE893;" AutomationProperties.Name="Next" Click="OnNext" />
+            </StackPanel>
+        </Grid>
+    </Border>
 </UserControl>

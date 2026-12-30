@@ -154,11 +154,16 @@ public sealed class LookTests : IDisposable
             ResourceDictionary glass = Glass.Colours(dark);
             Rgb block = Over((SolidColorBrush)glass["Island.Tile"], field);
             Color secondary = ((SolidColorBrush)glass["Island.Secondary"]).Color;
-            foreach (Color text in new[] { palette.Text, secondary, palette.Active, palette.Waiting, palette.Failure })
+            foreach (Color text in new[] { palette.Text, secondary, palette.Active, palette.Good, palette.Waiting, palette.Failure })
             {
                 var colour = new Rgb(text.R, text.G, text.B);
                 Assert.True(Rgb.Contrast(colour, field) >= 4.5, $"{text} on the field: {Rgb.Contrast(colour, field):0.00}");
                 Assert.True(Rgb.Contrast(colour, block) >= 4.5, $"{text} on a block: {Rgb.Contrast(colour, block):0.00}");
+            }
+
+            foreach (Color part in palette.Flow)
+            {
+                Assert.True(Rgb.Contrast(new Rgb(part.R, part.G, part.B), field) >= 3, $"{part} in the wave: {Rgb.Contrast(new Rgb(part.R, part.G, part.B), field):0.00}");
             }
 
             Rgb button = Over((SolidColorBrush)glass["Island.Fill"], field);

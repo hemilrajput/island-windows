@@ -5,57 +5,77 @@
              x:ClassModifier="internal" Focusable="False">
     <Grid>
         <DockPanel x:Name="Filled">
-            <DockPanel DockPanel.Dock="Top" MinHeight="28" Margin="0,0,0,6">
-                <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Clear" Style="{DynamicResource Island.SmallQuietButton}" Margin="8,0,-10,0" VerticalAlignment="Top"
+            <DockPanel DockPanel.Dock="Top" MinHeight="32" Margin="0,0,0,8">
+                <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Clear" Style="{DynamicResource Island.SmallQuietButton}" Margin="4,0,-10,0" VerticalAlignment="Center"
                         ToolTip="Removes everything that isn't pinned" AutomationProperties.Name="Clear clipboard history. Pinned items stay" Click="OnClear" />
+                <Button x:Name="CaptureButton" DockPanel.Dock="Right" Style="{DynamicResource Island.IconButton}" Content="&#xE7A8;" FontSize="16" ToolTip="Take a screenshot"
+                        AutomationProperties.Name="Take a screenshot" Visibility="Collapsed" Click="OnCapture" />
+                <!-- For anyone without a wheel. Only there when something is out of sight. -->
+                <StackPanel x:Name="Steps" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                    <Button x:Name="BackButton" Style="{DynamicResource Island.IconButton}" Content="&#xE76B;" FontSize="12" ToolTip="Newer" AutomationProperties.Name="Show newer items" Click="OnBack" />
+                    <Button x:Name="OnButton" Style="{DynamicResource Island.IconButton}" Content="&#xE76C;" FontSize="12" ToolTip="Older" AutomationProperties.Name="Show older items" Click="OnOn" />
+                </StackPanel>
                 <TextBlock x:Name="Message" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}"
                            AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
-            <ItemsControl x:Name="List" Focusable="False" Margin="0,0,-14,0" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+            <!-- Runs into the card's own margin, so a cut card shows that there is more. -->
+            <ItemsControl x:Name="List" Focusable="False" Height="112" Margin="0,0,-14,0" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                          PreviewMouseWheel="OnWheel" ScrollViewer.ScrollChanged="OnScrolled">
                 <ItemsControl.Template>
                     <ControlTemplate TargetType="ItemsControl">
-                        <!-- The scroll bar uses the card's own margin. -->
-                        <ScrollViewer Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" CanContentScroll="True" Focusable="False" Padding="0,0,14,0">
+                        <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" CanContentScroll="True" Focusable="False">
                             <ItemsPresenter />
                         </ScrollViewer>
                     </ControlTemplate>
                 </ItemsControl.Template>
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <VirtualizingStackPanel />
+                        <VirtualizingStackPanel Orientation="Horizontal" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Margin="{Binding Gap}">
-                            <TextBlock Text="{Binding Header}" Visibility="{Binding HeaderVisibility}" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,6"
-                                       Foreground="{DynamicResource Island.Secondary}" AutomationProperties.HeadingLevel="Level2" />
-                            <Grid>
-                                <!-- The whole row copies. The two symbols lie on top of it. -->
-                                <Button Style="{DynamicResource Island.RowButton}" Padding="7,0,75,0" ToolTip="{Binding Preview}" AutomationProperties.Name="{Binding CopyName}" Click="OnCopy">
-                                    <DockPanel>
-                                        <Grid DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0">
-                                            <local:StatusMark Glyph="{Binding Glyph}" AutomationProperties.Name="{Binding Kind}" />
-                                            <Border CornerRadius="9" Visibility="{Binding ThumbnailVisibility}">
-                                                <Border.Background>
-                                                    <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill" />
-                                                </Border.Background>
-                                            </Border>
-                                        </Grid>
-                                        <StackPanel VerticalAlignment="Center" Margin="0,0,0,1">
-                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Note}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
-                                        </StackPanel>
+                        <Grid x:Name="Whole" Width="{Binding Width}" Height="112" Margin="{Binding Gap}" Background="Transparent">
+                            <!-- The whole card copies. The two symbols lie on top of it. -->
+                            <Button Style="{DynamicResource Island.ClipCard}" ToolTip="{Binding Preview}" AutomationProperties.Name="{Binding CopyName}" Click="OnCopy">
+                                <Grid>
+                                    <DockPanel Visibility="{Binding WordsVisibility}" Margin="11,9,11,8">
+                                        <DockPanel DockPanel.Dock="Bottom" Height="16">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Margin="0,1,6,0" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Island.Active}" />
+                                            <TextBlock Text="{Binding Note}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="12.5" LineHeight="17" LineStackingStrategy="BlockLineHeight" MaxHeight="68" VerticalAlignment="Top"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
                                     </DockPanel>
-                                </Button>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0">
-                                    <Button Content="{Binding PinGlyph}" ToolTip="{Binding PinTip}" FontSize="14" Style="{DynamicResource Island.IconButton}"
+                                    <DockPanel Visibility="{Binding SwatchVisibility}">
+                                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Height="31" Padding="11,6,0,0" />
+                                        <Border CornerRadius="9,9,0,0" Background="{Binding Swatch}" />
+                                    </DockPanel>
+                                    <Border CornerRadius="9" Visibility="{Binding ThumbnailVisibility}">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                        </Border.Background>
+                                    </Border>
+                                </Grid>
+                            </Button>
+                            <Border x:Name="Tools" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,5,0" CornerRadius="8" Background="{DynamicResource Island.Surface}" Opacity="{Binding ToolsOpacity}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="{Binding PinGlyph}" ToolTip="{Binding PinTip}" Width="26" Height="26" MinHeight="26" FontSize="13" Style="{DynamicResource Island.IconButton}"
                                             AutomationProperties.Name="{Binding PinName}" Click="OnPin" />
-                                    <Button Content="&#xE711;" ToolTip="Remove" FontSize="12" Style="{DynamicResource Island.IconButton}"
+                                    <Button Content="&#xE711;" ToolTip="Remove" Width="26" Height="26" MinHeight="26" FontSize="11" Style="{DynamicResource Island.IconButton}"
                                             AutomationProperties.Name="{Binding RemoveName}" Click="OnRemove" />
                                 </StackPanel>
-                            </Grid>
-                        </StackPanel>
+                            </Border>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <Trigger SourceName="Whole" Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tools" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <Trigger SourceName="Tools" Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Tools" Property="Opacity" Value="1" />
+                            </Trigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

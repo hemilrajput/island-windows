@@ -15,6 +15,7 @@ using Island.Core.Controls;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Media;
+using Island.Core.Pc;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
@@ -22,6 +23,7 @@ using Island.Core.Time;
 using Island.Desktop;
 using Island.Windows.Audio;
 using Island.Windows.Displays;
+using Island.Windows.Pc;
 using Island.Windows.Shell;
 using Island.Windows.Windowing;
 
@@ -110,6 +112,8 @@ public class CardPageTests
 
         // Proves that the check above could have found them.
         Assert.Contains("secret-project", seen[CardPage.Tasks]);
+        Assert.Contains("secret-project", seen[CardPage.Home]);
+        Assert.Contains("secret-reminder", seen[CardPage.Home]);
         Assert.Contains("secret-song", seen[CardPage.Music]);
         Assert.Contains("secret-reminder", seen[CardPage.Time]);
         Assert.Contains("secret-event", seen[CardPage.Time]);
@@ -128,16 +132,17 @@ public class CardPageTests
 
     /// <summary>Colours tell what is playing as well as a title does.</summary>
     [Theory]
-    [InlineData(1920, 2)]
-    [InlineData(360, 1)]
-    public void Attached_notch_shares_the_cover_only_on_a_trusted_surface(int width, int transportColumn) => Run(() =>
+    [InlineData(1920, true)]
+    [InlineData(360, false)]
+    public void Attached_notch_shares_the_cover_only_on_a_trusted_surface(int width, bool hasWave) => Run(() =>
     {
         using var desk = new Desk(width, styled: true, shape: IslandShape.Attached);
         desk.Play(Cover());
         Assert.NotNull(desk.Open.MiniCover.Background);
         Assert.Null(desk.Closed.MiniCover.Background);
         desk.Expand(true);
-        Assert.Equal(transportColumn, Grid.GetColumn(desk.Open.Media.Transport));
+        Assert.Equal(hasWave, desk.Open.Media.Wave.IsVisible);
+        Assert.False(desk.Closed.Media.Wave.IsVisible);
         Assert.False(desk.Open.IsTinted);
         Assert.Equal(HorizontalAlignment.Center, desk.Open.Header.HorizontalAlignment);
         Fits(desk.Details);
@@ -265,9 +270,9 @@ public class CardPageTests
         Assert.True(list || page!.IsVisible); // A list without rows is not there at all.
         Assert.InRange(page is { IsVisible: true } ? page.ScrollableHeight : 0, 0, 0.5);
         double last = Find(window.Card).OfType<FrameworkElement>()
-            .Where(e => e.IsVisible && e.ActualHeight > 0 && e is TextBlock or ButtonBase or Slider or Border { Background: not null })
+            .Where(e => e.IsVisible && e.ActualHeight > 0 && e is TextBlock or ButtonBase or Slider or Waveform or Border { Background: not null })
             .Max(e => e.TransformToAncestor(window.Shape).Transform(new Point(0, e.ActualHeight)).Y);
-        Assert.InRange(card - last, 14, 30);
+        Assert.True(card - last is >= 14 and <= 30, $"{host.Page} is {card} high and its content ends at {last}. The window draws {window.ShapeBounds}.");
     }
 
     internal static TaskAlert Alert(TaskItem task) => new(new TaskTransition(Guid.NewGuid(), task, true, DateTimeOffset.UtcNow));
@@ -276,7 +281,7 @@ public class CardPageTests
 
     internal static GlyphButton Tab(IslandWindow window, CardPage page) => page switch
     {
-        CardPage.Music => window.MusicButton, CardPage.Time => window.TimeButton, CardPage.Shelf => window.ShelfButton,
+        CardPage.Home => window.HomeButton, CardPage.Music => window.MusicButton, CardPage.Time => window.TimeButton, CardPage.Shelf => window.ShelfButton,
         CardPage.Clipboard => window.ClipboardButton, CardPage.Controls => window.ControlsButton, _ => window.TasksButton,
     };
 
@@ -379,8 +384,10 @@ public class CardPageTests
                 return ClipboardIsFree;
             });
             Calendar = new CalendarHub(Clock, dispatcher, new ProtectedFile(Path.Combine(_folder, "calendar")), new Server());
+            Pc = new PcHub(new PcSources(() => Computer, () => new Sampler(this)), dispatcher);
             Windows = new WindowCoordinator(IslandFeeds.Create(
-                Tasks, Media, sensors: sensors, controls: Controls, time: Time, shelf: Shelf, clips: Clips, calendar: Calendar));
+                Tasks, Media, sensors: sensors, controls: Controls, time: Time, shelf: Shelf, clips: Clips, calendar: Calendar, pc: Pc));
+            Pc.Changed += Windows.Refresh;
             Time.Changed += Windows.Refresh;
             Shelf.Changed += Windows.Refresh;
             Clips.Changed += Windows.Refresh;
@@ -442,6 +449,29 @@ public class CardPageTests
 
         public CalendarHub Calendar { get; }
 
+        /// <summary>Off until a test switches it on.</summary>
+        public PcHub Pc { get; }
+
+        public MadeUpPc Computer { get; } = new();
+
+        /// <summary>How many samplers are open.</summary>
+        public int Samplers { get; private set; }
+
+        private sealed class Sampler : IPcSampler
+        {
+            private readonly Desk _desk;
+
+            public Sampler(Desk desk)
+            {
+                _desk = desk;
+                _desk.Samplers++;
+            }
+
+            public PcLoad Read() => new(24, 41, 12, null, 63);
+
+            public void Dispose() => _desk.Samplers--;
+        }
+
         /// <summary>The active power plan. Read when the controls open.</summary>
         public string Plan { get; set; } = "Balanced";
 
@@ -502,6 +532,7 @@ public class CardPageTests
             Keep("secret-file.txt");
             Clips.Apply(true);
             Copy(new ClipboardContent(Text: "secret-copy"));
+            Pc.Apply(true);
         }
 
         public static void Finish(Task task)
@@ -525,6 +556,7 @@ public class CardPageTests
             Time.Dispose();
             Clips.Dispose();
             Calendar.Dispose();
+            Pc.Dispose();
             Tasks.Dispose();
             Directory.Delete(_folder, recursive: true);
         }
@@ -561,6 +593,26 @@ public class CardPageTests
                 END:VEVENT
                 END:VCALENDAR
                 """) });
+    }
+
+    /// <summary>A laptop at 88% on Wi-Fi.</summary>
+    internal sealed class MadeUpPc : IPcWatcher
+    {
+        private PcStatus _status = new(88, false, NetworkLink.Wireless);
+
+        public event Action? Changed;
+
+        public PcStatus Read() => _status;
+
+        public void Become(PcStatus status)
+        {
+            _status = status;
+            Changed?.Invoke();
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     internal sealed class Watcher : ISensorWatcher

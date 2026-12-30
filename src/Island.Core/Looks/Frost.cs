@@ -49,7 +49,7 @@ public static class Frost
         Rgb Tone(double r, double g, double b, double x, double y)
         {
             // Dimming alone turns colours grey, so strengthen them first.
-            double grey = 0.299 * r + 0.587 * g + 0.114 * b, strength = dark ? 1.5 : 1.25, share = dark ? 0.62 : 0.5;
+            double grey = 0.299 * r + 0.587 * g + 0.114 * b, strength = 1.25, share = dark ? 0.34 : 0.5;
             (r, g, b) = (grey + (r - grey) * strength, grey + (g - grey) * strength, grey + (b - grey) * strength);
 
             // Light falls on glass from above.

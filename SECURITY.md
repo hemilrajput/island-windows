@@ -45,6 +45,8 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Song title, artist and artwork | Memory only, while now playing is on. Never logged or sent anywhere. Treated as untrusted text, and artwork over 8 MiB is ignored. |
 | Microphone and camera use | Memory only, while the sign is on. Island reads Windows' own usage records and the mute state. It never opens either device, records, or reads device names. App names are details. |
 | Quick controls | Read while the Controls page is open, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |
+| Battery, network and PC load | Memory only, while Home is on. Battery level, the kind of network and how busy the PC is. Network, program and device names are never kept. |
+| Sound level | While a song plays and its wave can be seen, Windows' own loudness value for the output is read. No sound is recorded or kept. |
 | File shelf | Paths only, in memory, cleared on exit. Island never opens, copies, moves or deletes the files. Paths and names are details. |
 | Timer and reminders | Reminder text and times in one file, encrypted for this Windows account. The timer is memory only. Reminder text is a detail. |
 | Screenshots | Off unless the user turns them on. The still pictures of the displays are in memory only until an area or colour is chosen. The chosen area is saved to the Island folder in Pictures and copied to the clipboard. Backup software may upload that folder. Islands are left out of the picture. The Tasks window is not. |

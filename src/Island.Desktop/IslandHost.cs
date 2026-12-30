@@ -34,7 +34,7 @@ internal sealed class IslandHost : IDisposable
     private bool _requestedVisible;
     private bool _motion;
     private bool _hasRoom;
-    private CardPage _page;
+    private CardPage _page = CardPage.Tasks;
     private int _cardHeight; // In DIPs. Only grows while a page is open, so it never shrinks away from the pointer.
     private int _controlsHeight; // From last time, because some controls answer late.
     private bool _filesOver; // Windows reports no ordinary pointer moves during a drag.
@@ -61,6 +61,7 @@ internal sealed class IslandHost : IDisposable
         _window.PageRequested += OnPage;
         _window.SettingsRequested += OnSettings;
         _window.BoardRequested += OnBoard;
+        _window.CaptureRequested += OnCapture;
         _window.FilesOver += OnFilesOver;
         _window.FilesDropped += OnFilesDropped;
         _window.Time.ReminderRequested += OnReminder;
@@ -86,6 +87,8 @@ internal sealed class IslandHost : IDisposable
     public event Action<IslandHost>? SettingsRequested;
 
     public event Action<IslandHost>? BoardRequested;
+
+    public event Action<IslandHost>? CaptureRequested;
 
     public event Action<IslandHost>? PersonalRequested;
 
@@ -349,6 +352,7 @@ internal sealed class IslandHost : IDisposable
         _window.PageRequested -= OnPage;
         _window.SettingsRequested -= OnSettings;
         _window.BoardRequested -= OnBoard;
+        _window.CaptureRequested -= OnCapture;
         _window.FilesOver -= OnFilesOver;
         _window.FilesDropped -= OnFilesDropped;
         _window.Time.ReminderRequested -= OnReminder;
@@ -360,12 +364,14 @@ internal sealed class IslandHost : IDisposable
         ExpandRequested = null;
         SettingsRequested = null;
         BoardRequested = null;
+        CaptureRequested = null;
         PersonalRequested = null;
         ReminderRequested = null;
         TestRequested = null;
         IntegrationsRequested = null;
         CollapseRequested = null;
         _source.RemoveHook(OnMessage);
+        _window.Home.Clear(); // Stops measuring the PC.
         _window.Close();
     }
 
@@ -384,6 +390,7 @@ internal sealed class IslandHost : IDisposable
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
+        _window.SetOptions(_motion, settings.Capture);
         _window.SetOutline(_display.CornerRadius.Value, _display.Compact.Touches);
         RefreshPrivacy();
     }
@@ -625,6 +632,8 @@ internal sealed class IslandHost : IDisposable
     }
 
     private void OnBoard() => BoardRequested?.Invoke(this);
+
+    private void OnCapture() => CaptureRequested?.Invoke(this);
 
     private void OnSettings() => SettingsRequested?.Invoke(this);
 

@@ -15,11 +15,12 @@ internal static class Glass
         ["Island.Edge"] = Veil(dark, 0.52),
         ["Island.EdgeHover"] = Veil(dark, 0.7),
         ["Island.Tile"] = dark ? Veil(dark, 0.07) : Theme.Frozen(Color.FromArgb(0x73, 255, 255, 255)),
-        ["Island.TileEdge"] = Veil(dark, 0.08),
+        ["Island.TileEdge"] = Veil(dark, 0.13),
         ["Island.TileHover"] = Veil(dark, 0.08),
         ["Island.Fill"] = Veil(dark, dark ? 0.13 : 0.08),
         ["Island.FillHover"] = Veil(dark, dark ? 0.13 : 0.08),
         ["Island.FillPressed"] = Veil(dark, 0.06),
+        ["Island.Track"] = Veil(dark, 0.16),
     };
 
     /// <summary>White over dark colours and black over pale ones.</summary>

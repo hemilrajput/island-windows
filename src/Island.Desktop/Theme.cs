@@ -56,6 +56,15 @@ internal sealed record Palette
     /// <summary>Text and symbols on the accent.</summary>
     public required Color OnActive { get; init; }
 
+    /// <summary>All is well: nothing waits, or the battery is fine.</summary>
+    public required Color Good { get; init; }
+
+    /// <summary>The empty part of a ring. The number stands next to it, so it only has to be seen.</summary>
+    public required Color Track { get; init; }
+
+    /// <summary>Runs from left to right through sound and the song's progress.</summary>
+    public required IReadOnlyList<Color> Flow { get; init; }
+
     public required Color Waiting { get; init; }
 
     public required Color WaitingTint { get; init; }
@@ -73,24 +82,26 @@ internal static class Theme
 {
     public static Palette Dark { get; } = new()
     {
-        Surface = Rgb(0x0B0D10), Tile = Rgb(0x171A1F), TileEdge = Rgb(0x23272E), TileHover = Rgb(0x1E2228),
-        Fill = Rgb(0x252A31), FillHover = Rgb(0x313740), FillPressed = Rgb(0x1D2127),
-        Edge = Rgb(0x7E8894), EdgeHover = Rgb(0xAEB7C2), Border = Rgb(0x2A2F37),
-        Text = Rgb(0xF4F6F8), Secondary = Rgb(0xB3BBC5),
-        Active = Rgb(0x76DCC4), ActiveHover = Rgb(0x94E8D4), ActivePressed = Rgb(0x5CC2AA),
-        ActiveTint = Rgb(0x1B3330), OnActive = Rgb(0x06231C),
-        Waiting = Rgb(0xFFC978), WaitingTint = Rgb(0x3A2E1C), Failure = Rgb(0xFF9E92), FailureTint = Rgb(0x3D2424),
+        Surface = Rgb(0x1F2B35), Tile = Rgb(0x2A3843), TileEdge = Rgb(0x3D4E5B), TileHover = Rgb(0x334350),
+        Fill = Rgb(0x364653), FillHover = Rgb(0x435565), FillPressed = Rgb(0x293641),
+        Edge = Rgb(0x96A7B6), EdgeHover = Rgb(0xC3CFDA), Border = Rgb(0x465867), Track = Rgb(0x40515F),
+        Text = Rgb(0xF5F8FB), Secondary = Rgb(0xBDC8D3),
+        Active = Rgb(0x66CBF6), ActiveHover = Rgb(0x8AD8F9), ActivePressed = Rgb(0x4DB4E2),
+        ActiveTint = Rgb(0x1F4458), OnActive = Rgb(0x06202E), Good = Rgb(0x6FD98A),
+        Waiting = Rgb(0xFFC978), WaitingTint = Rgb(0x463C2B), Failure = Rgb(0xFFAFA5), FailureTint = Rgb(0x4B3336),
+        Flow = [Rgb(0x45D6E6), Rgb(0x6F9BFA), Rgb(0xBE82FA)],
         QuietEdge = Colors.Transparent,
     };
 
     public static Palette Light { get; } = new()
     {
-        Surface = Rgb(0xF2F4F7), Tile = Rgb(0xFFFFFF), TileEdge = Rgb(0xDFE3E9), TileHover = Rgb(0xF7F9FB),
-        Fill = Rgb(0xE9ECF1), FillHover = Rgb(0xDDE2E9), FillPressed = Rgb(0xD0D7E0),
-        Edge = Rgb(0x737D89), EdgeHover = Rgb(0x4A535E), Border = Rgb(0xCDD3DB),
-        Text = Rgb(0x12161B), Secondary = Rgb(0x4A535E),
-        Active = Rgb(0x08735C), ActiveHover = Rgb(0x07624E), ActivePressed = Rgb(0x065040),
-        ActiveTint = Rgb(0xDDF1EC), OnActive = Rgb(0xFFFFFF),
+        Surface = Rgb(0xF1F5F9), Tile = Rgb(0xFFFFFF), TileEdge = Rgb(0xDAE2EA), TileHover = Rgb(0xF7FAFC),
+        Fill = Rgb(0xE6ECF2), FillHover = Rgb(0xDAE2EA), FillPressed = Rgb(0xCDD7E1),
+        Edge = Rgb(0x6B7A89), EdgeHover = Rgb(0x465463), Border = Rgb(0xC6D1DB), Track = Rgb(0xD3DDE6),
+        Text = Rgb(0x121A22), Secondary = Rgb(0x465463),
+        Active = Rgb(0x0A64A4), ActiveHover = Rgb(0x08558C), ActivePressed = Rgb(0x074672),
+        ActiveTint = Rgb(0xDCEEFA), OnActive = Rgb(0xFFFFFF), Good = Rgb(0x17692F),
+        Flow = [Rgb(0x0B8296), Rgb(0x2F62D9), Rgb(0x8A3FD1)],
         Waiting = Rgb(0x8A5A00), WaitingTint = Rgb(0xFBEFD6), Failure = Rgb(0xB3261E), FailureTint = Rgb(0xFBE4E1),
         QuietEdge = Colors.Transparent,
     };
@@ -105,7 +116,7 @@ internal static class Theme
             Fill = window, FillHover = window, FillPressed = window, Edge = text, EdgeHover = highlight, Border = text,
             Text = text, Secondary = text,
             Active = highlight, ActiveHover = highlight, ActivePressed = highlight, ActiveTint = window,
-            OnActive = SystemColors.HighlightTextColor,
+            OnActive = SystemColors.HighlightTextColor, Good = highlight, Track = window, Flow = [highlight],
             Waiting = SystemColors.HotTrackColor, WaitingTint = window,
             Failure = SystemColors.HotTrackColor, FailureTint = window, QuietEdge = highlight,
         };
@@ -158,6 +169,11 @@ internal static class Theme
         r["Island.ActivePressed"] = Frozen(p.ActivePressed);
         r["Island.ActiveTint"] = Frozen(p.ActiveTint);
         r["Island.OnActive"] = Frozen(p.OnActive);
+        r["Island.Good"] = Frozen(p.Good);
+        r["Island.Track"] = Frozen(p.Track);
+        r["Island.Flow"] = Across(p.Flow);
+        r["Island.FlowMiddle"] = Frozen(p.Flow[p.Flow.Count / 2]);
+        r["Island.FlowEnd"] = Frozen(p.Flow[^1]);
         r["Island.Waiting"] = Frozen(p.Waiting);
         r["Island.WaitingTint"] = Frozen(p.WaitingTint);
         r["Island.Failure"] = Frozen(p.Failure);
@@ -168,6 +184,19 @@ internal static class Theme
     internal static SolidColorBrush Frozen(Color color)
     {
         var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Brush Across(IReadOnlyList<Color> colours)
+    {
+        if (colours.Count == 1)
+        {
+            return Frozen(colours[0]);
+        }
+
+        var brush = new LinearGradientBrush(
+            [.. colours.Select((c, i) => new GradientStop(c, (double)i / (colours.Count - 1)))], new Point(0, 0), new Point(1, 0));
         brush.Freeze();
         return brush;
     }

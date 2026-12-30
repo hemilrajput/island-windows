@@ -78,6 +78,11 @@ public static class SettingsJson
                 }
             }
 
+            if (!settings.Home)
+            {
+                w.WriteBoolean("home", false); // As above.
+            }
+
             w.WriteBoolean("presentationHidden", settings.PresentationHidden);
             w.WriteString("motion", Name(settings.Motion));
             w.WriteString("theme", Name(settings.Theme));
@@ -169,6 +174,7 @@ public static class SettingsJson
             Routing = o.Enum<RoutingMode>("routing") ?? d.Routing,
             SoundEnabled = o.Bool("soundEnabled") ?? false,
             LaunchAtSignIn = o.Bool("launchAtSignIn") ?? false,
+            Home = o.Bool("home") ?? true,
             NowPlaying = o.Bool("nowPlaying") ?? false,
             Microphone = o.Bool("microphone") ?? false,
             SensorUse = o.Bool("sensorUse") ?? false,

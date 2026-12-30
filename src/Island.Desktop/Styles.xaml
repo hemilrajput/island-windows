@@ -322,6 +322,102 @@
         </Style.Triggers>
     </Style>
 
+    <!-- One line on the Home page: a symbol, a word and what there is to know. -->
+    <Style x:Key="Island.InfoTile" TargetType="local:GlyphButton">
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
+        <Setter Property="Foreground" Value="{DynamicResource Island.Text}" />
+        <Setter Property="Background" Value="{DynamicResource Island.Tile}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Island.TileEdge}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="12,0,12,1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:GlyphButton">
+                    <Border CornerRadius="10" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <DockPanel VerticalAlignment="Center">
+                            <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18"
+                                       VerticalAlignment="Center" Margin="0,1,10,0" x:Name="Symbol" />
+                            <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock x:Name="Second" Text="{TemplateBinding State}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="5,0,0,0" />
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsOn" Value="False">
+                            <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource Island.Active}" />
+                        </Trigger>
+                        <!-- Something waits or is due. The words say what. -->
+                        <Trigger Property="IsOn" Value="True">
+                            <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource Island.Waiting}" />
+                        </Trigger>
+                        <Trigger Property="State" Value="">
+                            <Setter TargetName="Second" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Island.TileHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Island.EdgeHover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Island.FillPressed}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Something that was copied. -->
+    <Style x:Key="Island.ClipCard" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
+        <Setter Property="Foreground" Value="{DynamicResource Island.Text}" />
+        <Setter Property="Background" Value="{DynamicResource Island.Tile}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Island.TileEdge}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border CornerRadius="10" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" SnapsToDevicePixels="True">
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Island.TileHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Island.EdgeHover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Island.FillPressed}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Where files can be dropped. Dashed, as everywhere. -->
+    <Style x:Key="Island.DropZone" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
+        <Setter Property="Foreground" Value="{DynamicResource Island.Secondary}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Rectangle x:Name="Dashes" RadiusX="10" RadiusY="10" Fill="{DynamicResource Island.Tile}" Stroke="{DynamicResource Island.Edge}" StrokeThickness="1" StrokeDashArray="4,3" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,6" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Dashes" Property="Stroke" Value="{DynamicResource Island.Active}" />
+                            <Setter TargetName="Dashes" Property="Fill" Value="{DynamicResource Island.TileHover}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Sliders: a filled bar with a round thumb, and a finer one for the song. -->
     <Style x:Key="Island.SliderPart" TargetType="RepeatButton">
         <Setter Property="Focusable" Value="False" />
@@ -408,14 +504,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
                     <Grid Background="Transparent">
-                        <Border Height="3" CornerRadius="1.5" Background="{DynamicResource Island.Edge}" VerticalAlignment="Center" />
+                        <Border Height="4" CornerRadius="2" Background="{DynamicResource Island.Edge}" Opacity="0.55" VerticalAlignment="Center" />
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Command="Slider.DecreaseLarge" Focusable="False" IsTabStop="False">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
                                             <Grid Background="Transparent">
-                                                <Border Height="3" CornerRadius="1.5,0,0,1.5" Margin="0,0,-3,0" Background="{DynamicResource Island.Active}" />
+                                                <Border Height="4" CornerRadius="2,0,0,2" Margin="0,0,-3,0" Background="{DynamicResource Island.Flow}" />
                                             </Grid>
                                         </ControlTemplate>
                                     </RepeatButton.Template>
@@ -428,13 +524,13 @@
                                 <Thumb x:Name="Knob">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Grid Width="12" Height="20" Background="Transparent">
-                                                <Ellipse x:Name="Core" Width="10" Height="10" Fill="{DynamicResource Island.Active}" />
+                                            <Grid Width="14" Height="20" Background="Transparent">
+                                                <Ellipse x:Name="Core" Width="12" Height="12" Fill="{DynamicResource Island.FlowEnd}" />
                                             </Grid>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="Core" Property="Width" Value="12" />
-                                                    <Setter TargetName="Core" Property="Height" Value="12" />
+                                                    <Setter TargetName="Core" Property="Width" Value="14" />
+                                                    <Setter TargetName="Core" Property="Height" Value="14" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>

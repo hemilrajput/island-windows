@@ -29,6 +29,7 @@ internal sealed class CoverLook
         Resources["Island.Active"] = Theme.Frozen(accent);
         Resources["Island.ActiveHover"] = Theme.Frozen(Blend(accent, dark ? Colors.White : Colors.Black, 0.2));
         Resources["Island.ActivePressed"] = Theme.Frozen(Blend(accent, dark ? Colors.White : Colors.Black, 0.35));
+        Resources["Island.Flow"] = Resources["Island.FlowEnd"] = Resources["Island.Active"]; // Checked against these colours.
         Resources["Island.OnActive"] = Theme.Frozen(Opaque(tint.OnAccent));
     }
 

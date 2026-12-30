@@ -1,0 +1,255 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Island.Core.Clips;
+using Island.Core.Geometry;
+using Island.Core.Pc;
+using Island.Core.Settings;
+using Island.Core.Tasks;
+using Island.Desktop;
+using Island.Windows.Audio;
+using Island.Windows.Pc;
+using Island.Windows.Shell;
+using static Island.Windows.Tests.CardPageTests;
+
+namespace Island.Windows.Tests;
+
+[Collection("Windows")]
+public class HomeTests
+{
+    [Fact]
+    public void Card_opens_on_the_overview_unless_a_task_waits() => Run(() =>
+    {
+        using Desk desk = WithPc();
+        desk.Report("one"); // Failed, so unread.
+        desk.Expand(true);
+        Assert.Equal((CardPage.Home, CardPage.Home), (desk.Details.Page, desk.Counts.Page));
+        Assert.Equal("one:", desk.Open.Home.TasksTile.Label);
+        Assert.Equal(("Tasks:", "1 unread"), (desk.Closed.Home.TasksTile.Label, desk.Closed.Home.TasksTile.State));
+        Assert.False(desk.Open.Home.PrivacyRow.IsVisible);
+        Assert.True(desk.Closed.Home.PrivacyRow.IsVisible); // One line, and everything else is still there.
+        Click(desk.Open.Home.TasksTile);
+        Assert.Equal(CardPage.Tasks, desk.Details.Page);
+
+        desk.Expand(false);
+        CardPageTests.Report(desk.Tasks, "two", TaskState.Waiting);
+        desk.Expand(true);
+        Assert.Equal((CardPage.Tasks, CardPage.Tasks), (desk.Details.Page, desk.Counts.Page));
+        Click(desk.Open.HomeButton);
+        Assert.True(desk.Open.Home.TasksTile.IsOn);
+    });
+
+    [Theory]
+    [InlineData(1920)]
+    [InlineData(360)]
+    public void Overview_fits_with_and_without_the_other_features(int width) => Run(() =>
+    {
+        using var desk = new Desk(width, styled: true, IslandShape.Attached);
+        desk.Pc.Apply(true);
+        desk.Expand(true);
+        Settle(desk);
+        Fits(desk.Details);
+        Fits(desk.Counts);
+        Assert.False(desk.Open.Home.TimeRow.IsVisible || desk.Open.Home.DropZone.IsVisible);
+
+        desk.FillPersonal();
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.True(desk.Open.Home.TimeRow.IsVisible && desk.Open.Home.DropZone.IsVisible);
+        Assert.Equal("1 on the shelf", desk.Open.Home.DropText.Text);
+        Assert.Equal("2 reminders", desk.Closed.Home.NextTile.State);
+        Click(desk.Open.Home.DropZone);
+        Assert.Equal(CardPage.Shelf, desk.Details.Page);
+    });
+
+    [Fact]
+    public void Focus_timer_runs_for_25_minutes_and_then_leads_to_its_page() => Run(() =>
+    {
+        using Desk desk = WithPc();
+        desk.Time.Apply(true);
+        desk.Windows.Refresh();
+        desk.Expand(true);
+        Click(desk.Open.Home.TimerTile);
+        Assert.Equal((CardPage.Home, "25:00"), (desk.Details.Page, desk.Open.Home.TimerTile.Label));
+        desk.Clock.Now += TimeSpan.FromSeconds(5);
+        Until(() => desk.Open.Home.TimerTile.Label == "24:55"); // By itself.
+        Click(desk.Open.Home.TimerTile);
+        Assert.Equal(CardPage.Time, desk.Details.Page);
+        Assert.False(desk.Open.Home.HasTimer);
+    });
+
+    [Fact]
+    public void Pc_is_measured_only_while_someone_looks() => Run(() =>
+    {
+        using Desk desk = WithPc();
+        Assert.False(desk.Pc.IsSampling);
+        desk.Expand(true);
+        Assert.True(desk.Pc.IsSampling);
+        Until(() => desk.Open.Home.ProcessorText.Text == "24%");
+        Assert.Equal(("41%", "12%", "63%", "Disk"), (desk.Open.Home.MemoryText.Text, desk.Open.Home.GraphicsText.Text, desk.Open.Home.LastText.Text, desk.Open.Home.LastLabel.Text));
+        Assert.Equal(1, desk.Samplers); // Shared by both displays.
+
+        Click(desk.Open.TasksButton);
+        Assert.True(desk.Pc.IsSampling); // The other display still shows it.
+        Click(desk.Closed.TasksButton);
+        Assert.False(desk.Pc.IsSampling);
+        Until(() => desk.Samplers == 0);
+
+        Click(desk.Open.HomeButton);
+        Assert.Equal("–", desk.Open.Home.ProcessorText.Text); // Never an old number.
+        desk.Expand(false);
+        Until(() => desk.Samplers == 0);
+        desk.Expand(true);
+        desk.Pc.Apply(false);
+        Assert.False(desk.Pc.IsSampling);
+        Assert.Equal(CardPage.Tasks, desk.Details.Page);
+        Until(() => desk.Samplers == 0);
+    });
+
+    [Fact]
+    public void Quiet_island_shows_the_time_battery_and_network_whole_or_not_at_all() => Run(() =>
+    {
+        using Desk desk = WithPc(styled: true);
+        IslandWindow window = desk.Open;
+        Assert.Equal(["Battery", "Clock", "Network"], Shown(168));
+        Assert.Equal(["Clock"], Shown(100));
+        Assert.Equal("Island. No active tasks. 0 unread.", AutomationProperties.GetName(window));
+        Assert.Equal("Battery 88%", AutomationProperties.GetName(window.GlanceBatteryGlyph));
+        string before = window.GlanceClock.Text;
+        desk.Clock.Now += TimeSpan.FromMinutes(1);
+        desk.Time.Refresh();
+        desk.Windows.Refresh();
+        Assert.NotEqual(before, window.GlanceClock.Text);
+
+        desk.Play(null);
+        Assert.False(window.Glance.IsVisible); // The song takes its place where it may be shown.
+        Assert.True(window.SongWave.IsVisible);
+        window = desk.Closed;
+        Assert.Equal(["Battery", "Clock", "Network", "Wave"], Shown(210)); // Elsewhere only that something plays.
+        desk.Media.Publish(null, null);
+
+        desk.Computer.Become(new PcStatus(null, false, NetworkLink.Wired));
+        Until(() => desk.Pc.Status.Battery is null);
+        Assert.Equal(["Clock", "Network"], Shown(168));
+        CardPageTests.Report(desk.Tasks, "one", TaskState.Waiting);
+        Assert.False(window.Glance.IsVisible);
+        Assert.Equal("1 waiting", window.Summary.Text);
+
+        string[] Shown(double width)
+        {
+            window.SetShape(new Rect(0, 0, width, 36));
+            window.UpdateLayout();
+            FrameworkElement[] parts = [window.GlanceBattery, window.GlanceClock, window.GlanceNetwork, window.GlanceWave];
+            Assert.All(parts.Where(p => p.IsVisible), p => Assert.True(p.TransformToAncestor(window.Shape).Transform(new Point(p.ActualWidth, 0)).X <= width));
+            return [.. parts.Where(p => p.IsVisible).Select(p => p.Name["Glance".Length..])];
+        }
+    });
+
+    [Fact]
+    public void Wave_moves_only_while_sound_can_be_seen() => Run(() =>
+    {
+        Func<bool> usual = IslandHost.SystemAllowsMotion;
+        try
+        {
+            IslandHost.SystemAllowsMotion = () => true;
+            int open = 0, reads = 0;
+            Func<ISoundMeter> meter = () =>
+            {
+                open++;
+                return new Meter(() => reads++, () => open--);
+            };
+            var wave = new Waveform { Width = 100, Height = 40, Brush = Brushes.White };
+            var window = new Window { ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Width = 120, Height = 60, Left = 0, Top = 0, Content = wave };
+            wave.Update(true, meter);
+            Assert.False(wave.IsMoving); // Not on the screen yet.
+            window.Show();
+            Assert.True(wave.IsMoving);
+            Until(() => reads > 3);
+            wave.Update(false, meter);
+            Assert.Equal((false, 0), (wave.IsMoving, open));
+            wave.Update(true, meter);
+            wave.Visibility = Visibility.Collapsed;
+            Assert.Equal((false, 0), (wave.IsMoving, open));
+            IslandHost.SystemAllowsMotion = () => false;
+            wave.Visibility = Visibility.Visible;
+            Assert.Equal((false, 0), (wave.IsMoving, open));
+            window.Close();
+        }
+        finally
+        {
+            IslandHost.SystemAllowsMotion = usual;
+        }
+    });
+
+    [Fact]
+    public void Copied_colours_look_like_their_colour() => Run(() =>
+    {
+        using var desk = new Desk(styled: true);
+        desk.Clips.Apply(true);
+        desk.Copy(new ClipboardContent(Text: "plain words"));
+        desk.Copy(new ClipboardContent(Text: "#0078D4"));
+        desk.Open.AskForCard(true);
+        Until(() => desk.Open.IsExpanded);
+        Click(desk.Open.ClipboardButton);
+        ClipRow[] cards = [.. desk.Open.Clips.List.Items.Cast<ClipRow>()];
+        Assert.Equal(Color.FromRgb(0x00, 0x78, 0xD4), Assert.IsType<SolidColorBrush>(cards[0].Swatch).Color);
+        Assert.Null(cards[1].Swatch);
+
+        int asked = 0;
+        desk.Windows.CaptureRequested += _ => asked++;
+        Assert.False(desk.Open.Clips.CaptureButton.IsVisible); // Screenshots are off.
+        desk.Open.Clips.SetCapture(true);
+        Click(desk.Open.Clips.CaptureButton);
+        Assert.Equal(1, asked);
+        Assert.False(desk.Open.IsExpanded); // The card is out of the picture.
+    });
+
+    /// <summary>Reads this PC. Only checks that the numbers can be true.</summary>
+    [Fact]
+    public void This_pc_answers_with_believable_numbers()
+    {
+        using var watcher = new PcWatcher();
+        PcStatus status = watcher.Read();
+        Assert.True(status.Battery is null or (>= 0 and <= 100));
+        using var sampler = new PcSampler();
+        Thread.Sleep(200);
+        PcLoad load = sampler.Read();
+        Assert.InRange(load.Processor, 0, 100);
+        Assert.InRange(load.Memory, 1, 100);
+        Assert.True(load.Graphics is null or (>= 0 and <= 100));
+        Assert.True(load.Celsius is null or (> 15 and < 120));
+        Assert.True(load.Disk is null or (>= 0 and <= 100));
+    }
+
+    private static Desk WithPc(bool styled = false)
+    {
+        var desk = new Desk(styled: styled);
+        desk.Pc.Apply(true);
+        Until(() => desk.Pc.Status.Battery == 88);
+        return desk;
+    }
+
+    private static void Until(Func<bool> done)
+    {
+        long until = Environment.TickCount64 + 5000;
+        while (!done())
+        {
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Thread.Sleep(5);
+            Assert.True(Environment.TickCount64 < until, "It never happened.");
+        }
+    }
+
+    private sealed class Meter(Action read, Action closed) : ISoundMeter
+    {
+        public float Read()
+        {
+            read();
+            return 0.5f;
+        }
+
+        public void Dispose() => closed();
+    }
+}

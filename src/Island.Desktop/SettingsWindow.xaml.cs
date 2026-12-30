@@ -119,6 +119,7 @@ internal partial class SettingsWindow : Window
             MicrophoneBox.IsChecked = settings.Microphone;
             SensorBox.IsChecked = settings.SensorUse;
             QuickControlsBox.IsChecked = settings.QuickControls;
+            HomeBox.IsChecked = settings.Home;
             CaptureBox.IsChecked = settings.Capture;
             RemindersBox.IsChecked = settings.Reminders;
             CalendarBox.IsChecked = settings.Calendar;
@@ -426,6 +427,15 @@ internal partial class SettingsWindow : Window
         {
             bool enabled = CaptureBox.IsChecked == true;
             _service.Update(s => s with { Capture = enabled }, prompt: true);
+        }
+    }
+
+    private void OnHome(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = HomeBox.IsChecked == true;
+            _service.Update(s => s with { Home = enabled }, prompt: true);
         }
     }
 

@@ -60,17 +60,20 @@ public class TimeFilesClipsTests
             FitAll();
         }
 
+        desk.Pc.Apply(false);
+        Assert.Equal(width == 1920 && shape == IslandShape.Floating, Tab(desk.Open, CardPage.Clipboard).ShowsName);
+        desk.Pc.Apply(true);
         foreach (CardPage page in Enum.GetValues<CardPage>())
         {
             Click(Tab(desk.Open, page));
             Settle(desk);
-            Assert.Equal(width == 1920, desk.Open.BoardButton.IsVisible); // Six tabs leave no room for it on the narrowest card.
+            Assert.Equal(width == 1920, desk.Open.BoardButton.IsVisible); // Seven tabs leave no room for it on the narrowest card.
             Button[] tools = width == 1920 ? [desk.Open.BoardButton, desk.Open.SettingsButton] : [desk.Open.SettingsButton];
             Rect[] targets = [.. Enum.GetValues<CardPage>().Select(p => (Button)Tab(desk.Open, p)).Concat(tools).Select(b => Bounds(b, desk.Open))];
             Assert.All(targets, t => Assert.True(t.Width >= 28 && t.Height >= 28, $"{t} on {page} at {width}"));
             Assert.All(targets.Zip(targets.Skip(1)), pair => Assert.True(pair.First.Right <= pair.Second.Left + 0.5, $"{pair} on {page} at {width}"));
             Assert.True(targets[^1].Right <= desk.Open.ShapeBounds.Width);
-            Assert.Equal(width == 1920 && shape == IslandShape.Floating, Tab(desk.Open, page).ShowsName);
+            Assert.False(Tab(desk.Open, page).ShowsName); // No room for a name beside seven tabs.
         }
 
         void FitAll()
@@ -336,7 +339,9 @@ public class TimeFilesClipsTests
 
         Click(Named(desk.Open.Clips, "Pin one"));
         desk.Open.UpdateLayout();
-        Assert.Equal(["Pinned", "Recent"], Find(desk.Open.Clips.List).OfType<TextBlock>().Where(t => t.IsVisible && t.Text is "Pinned" or "Recent").Select(t => t.Text));
+        ClipRow[] cards = [.. desk.Open.Clips.List.Items.Cast<ClipRow>()];
+        Assert.Equal(["one", "two"], cards.Select(c => c.Title));
+        Assert.Equal([1.0, 0.0], cards.Select(c => c.ToolsOpacity)); // The pin of the first one can always be seen.
         Assert.True(desk.Clips.History.Items.Single(i => i.Text == "one").IsPinned);
         Click(desk.Open.Clips.ClearButton);
         Assert.Equal("one", Assert.Single(desk.Clips.History.Items).Text);
@@ -366,10 +371,10 @@ public class TimeFilesClipsTests
         Settle(desk);
         ClipRow[] rows = [.. desk.Open.Clips.List.Items.Cast<ClipRow>()];
         Assert.Equal(100, rows.Length);
-        Assert.InRange(Find(desk.Open.Clips.List).OfType<Button>().Count(b => b.IsVisible), 15, 60); // Three for each row that is drawn.
+        Assert.InRange(Find(desk.Open.Clips.List).OfType<Button>().Count(b => b.IsVisible), 9, 30); // Three for each card that is drawn.
         Assert.Equal((true, false), (rows[0].IsThumbnailRequested, rows[^1].IsThumbnailRequested));
         Until(() => rows[0].Thumbnail is not null);
-        Assert.InRange(((BitmapSource)rows[0].Thumbnail!).PixelWidth, 1, 192);
+        Assert.InRange(((BitmapSource)rows[0].Thumbnail!).PixelWidth, 1, 480);
         Assert.All(rows, r => Assert.True(r.CopyName.Length < 120));
     });
 

@@ -74,6 +74,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 ### I-36 · Widgets (L)
 - **You see:** clock, world clock, weather, to-do, notes, countdown, batteries, PC stats and others, in the card or on the desktop.
 - **Order:** offline widgets first. Weather comes next, with a chosen place rather than automatic location.
+- **Built so far:** the Home page with clock, battery, network and PC load, and the same at rest in the small island. Still open: batteries of headsets and other devices, world clock, weather, to-do, notes, and widgets on the desktop.
 
 ### I-37 · Windows notifications (L)
 - **You see:** notifications in the island, one list, and rules per app.

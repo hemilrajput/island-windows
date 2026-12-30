@@ -1,0 +1,83 @@
+<UserControl x:Class="Island.Desktop.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Island.Desktop"
+             x:ClassModifier="internal" Focusable="False">
+    <StackPanel>
+        <DockPanel Margin="4,0,4,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="BatteryPart" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ContentControl x:Name="BatteryGlyph" Style="{DynamicResource Island.Glyph}" FontSize="20" Foreground="{DynamicResource Island.Good}" />
+                    <TextBlock x:Name="BatteryText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,1" />
+                </StackPanel>
+                <ContentControl x:Name="NetworkGlyph" Style="{DynamicResource Island.Glyph}" FontSize="17" Margin="14,0,0,0" />
+            </StackPanel>
+            <TextBlock x:Name="ClockText" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" LineHeight="32" LineStackingStrategy="BlockLineHeight" />
+            <TextBlock x:Name="DateText" FontSize="13" VerticalAlignment="Bottom" Margin="10,0,8,5" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource Island.Secondary}" />
+        </DockPanel>
+        <local:GlyphButton x:Name="TasksTile" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE9D5;" Click="OnTasks" />
+        <Grid x:Name="TimeRow" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <local:GlyphButton x:Name="NextTile" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE787;" Label="Next:" Margin="0,0,8,0" Click="OnTime" />
+            <local:GlyphButton x:Name="TimerTile" Grid.Column="1" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE916;" Click="OnTimer" />
+        </Grid>
+        <Grid x:Name="PcRow" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <UniformGrid x:Name="Stats" Columns="2" Margin="4,0,0,0" VerticalAlignment="Center">
+                <StackPanel x:Name="ProcessorPart" Orientation="Horizontal" Margin="0,0,0,10">
+                    <local:Dial x:Name="ProcessorDial" Width="38" Height="38" Glyph="&#xEEA1;" />
+                    <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
+                        <TextBlock Text="CPU" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="ProcessorText" FontSize="15" FontWeight="SemiBold" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="MemoryPart" Orientation="Horizontal" Margin="0,0,0,10">
+                    <local:Dial x:Name="MemoryDial" Width="38" Height="38" Glyph="&#xEEA0;" Brush="{DynamicResource Island.FlowEnd}" />
+                    <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
+                        <TextBlock Text="RAM" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="MemoryText" FontSize="15" FontWeight="SemiBold" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="GraphicsPart" Orientation="Horizontal">
+                    <local:Dial x:Name="GraphicsDial" Width="38" Height="38" Glyph="&#xE7F4;" Brush="{DynamicResource Island.FlowMiddle}" />
+                    <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
+                        <TextBlock Text="GPU" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="GraphicsText" FontSize="15" FontWeight="SemiBold" />
+                    </StackPanel>
+                </StackPanel>
+                <!-- The temperature where the PC tells, otherwise how full its drive is. -->
+                <StackPanel x:Name="LastPart" Orientation="Horizontal">
+                    <local:Dial x:Name="LastDial" Width="38" Height="38" />
+                    <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
+                        <TextBlock x:Name="LastLabel" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="LastText" FontSize="15" FontWeight="SemiBold" />
+                    </StackPanel>
+                </StackPanel>
+            </UniformGrid>
+            <Button x:Name="DropZone" Grid.Column="1" Style="{DynamicResource Island.DropZone}" MinHeight="92" Margin="8,0,0,0" Click="OnShelf">
+                <StackPanel>
+                    <TextBlock Text="&#xE8A5;" x:Name="DropGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="DropText" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="{DynamicResource Island.Text}" />
+                    <TextBlock x:Name="DropNote" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+            </Button>
+        </Grid>
+        <!-- What this display leaves out, in one quiet line. -->
+        <DockPanel x:Name="PrivacyRow" Margin="4,10,0,0">
+            <Button x:Name="PrivacyButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallQuietButton}" Click="OnSettings" />
+            <ContentControl Style="{DynamicResource Island.Glyph}" DockPanel.Dock="Left" Content="&#xE72E;" FontSize="13" Margin="0,0,8,0" Foreground="{DynamicResource Island.Secondary}" />
+            <TextBlock Text="Names are hidden on this display" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

@@ -140,6 +140,9 @@ public class SettingsJsonTests
         Assert.DoesNotContain("microphone", untouched);
         Assert.DoesNotContain("sensorUse", untouched);
         Assert.DoesNotContain("quickControls", untouched);
+        Assert.DoesNotContain("home", untouched);
+        Assert.True(Valid("""{"schemaVersion":1}""").Home); // On from the start.
+        Assert.False(SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { Home = false })).Settings!.Home);
         Assert.All(new[] { "shelf", "clipboardHistory", "reminders", "calendar" }, k => Assert.DoesNotContain(k, untouched));
         IslandSettings personal = IslandSettings.Default with { Shelf = true, ClipboardHistory = true, Reminders = true, Calendar = true };
         IslandSettings kept = SettingsJson.Read(SettingsJson.Write(personal)).Settings!;

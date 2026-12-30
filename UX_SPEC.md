@@ -23,9 +23,9 @@ The strip starts at 168 × 36 DIPs with 6 DIP corners, 8 DIPs down and 160 DIPs 
 
 | Surface | Default size in DIPs | Behaviour |
 |---|---|---|
-| Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. |
+| Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. At rest it shows the battery, time and network. |
 | Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
-| Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Tasks, Music, Time, Shelf, Clipboard or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
+| Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Home, Tasks, Music, Time, Shelf, Clipboard or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
 | Task window | 560 × 440 preferred, 480 × 308 protected | Centre within the work area. Wrap counters and filters on narrow screens. One session display number, one unread chip. Escape closes the focused board. Leaving the window keeps it open. |
 | Settings | 880 × 660 preferred | Resizable conventional window, constrained to the chosen work area. |
 | Tray menu | Native menu | Tasks, Settings, Identify displays, Hide all / Show islands, Refresh displays, Exit. |
@@ -81,10 +81,21 @@ Project aliases are user-configured and still treated as private. No logs, promp
 
 - Floating tabs show the selected name when the longest name fits, so the header looks the same on every page. An attached notch centres the icons and underlines the current page. Keep the board, microphone when available, and Settings actions together. The board button gives way when the tabs need its room. Only show pages with content. A single page uses a heading.
 - On a protected display offer the relevant setup action and, if available, a personal display. Recheck display identity and visibility before moving. Never choose a hidden fullscreen surface. Do not show project actions on a restricted screen.
-- The card opens on Tasks. It opens on Time when a timer or reminder is due and no task waits, and on Shelf while files are held over the island. It opens on Music only while a player is open and no task is active, waiting or unread. When what is behind the open page goes away, the card returns to Tasks.
-- The small island says one thing, in this order: a waiting task, something due, running tasks, a running timer, the song.
+- The card opens on Home, or on Tasks when a task waits or Home is switched off. It opens on Time when a timer or reminder is due and no task waits, and on Shelf while files are held over the island. It opens on Music only while a player is open and no task is active, waiting or unread. When what is behind the open page goes away, the card returns to Home, or to Tasks without it.
+- The small island says one thing, in this order: a waiting task, something due, running tasks, a running timer, the song. With none of them it shows the battery, time, network and, where a song may not be named, a small sound wave. Each part is shown whole or left out, and the time stays longest.
 - The page decides the height. An open card may grow, and never shrinks away from the pointer until it closes, changes page or loses permission to show details.
 - An alert appears below the page, so nothing moves under the pointer.
+
+## Home
+
+On by default, because it holds nothing personal of its own. It can be switched off in Settings.
+
+- **Top row.** Time, date, battery and network. A PC without a battery leaves it out. The network's name is never read.
+- **Tiles.** Tasks, what comes next and a 25-minute focus timer. Each opens its page, and the timer starts with one click. A tile appears only when its feature is on.
+- **Rings.** Processor, memory, graphics, and temperature on a PC that lets apps read it. Other PCs show how full the system drive is. They are measured every two seconds, and only while a Home page can be seen.
+- **Drop zone.** Shows what is on the shelf and opens it. Files can be dropped anywhere on the island.
+- With counts only, tasks and reminders become numbers, and one line at the bottom says that names are hidden and leads to the setting. It does not replace the page.
+- Frames per second are left out, because reading them from other programs needs administrator rights.
 
 ## Expanded task list
 
@@ -96,7 +107,7 @@ Project aliases are user-configured and still treated as private. No logs, promp
 
 ## Now playing
 
-Off until turned on in Settings. The Music page has the artwork, title, artist, previous, play/pause, next and a seek bar. The attached notch keeps its neutral background. It can reuse the current artwork as a small thumbnail on trusted displays. At 420 DIPs or wider it places playback buttons alongside the title. A floating card takes soft colours from the cover, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
+Off until turned on in Settings. The Music page has the artwork, a sound wave, title, artist, previous, play/pause, next and a seek bar. The attached notch keeps its neutral background. It can reuse the current artwork as a small thumbnail on trusted displays. At 420 DIPs or wider the artwork, the wave and the controls stand side by side. A narrower card leaves out the wave. The wave follows how loud the sound is. It rests while paused, while hidden and when Windows or `motion` turns animation off. A floating card takes soft colours from the cover, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
 
 On a display that shows counts only, the page says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. The page goes away when the player closes.
 
@@ -134,7 +145,7 @@ Off until turned on in Settings. Hold files over an island and the card opens on
 
 ## Clipboard
 
-Off until turned on in Settings. Text, links, pictures and files, newest first, with pinned items on top. A click copies an item again and pastes nothing. The page exists only on a display that allows details. Elsewhere it is taken out of the window, so assistive technology cannot find it either.
+Off until turned on in Settings. Text, links, pictures and files as cards in one row, newest first, with pinned items in front. A copied colour such as `#0078D4` shows as that colour. The wheel or the arrows move the row sideways. A click copies an item again and pastes nothing. Pin and remove appear under the pointer or with keyboard focus. With screenshots on, a button here starts one, and the card closes first so it is not in the picture. The page exists only on a display that allows details. Elsewhere it is taken out of the window, so assistive technology cannot find it either.
 
 ## Screenshots and colours
 
@@ -164,11 +175,13 @@ One long page of rows, each with its text on the left and its control on the rig
 
 | Element | Dark | Light |
 |---|---|---|
-| Surface / main text | `#0B0D10` / `#F4F6F8` | `#F2F4F7` / `#12161B` |
-| Raised block | `#171A1F` | `#FFFFFF` |
-| Secondary text | `#B3BBC5` | `#4A535E` |
-| Accent: activity, success, switches | `#76DCC4` | `#08735C` |
-| Waiting / failure | `#FFC978` / `#FF9E92` | `#8A5A00` / `#B3261E` |
+| Surface / main text | `#1F2B35` / `#F5F8FB` | `#F1F5F9` / `#121A22` |
+| Raised block | `#2A3843` | `#FFFFFF` |
+| Secondary text | `#BDC8D3` | `#465463` |
+| Accent: activity, switches, main button | `#66CBF6` | `#0A64A4` |
+| All is well | `#6FD98A` | `#17692F` |
+| Sound and song progress | `#45D6E6`, `#6F9BFA`, `#BE82FA` | `#0B8296`, `#2F62D9`, `#8A3FD1` |
+| Waiting / failure | `#FFC978` / `#FFAFA5` | `#8A5A00` / `#B3261E` |
 
 **Position.** On the top edge at the left, centre or right, or halfway down the left or right side. On a side the card opens inward and downward from the small island. It starts higher only when its tallest page would not fit, so changing pages never moves the header.
 

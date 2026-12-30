@@ -75,6 +75,7 @@ This example represents two displays after the laptop has been confirmed by the 
 | `microphone` | Boolean. Default false. Shows the mute button and turns on the `shortcuts.microphone` binding. Written only when true, like `nowPlaying`. |
 | `sensorUse` | Boolean. Default false. Shows when an app uses the microphone or camera. Written only when true, like `nowPlaying`. |
 | `quickControls` | Boolean. Default false. Adds the Controls page to the card. Written only when true, like `nowPlaying`. |
+| `home` | Boolean. Default true. Adds the Home page to the card, and the time, battery and network to the small island while nothing else needs it. The task strip never shows them. Written only when false, because versions before it reject unknown keys. |
 | `shelf`, `clipboardHistory`, `reminders`, `calendar` | Booleans. Default false. Each turns on one feature. Written only when true, like `nowPlaying`. Their content is never in this file. The rules are in [SECURITY.md](SECURITY.md). |
 | `capture` | Boolean. Default false. Turns on the `shortcuts.screenshot` and `shortcuts.colorPicker` bindings. Written only when true, like `nowPlaying`. |
 | `motion` | `system` or `off`. System follows Windows reduced-motion settings. |

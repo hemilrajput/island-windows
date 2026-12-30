@@ -37,6 +37,9 @@ public sealed record IslandSettings
 
     public bool LaunchAtSignIn { get; init; }
 
+    /// <summary>The overview with the time, the battery and how busy the PC is. On from the start, because it names nothing.</summary>
+    public bool Home { get; init; } = true;
+
     public bool NowPlaying { get; init; }
 
     public bool Microphone { get; init; }

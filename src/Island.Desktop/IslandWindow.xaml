@@ -70,11 +70,25 @@
                         BorderThickness="1" BorderBrush="{DynamicResource Island.TileEdge}" Background="{DynamicResource Island.Fill}">
                     <TextBlock x:Name="Unread" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1" />
                 </Border>
-                <local:FirstFit>
-                    <TextBlock x:Name="Summary" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" />
-                    <TextBlock x:Name="ShortSummary" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1"
-                               TextTrimming="CharacterEllipsis" />
-                </local:FirstFit>
+                <!-- Only while something plays. -->
+                <local:Waveform x:Name="SongWave" DockPanel.Dock="Right" Bar="2" Width="24" Height="16" Margin="8,0,2,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                <Grid>
+                    <!-- Nothing to report: the state of the PC at a glance. -->
+                    <local:SpreadRow x:Name="Glance" Margin="0,0,3,0" Visibility="Collapsed">
+                        <StackPanel x:Name="GlanceBattery" local:SpreadRow.Rank="1" Orientation="Horizontal">
+                            <ContentControl x:Name="GlanceBatteryGlyph" Style="{DynamicResource Island.Glyph}" FontSize="16" />
+                            <TextBlock x:Name="GlanceBatteryText" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,1" />
+                        </StackPanel>
+                        <TextBlock x:Name="GlanceClock" local:SpreadRow.Rank="0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" />
+                        <ContentControl x:Name="GlanceNetwork" local:SpreadRow.Rank="2" Style="{DynamicResource Island.Glyph}" FontSize="14" />
+                        <local:Waveform x:Name="GlanceWave" local:SpreadRow.Rank="3" Bar="1.5" Width="17" Height="14" VerticalAlignment="Center" AutomationProperties.Name="Media playing" />
+                    </local:SpreadRow>
+                    <local:FirstFit x:Name="SummaryFit">
+                        <TextBlock x:Name="Summary" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" />
+                        <TextBlock x:Name="ShortSummary" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1"
+                                   TextTrimming="CharacterEllipsis" />
+                    </local:FirstFit>
+                </Grid>
             </DockPanel>
             <DockPanel x:Name="Banner" Visibility="Collapsed" Margin="15,0">
                 <local:StatusMark x:Name="BannerSymbol" DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Center" />
@@ -86,6 +100,7 @@
                     <!-- The accessible names of the tabs are set in code, because the open one reads differently. -->
                     <Border x:Name="Tabs" DockPanel.Dock="Left" Style="{DynamicResource Island.Strip}" Visibility="Collapsed">
                         <StackPanel x:Name="TabStrip" Orientation="Horizontal">
+                            <local:GlyphButton x:Name="HomeButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE80F;" Content="Home" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="TasksButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE9D5;" Content="Tasks" Click="OnTab" />
                             <local:GlyphButton x:Name="MusicButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE8D6;" Content="Music" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="TimeButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE916;" Content="Time" Visibility="Collapsed" Click="OnTab" />
@@ -137,6 +152,7 @@
                     <ScrollViewer x:Name="OtherPages" Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False"
                                   Margin="0,0,-14,0" Padding="0,0,14,0" Visibility="Collapsed">
                         <Grid>
+                            <local:HomeView x:Name="Home" Visibility="Collapsed" />
                             <local:NowPlayingView x:Name="Media" Visibility="Collapsed" />
                             <local:TimeView x:Name="Time" Visibility="Collapsed" />
                             <local:ControlsView x:Name="Controls" Visibility="Collapsed" />

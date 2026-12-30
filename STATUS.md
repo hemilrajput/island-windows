@@ -52,6 +52,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-33 Clipboard history | Implemented, with a page and a switch in Settings. Not tried with the real clipboard, a password manager or a picture from a browser. |
 | I-34 Timer, reminders and calendar | Implemented, with a page, a window for new reminders and a Settings section. No real calendar link has been tried, and the reminder window has not been opened in the running app. |
 | I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been checked on a real screen, by mouse or by shortcut. Recording: the engine and its rules exist, but nothing in the app starts it yet. |
+| I-36 Widgets | Part built: the Home page and the resting island with clock, battery, network and PC load. Device batteries, world clock, weather, to-do, notes and desktop widgets are not built. |
 | Others in M7-M11 | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
@@ -59,7 +60,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 485 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 143 passed. None skipped.
+- `Island.Core.Tests`: 508 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 152 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -127,6 +128,15 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Calendar tests use made-up answers and never reach the network.
 - The pages were drawn off screen with made-up content, floating and attached, dark and light, at 460 and 280 DIPs, and a selection of the pictures was reviewed. Known flaw: at 120 DIPs the small island cuts “Timer finished”.
 - Not run: a real password manager, a real calendar link, a picture copied from a browser.
+
+## Home page and new design
+
+- New slate colours, a Home page, a sound wave, clipboard cards and a resting island with battery, time and network, after a concept picture supplied by the user. Icons, code and wording are our own.
+- Drawn off screen with made-up content and reviewed: every page attached at 460 DIPs in dark, light and the high contrast palette, Home at 280, the floating card in dark, and the resting island from 120 to 240 DIPs.
+- Island's own code on this PC, outside the app: battery, network, processor, memory, graphics and drive space gave believable values, about 1 ms for each reading. Windows gives the temperature only to administrators here, so the drive is shown instead.
+- One layout test, `New_pages_fit_and_every_tab_can_be_hit`, failed once and then passed in 24 further runs, alone, in its group and under load. The cause is unknown. The check now reports the page and its height.
+- Known limits: at 168 DIPs the sound wave does not fit beside battery, time and network. It fits from about 200. At 280 DIPs long task and event names are cut, and Home scrolls on a display with counts only.
+- Not run: the wave with real music, temperature on a PC that offers it, a PC without a battery, Narrator, 200% text, high contrast switched on in Windows, performance with Home open.
 
 ## Issue #2, part 1
 

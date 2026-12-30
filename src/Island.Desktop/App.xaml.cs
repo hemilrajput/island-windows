@@ -12,6 +12,7 @@ using Island.Core.Controls;
 using Island.Core.Settings;
 using Island.Core.Tasks;
 using Island.Windows.Audio;
+using Island.Windows.Pc;
 using Island.Windows.Displays;
 using Island.Windows.Shell;
 using Island.Windows.Windowing;
@@ -47,6 +48,7 @@ public partial class App : Application
     private ClipboardHub? _clips;
     private CalendarHub? _calendar;
     private WallpaperHub? _wallpaper;
+    private PcHub? _pc;
     private CaptureHub? _capture;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
@@ -87,7 +89,7 @@ public partial class App : Application
         _integrations = new IntegrationService(_tasks, Dispatcher);
         _integrations.Received += () =>
             _settingsWindow?.ShowIntegrationStatus(_integrations.BuildStatus, _integrations.ClaudeStatus);
-        _media = new MediaHub(TimeProvider.System);
+        _media = new MediaHub(TimeProvider.System) { Meter = () => new OutputMeter() };
         _windowsMedia = new WindowsMedia(_media, Dispatcher);
         _windowsMedia.ProblemChanged += UpdateSettingsWindow;
         _microphone = new MicrophoneHub(() => new Microphones(), Dispatcher);
@@ -101,8 +103,9 @@ public partial class App : Application
         _clips = new ClipboardHub(TimeProvider.System, Dispatcher, Protected("clips.bin", ClipboardHub.FileBytes));
         _calendar = new CalendarHub(TimeProvider.System, Dispatcher, Protected("calendar.bin"));
         _wallpaper = new WallpaperHub();
+        _pc = new PcHub(new PcSources(() => new PcWatcher(), () => new PcSampler()), Dispatcher);
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc));
         _wallpaper.Changed += _windows.RefreshBackdrop;
         _capture = new CaptureHub(
             ScreenReader.Read, ClipData.TryWrite,
@@ -114,6 +117,7 @@ public partial class App : Application
         _controls.Changed += _windows.RefreshControls;
         _controls.PageRequested += OpenWindowsPage;
         _sensors.Changed += _windows.Refresh;
+        _pc.Changed += _windows.Refresh;
         _media.Changed += _windows.Refresh;
         _time.Changed += _windows.Refresh;
         _calendar.Changed += _windows.Refresh;
@@ -139,6 +143,13 @@ public partial class App : Application
         };
         _windows.ReminderRequested += OpenReminder;
         _windows.TestRequested += SendTest;
+        _windows.CaptureRequested += surface =>
+        {
+            if (_settings.Current.Capture)
+            {
+                _capture.Toggle(CaptureKind.Picture, _topology, surface);
+            }
+        };
         _windows.IntegrationsRequested += () =>
         {
             _windows.CollapseAll();
@@ -241,6 +252,7 @@ public partial class App : Application
         _windowsMedia?.Dispose();
         _microphone?.Dispose();
         _sensors?.Dispose();
+        _pc?.Dispose();
         _controls?.Dispose();
         _time?.Dispose();
         _clips?.Dispose();
@@ -284,6 +296,7 @@ public partial class App : Application
 
         _microphone!.Apply(settings.Microphone);
         _sensors!.Apply(settings.SensorUse);
+        _pc!.Apply(settings.Home && settings.Shape != IslandShape.TaskStrip); // The strip only counts tasks.
         _controls!.Apply(settings.QuickControls);
         _time!.Apply(settings.Reminders);
         _shelf!.Apply(settings.Shelf);

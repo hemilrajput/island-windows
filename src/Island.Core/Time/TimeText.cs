@@ -13,6 +13,18 @@ public static partial class TimeText
     public static string Clock(DateTimeOffset at, TimeZoneInfo zone, CultureInfo? culture = null) =>
         TimeZoneInfo.ConvertTime(at, zone).ToString("t", culture ?? CultureInfo.CurrentCulture);
 
+    /// <summary>"14:30" or "2:30". The half of the day is left out, because this stands for now.</summary>
+    public static string ShortClock(DateTimeOffset now, TimeZoneInfo zone, CultureInfo? culture = null)
+    {
+        culture ??= CultureInfo.CurrentCulture;
+        string pattern = culture.DateTimeFormat.ShortTimePattern.Replace("t", string.Empty, StringComparison.Ordinal).Trim();
+        return TimeZoneInfo.ConvertTime(now, zone).ToString(pattern.Length < 2 ? "HH:mm" : pattern, culture);
+    }
+
+    /// <summary>How long a clock without seconds stays right.</summary>
+    public static TimeSpan UntilNextMinute(DateTimeOffset now) =>
+        TimeSpan.FromTicks(TimeSpan.TicksPerMinute - now.Ticks % TimeSpan.TicksPerMinute);
+
     /// <summary>"Today 14:30", "Tomorrow 09:00", "Fri 09:00" within a week, otherwise "12 Mar 09:00".</summary>
     public static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone, CultureInfo? culture = null)
     {

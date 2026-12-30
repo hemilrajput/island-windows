@@ -7,6 +7,7 @@ using System.Windows.Media.Animation;
 using Island.Core.Alerts;
 using Island.Core.Audio;
 using Island.Core.Geometry;
+using Island.Core.Pc;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
@@ -35,7 +36,8 @@ internal partial class IslandWindow : Window
     private CardPage _page = CardPage.Tasks;
     private Motion? _motion;
     private bool _attached;
-    private readonly Ticker _digits;
+    private readonly Ticker _digits, _minute;
+    private TimeHub? _glancing; // Set while the small island shows the clock.
     private TimeHub? _counting; // Set while the small island shows the timer.
     private CardContent _content = new();
     private MicrophoneHub? _microphone;
@@ -52,6 +54,19 @@ internal partial class IslandWindow : Window
         InitializeComponent();
         SetResourceReference(SurfaceProperty, "Island.Surface");
         _digits = new Ticker(Compact, () => _counting?.Timer?.NextChangeAt(_counting.Now), ShowDigits);
+        _minute = new Ticker(Compact, () => _glancing is null ? null : TimeText.UntilNextMinute(_glancing.Now), ShowClock);
+        Home.PageRequested += page => PageRequested?.Invoke(page);
+        Home.SettingsRequested += () => SettingsRequested?.Invoke();
+        Clips.CaptureRequested += () => CaptureRequested?.Invoke();
+    }
+
+    public event Action? CaptureRequested;
+
+    /// <summary>What Settings say about moving things and about screenshots.</summary>
+    public void SetOptions(bool motion, bool capture)
+    {
+        Media.AllowsMotion = motion;
+        Clips.SetCapture(capture);
     }
 
     /// <summary>Assistive technology asks to open (true) or close the card.</summary>
@@ -67,8 +82,9 @@ internal partial class IslandWindow : Window
             Summary.Text = ShortSummary.Text = string.Empty;
             AutomationProperties.SetName(ShortSummary, string.Empty);
             ShowCover(null);
-            _counting = null;
+            _counting = _glancing = null;
             _digits.Restart();
+            _minute.Restart();
         }
 
         Strip.Visibility = Show(enabled);
@@ -131,6 +147,15 @@ internal partial class IslandWindow : Window
         SetMedia(feeds.Media, privacy);
         SetControls(feeds.Controls);
         ShowTabs();
+        if (IsOpen(CardPage.Home))
+        {
+            Home.Update(feeds, reason);
+        }
+        else
+        {
+            Home.Clear();
+        }
+
         if (IsOpen(CardPage.Time))
         {
             Time.Update(feeds.Time, feeds.Calendar, privacy);
@@ -247,6 +272,9 @@ internal partial class IslandWindow : Window
 
         // Shares the decoded picture. It leaves the small island together with the title.
         ShowCover(_attached && signal == IslandSignal.Music ? Media.Cover.Background : null);
+        SongWave.Visibility = Show(signal == IslandSignal.Music);
+        SongWave.Update(true, null);
+        ShowGlance(signal == IslandSignal.Idle && feeds.Pc.IsEnabled ? feeds : null);
         Summary.Text = text;
         ShortSummary.Text = shorter ?? text; // Trimmed when it must be.
         AutomationProperties.SetName(ShortSummary, signal == IslandSignal.Countdown ? "Timer" : text);
@@ -256,6 +284,40 @@ internal partial class IslandWindow : Window
         UnreadBadge.Visibility = Show(status.Unread > 0);
         _counting = signal == IslandSignal.Countdown ? time : null;
         _digits.Restart();
+    }
+
+    /// <summary>The time, battery and network take the place of "Idle". None of them is personal.</summary>
+    private void ShowGlance(IslandFeeds? feeds)
+    {
+        _glancing = feeds?.Time;
+        Glance.Visibility = Show(feeds is not null);
+        SummaryFit.Visibility = Show(feeds is null);
+        if (feeds is not null)
+        {
+            PcStatus status = feeds.Pc.Status;
+            Dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Island.Good");
+            Dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Island.Good");
+            GlanceBatteryGlyph.Content = PcGlyphs.Battery(status);
+            GlanceBatteryGlyph.SetResourceReference(ForegroundProperty, PcGlyphs.BatteryBrush(status));
+            GlanceBatteryText.Text = status.Battery is { } percent ? $"{percent}%" : string.Empty;
+            AutomationProperties.SetName(GlanceBatteryGlyph, status.DescribeBattery());
+            GlanceNetwork.Content = PcGlyphs.Network(status.Network);
+            AutomationProperties.SetName(GlanceNetwork, status.DescribeNetwork());
+            SpreadRow.SetRank(GlanceBattery, status.Battery is null ? -1 : 1);
+            SpreadRow.SetRank(GlanceWave, feeds.Media.Current is null ? -1 : 3);
+            GlanceWave.Update(feeds.Media.Current?.Playing == true, null);
+            ShowClock();
+        }
+
+        _minute.Restart();
+    }
+
+    private void ShowClock()
+    {
+        if (_glancing is { } time)
+        {
+            GlanceClock.Text = TimeText.ShortClock(time.Now, time.Zone);
+        }
     }
 
     private void ShowCover(Brush? cover)
@@ -346,8 +408,9 @@ internal partial class IslandWindow : Window
         TasksPage.Visibility = Show(page == CardPage.Tasks);
         Shelf.Visibility = Show(page == CardPage.Shelf);
         Clips.Visibility = Show(page == CardPage.Clipboard);
-        OtherPages.Visibility = Show(page is CardPage.Music or CardPage.Time or CardPage.Controls);
+        OtherPages.Visibility = Show(page is CardPage.Home or CardPage.Music or CardPage.Time or CardPage.Controls);
         OtherPages.ScrollToTop();
+        Home.Visibility = Show(page == CardPage.Home);
         Media.Visibility = Show(page == CardPage.Music);
         Time.Visibility = Show(page == CardPage.Time);
         Controls.Visibility = Show(page == CardPage.Controls);
@@ -362,11 +425,11 @@ internal partial class IslandWindow : Window
     {
         var room = new Size(width - 2, double.PositiveInfinity);
         bool narrow = width < 360;
-        Media.SetWideNotch(_attached && width >= 420);
+        Media.SetWide(width >= 420);
+        Home.SetNarrow(narrow);
         Card.Margin = narrow ? new Thickness(11, 11, 11, 15) : new Thickness(15, 11, 15, 15);
         FitTabs(room.Width - Card.Margin.Left - Card.Margin.Right, narrow ? 28 : 34);
         Shelf.SetRows(narrow ? 4 : 5);
-        Clips.SetRows(narrow ? 4 : 5);
         Body.Width = room.Width;
         UpdateLayout(); // A change deep inside reaches the card only through layout. The width is final, so the text is set once.
         TasksScroll.MaxHeight = Tasks.MeasureTop(narrow ? PanelSpec.VisibleRows - 1 : PanelSpec.VisibleRows, room.Width - Card.Margin.Left - Card.Margin.Right);
@@ -384,7 +447,7 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private GlyphButton[] TabButtons => [TasksButton, MusicButton, TimeButton, ShelfButton, ClipboardButton, ControlsButton];
+    private GlyphButton[] TabButtons => [HomeButton, TasksButton, MusicButton, TimeButton, ShelfButton, ClipboardButton, ControlsButton];
 
     /// <summary>
     /// Takes out what a display does not offer. Windows tells assistive technology about hidden parts too, so hiding
@@ -411,6 +474,8 @@ internal partial class IslandWindow : Window
     {
         const double Around = 48, Strip = 6, Gap = 24; // Around a name, around a group, and for the sign between the strips.
         GlyphButton[] tabs = [.. TabButtons.Where(t => t.Visibility == Visibility.Visible)];
+        int tools = MicrophoneButton.Visibility == Visibility.Visible ? 2 : 1;
+        target = Math.Min(target, Math.Floor((room - 2 * Strip - Gap + 8) / (tabs.Length + tools))); // Seven tabs on the narrowest card.
         MicrophoneButton.Width = SettingsButton.Width = BoardButton.Width = target;
         SensorSign.Margin = new Thickness(target > 28 ? (Gap - 16) / 2 : 0, 0, target > 28 ? (Gap - 16) / 2 : 0, 0);
         // The tabs and the signs come first. The tray and the shortcut open the same window.

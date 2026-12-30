@@ -3,9 +3,11 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Island.Core.Capture;
 using Island.Core.Clips;
 using Island.Core.Files;
 using Island.Core.Tasks;
@@ -23,7 +25,6 @@ internal partial class ClipboardView : UserControl
     private readonly TimeProvider _clock = TimeProvider.System;
     private ClipboardHub? _hub;
     private string? _notice;
-    private int _shown = 5;
 
     public ClipboardView()
     {
@@ -57,12 +58,11 @@ internal partial class ClipboardView : UserControl
         Schedule();
     }
 
-    /// <summary>A longer list scrolls after this many rows.</summary>
-    public void SetRows(int count)
-    {
-        _shown = count;
-        List.MaxHeight = Rows.Height(this, count, _rows.Count(r => r.Header.Length > 0));
-    }
+    /// <summary>Someone wants a screenshot, which lands here as well.</summary>
+    public event Action? CaptureRequested;
+
+    /// <summary>Whether screenshots are switched on.</summary>
+    public void SetCapture(bool offered) => CaptureButton.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
 
     private void ShowRows()
     {
@@ -72,18 +72,44 @@ internal partial class ClipboardView : UserControl
         }
 
         IReadOnlyList<ClipItem> items = hub.History.Find(null);
-        bool pinned = items.Count > 0 && items[0].IsPinned;
         DateTimeOffset now = _clock.GetUtcNow();
         Rows.Synchronise(_rows, items, r => r.Id, i => i.Id, i => new ClipRow(i.Id), (row, item, i) => row.Update(
-            item, TaskText.Age(now - item.CopiedAt),
-            !pinned ? string.Empty : i == 0 ? "Pinned" : !item.IsPinned && items[i - 1].IsPinned ? "Recent" : string.Empty,
-            i == items.Count - 1));
+            item, TaskText.Age(now - item.CopiedAt), i == items.Count - 1));
         Filled.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Visibility = items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         ClearButton.IsEnabled = items.Any(i => !i.IsPinned);
         Message.Text = _notice ?? (hub.HasProblem ? "Island couldn't save your pinned items, so they will be gone after a restart." : "Click an item to copy it again");
-        SetRows(_shown);
     }
+
+    private ScrollViewer? Scroller => List.Template?.FindName("Scroll", List) as ScrollViewer;
+
+    /// <summary>There is nothing to scroll up or down here, so an ordinary wheel moves the cards sideways.</summary>
+    private void OnWheel(object sender, MouseWheelEventArgs e)
+    {
+        Scroller?.ScrollToHorizontalOffset(Scroller.HorizontalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    private void OnBack(object sender, RoutedEventArgs e) => Step(-1);
+
+    private void OnOn(object sender, RoutedEventArgs e) => Step(1);
+
+    private void Step(int pages)
+    {
+        if (Scroller is { } scroller)
+        {
+            scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset + pages * scroller.ViewportWidth * 0.8);
+        }
+    }
+
+    private void OnScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        Steps.Visibility = e.ExtentWidth > e.ViewportWidth + 1 ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.IsEnabled = e.HorizontalOffset > 0.5;
+        OnButton.IsEnabled = e.HorizontalOffset + e.ViewportWidth < e.ExtentWidth - 0.5;
+    }
+
+    private void OnCapture(object sender, RoutedEventArgs e) => CaptureRequested?.Invoke();
 
     private void Schedule() => _ages.IsEnabled = IsVisible && _rows.Count > 0;
 
@@ -120,7 +146,7 @@ internal partial class ClipboardView : UserControl
 
 internal sealed class ClipRow(Guid id) : INotifyPropertyChanged
 {
-    private const int LongestSide = 192; // Sharp at 300%, also when a wide picture is cropped to a square.
+    private const int LongestSide = 480; // Sharp on a card at 200%, also when a wide picture is cropped.
 
     /// <summary>One at a time, because a copied picture can have many millions of pixels.</summary>
     private static readonly SemaphoreSlim Decoding = new(1);
@@ -135,9 +161,19 @@ internal sealed class ClipRow(Guid id) : INotifyPropertyChanged
 
     public bool IsPinned => _item?.IsPinned == true;
 
-    public string Header { get; private set; } = string.Empty;
+    /// <summary>A copied colour is shown as one.</summary>
+    public Brush? Swatch => _item is { Kind: ClipKind.Text } && ColorText.Read(_item.Text) is { } c
+        ? Theme.Frozen(Color.FromRgb(c.R, c.G, c.B)) : null;
 
-    public Visibility HeaderVisibility => Header.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility SwatchVisibility => Swatch is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility WordsVisibility => Swatch is null && _thumbnail is null ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Words need more room than a colour or a picture.</summary>
+    public double Width => _item?.Kind == ClipKind.Picture ? 128 : Swatch is not null ? 104 : 168;
+
+    /// <summary>A pin that is set can always be seen. The rest appears under the pointer.</summary>
+    public double ToolsOpacity => IsPinned ? 1 : 0;
 
     public Thickness Gap { get; private set; }
 
@@ -210,15 +246,15 @@ internal sealed class ClipRow(Guid id) : INotifyPropertyChanged
 
     internal bool IsThumbnailRequested => _requested;
 
-    public void Update(ClipItem item, string age, string header, bool last)
+    public void Update(ClipItem item, string age, bool last)
     {
-        var gap = new Thickness(0, 0, 0, last ? 0 : 6);
-        if (_item == item && (_age, Header, Gap) == (age, header, gap))
+        var gap = new Thickness(0, 0, last ? 14 : 8, 0);
+        if (_item == item && (_age, Gap) == (age, gap))
         {
             return;
         }
 
-        (_item, _age, Header, Gap) = (item, age, header, gap);
+        (_item, _age, Gap) = (item, age, gap);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 
@@ -236,6 +272,7 @@ internal sealed class ClipRow(Guid id) : INotifyPropertyChanged
 
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thumbnail)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ThumbnailVisibility)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WordsVisibility)));
     }
 
     private static BitmapImage? Decode(ReadOnlyMemory<byte> png)

@@ -5,6 +5,8 @@ namespace Island.Core.Presentation;
 /// <summary>What a display can show now. Tasks are always there.</summary>
 public sealed record CardContent
 {
+    public bool Home { get; init; }
+
     public bool Music { get; init; }
 
     public bool Time { get; init; }
@@ -17,6 +19,7 @@ public sealed record CardContent
 
     public bool Has(CardPage page) => page switch
     {
+        CardPage.Home => Home,
         CardPage.Music => Music,
         CardPage.Time => Time,
         CardPage.Shelf => Shelf,
@@ -29,20 +32,26 @@ public sealed record CardContent
 /// <summary>Which page a card shows without being asked for one.</summary>
 public static class CardPages
 {
-    /// <summary>A waiting task comes first, then whatever is due. A song only when there is nothing to know about tasks.</summary>
+    /// <summary>
+    /// A waiting task comes first, then whatever is due. A song only when there is nothing to know about tasks.
+    /// Otherwise the overview, which also counts the tasks.
+    /// </summary>
     public static CardPage Opening(IslandStatus status, CardContent content, bool isDue)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(content);
         return isDue && content.Time && status.Waiting == 0 ? CardPage.Time
             : content.Music && status is { Active: 0, Waiting: 0, Unread: 0 } ? CardPage.Music
-            : CardPage.Tasks;
+            : status.Waiting == 0 ? Resting(content) : CardPage.Tasks;
     }
+
+    /// <summary>Where nothing in particular is asked for.</summary>
+    private static CardPage Resting(CardContent content) => content.Home ? CardPage.Home : CardPage.Tasks;
 
     /// <summary>Keeps the page unless what it shows is gone.</summary>
     public static CardPage Keep(CardPage page, CardContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return content.Has(page) ? page : CardPage.Tasks;
+        return content.Has(page) ? page : Resting(content);
     }
 }

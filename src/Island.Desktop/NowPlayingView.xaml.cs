@@ -16,7 +16,7 @@ internal partial class NowPlayingView : UserControl
     private MediaHub? _hub;
     private bool _updating;
     private bool _dragging;
-    private bool _wideNotch;
+    private bool _wide, _details, _hasPosition;
 
     public NowPlayingView()
     {
@@ -32,13 +32,13 @@ internal partial class NowPlayingView : UserControl
     {
         _hub = hub;
         NowPlaying? media = hub.Current;
-        bool details = media is not null && privacy == PrivacyLevel.Details;
+        bool details = _details = media is not null && privacy == PrivacyLevel.Details;
         TitleText.Text = details ? media!.Title : "Media playing";
         ArtistText.Text = details ? media!.Artist : string.Empty;
         ArtistText.Visibility = Show(ArtistText.Text.Length > 0);
         Cover.Visibility = Show(details);
         Neutral.Visibility = Show(!details);
-        ArrangeFor(details);
+        Arrange();
         ImageSource? art = details ? hub.Artwork : null;
         if (!ReferenceEquals((Cover.Background as ImageBrush)?.ImageSource, art))
         {
@@ -46,7 +46,9 @@ internal partial class NowPlayingView : UserControl
         }
 
         NoCover.Visibility = Show(art is null);
-        Timeline.Visibility = Show(details && media!.Duration > TimeSpan.Zero);
+        _hasPosition = details && media!.Duration > TimeSpan.Zero;
+        Seek.Visibility = Elapsed.Visibility = Total.Visibility = Show(_hasPosition);
+        Wave.Update(details && media!.Playing, AllowsMotion ? hub.Meter : null);
         Previous.IsEnabled = media?.CanPrevious == true;
         Next.IsEnabled = media?.CanNext == true;
         Toggle.IsEnabled = media?.CanToggle == true;
@@ -57,26 +59,51 @@ internal partial class NowPlayingView : UserControl
         RunTimer();
     }
 
-    /// <summary>Use a single row when the title and all three buttons can share the space.</summary>
-    public void SetWideNotch(bool wide)
+    /// <summary>Whether the wave may follow the sound.</summary>
+    public bool AllowsMotion { get; set; } = true;
+
+    /// <summary>A wide card has the wave between the cover and everything else.</summary>
+    public void SetWide(bool wide)
     {
-        if (_wideNotch != wide)
+        if (_wide != wide)
         {
-            _wideNotch = wide;
-            ArrangeFor(Cover.Visibility == Visibility.Visible);
+            _wide = wide;
+            Arrange();
         }
     }
 
-    private void ArrangeFor(bool details)
+    private void Arrange()
     {
-        bool stacked = details && !_wideNotch;
-        Grid.SetColumn(Transport, stacked ? 1 : 2);
+        bool details = _details, stacked = details && !_wide;
+        Cover.Width = Cover.Height = stacked ? 96 : 100;
+        Cover.Margin = new Thickness(0, 0, stacked ? 16 : 0, 0);
+        Grid.SetRowSpan(Cover, stacked ? 2 : 3);
+        Wave.Visibility = Show(details && _wide);
+        Words.Margin = new Thickness(details && _wide ? 16 : 0, 0, 0, 0);
+        Words.VerticalAlignment = details ? VerticalAlignment.Top : VerticalAlignment.Center;
+        TitleText.FontSize = details ? 17 : 16;
+
+        // Beside the cover: the buttons right under the words, and the song's position across the whole card.
+        // On a wide card everything shares the last column, with the times on both sides of the buttons.
+        int transport = stacked ? 1 : details ? 2 : 0;
+        Grid.SetRow(Transport, transport);
+        Grid.SetColumn(Transport, details ? 2 : 3);
+        Transport.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         Transport.VerticalAlignment = stacked ? VerticalAlignment.Bottom : VerticalAlignment.Center;
-        Transport.Margin = new Thickness(stacked ? -10 : 8, 0, 0, 0);
-        Words.VerticalAlignment = stacked ? VerticalAlignment.Top : VerticalAlignment.Center;
-        TitleText.FontSize = details ? 18 : 16;
-        Cover.Width = Cover.Height = stacked ? 96 : 76;
-        Block.Height = details ? Cover.Height : 64;
+        Transport.Margin = new Thickness(stacked ? -10 : details ? 16 : 8, 0, 0, 0);
+        Grid.SetRow(Seek, stacked ? 2 : 1);
+        Grid.SetColumn(Seek, stacked ? 0 : 2);
+        Grid.SetColumnSpan(Seek, stacked ? 4 : 1);
+        Seek.Margin = stacked ? new Thickness(42, 12, 42, 0) : new Thickness(16, 2, 0, 0);
+        foreach (TextBlock time in (TextBlock[])[Elapsed, Total])
+        {
+            Grid.SetRow(time, 2);
+            Grid.SetColumn(time, stacked ? 0 : 2);
+            Grid.SetColumnSpan(time, stacked ? 4 : 1);
+            time.Margin = stacked ? new Thickness(0, 12, 0, 0) : new Thickness(16, 0, 0, 0);
+        }
+
+        Block.Height = details ? double.NaN : 64;
         Block.Padding = new Thickness(details ? 0 : 12, 0, details ? 0 : 12, 0);
         Block.BorderThickness = new Thickness(details ? 0 : 1);
         if (details)
@@ -91,7 +118,7 @@ internal partial class NowPlayingView : UserControl
 
     /// <summary>Nothing ticks unless a moving position can be seen.</summary>
     private void RunTimer() => _tick.IsEnabled =
-        IsVisible && Timeline.Visibility == Visibility.Visible && _hub?.Current?.Playing == true;
+        IsVisible && _hasPosition && _hub?.Current?.Playing == true;
 
     private void ShowPosition()
     {
@@ -100,7 +127,7 @@ internal partial class NowPlayingView : UserControl
             return;
         }
 
-        NowPlaying? media = Timeline.Visibility == Visibility.Visible ? _hub?.Current : null;
+        NowPlaying? media = _hasPosition ? _hub?.Current : null;
         TimeSpan position = media?.PositionAt(_hub!.Now) ?? TimeSpan.Zero;
         _updating = true;
         Seek.Maximum = Math.Max(1, media?.Duration.TotalSeconds ?? 1);

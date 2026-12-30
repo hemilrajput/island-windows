@@ -54,6 +54,7 @@
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8D6;" Content="Music" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE720;" Content="Microphone and camera" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE722;" Content="Screenshots" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE80F;" Content="Home" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE9E9;" Content="Quick controls" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE916;" Content="Time" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8F1;" Content="Files" />
@@ -324,6 +325,19 @@
                                 <local:ShortcutBox x:Name="ColorShortcut" Title="Pick a colour" />
                             </Border>
                         </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Home" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <Border Style="{DynamicResource Island.FirstRow}">
+                            <StackPanel>
+                                <CheckBox x:Name="HomeBox" Content="Start with a Home page" MinHeight="32"
+                                          VerticalContentAlignment="Center" Checked="OnHome" Unchecked="OnHome" />
+                                <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="The time, battery, network and how busy your PC is. The small island shows the first three while nothing is running. Your PC is measured only while you look at the page." />
+                            </StackPanel>
+                        </Border>
                     </Border>
                 </StackPanel>
 
