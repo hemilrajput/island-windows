@@ -166,7 +166,8 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 
 - YouTube Music, Spotify and the user's own websites fill the card instead of opening a window next to it. A transparent window cannot hold a web page, so the website keeps its own window. It belongs to the card, lies exactly on the page area, and comes and goes with it. With the task strip there is no card, so it still opens next to it.
 - Tests use a made-up browser: the place on the page at two widths, a wider player, an alert that takes room below, another tab, the close button, lock, a display that disappears while the song goes on, the pointer on the website and away from it, the keyboard going there and back, recording, and the card growing without a jump.
-- Not run: signing in, the real pointer leaving the website, a real click into it, 150%, Narrator.
+- Real app, Release build of `210068f`, one display at 125%, the button pressed through assistive technology: the website's window was on the page after 0.6 s, 600 by 809 pixels inside the island's 640 by 900. It then closed after a moment, because the pointer had never been on it. Now it waits until the pointer leaves, which only a test has checked.
+- Not run: signing in, the real pointer leaving the website, a real click into it, how it looks in the running app, 150%, Narrator.
 
 ## Player and square tiles
 
