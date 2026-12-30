@@ -465,6 +465,91 @@ public class DesktopLifecycleTests
     });
 
     [Fact]
+    public void Screen_filter_uses_only_verified_sources_and_never_loses_a_task() => OnDispatcher(() =>
+    {
+        using TaskHub hub = Hub();
+        var origin = new HwndSource(new HwndSourceParameters("source") { PositionX = 10, PositionY = 10 });
+        SourceWindow source = SourceWindow.Capture(origin.Handle)!;
+        PixelRect here = source.Monitor!.Value;
+        var elsewhere = new PixelRect(here.Left - 5000, 0, here.Left - 4000, 1000);
+        hub.SendTest(source);
+        hub.SendTest(null);
+        var window = new TaskWindow(hub);
+        PixelRect screen = here;
+        window.Moved += Refresh;
+        Refresh();
+        Assert.Equal(2, window.Tasks.RowCount);
+        TaskRow[] rows = [.. window.Tasks.List.Items.Cast<TaskRow>()];
+        Assert.Single(rows, r => r.Detail.Contains("Unassigned") && r.Detail.Contains("Review in original tool"));
+        Assert.Single(rows, r => !r.Detail.Contains("Unassigned") && r.OpenVisibility == Visibility.Visible);
+
+        window.ThisScreen.IsChecked = true;
+        Assert.Equal(1, window.Tasks.RowCount);
+        window.ReadAllButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(1, hub.Snapshot.Status.Unread); // The hidden task is still unread.
+
+        screen = elsewhere;
+        Refresh();
+        Assert.Equal(0, window.Tasks.RowCount);
+        Assert.Equal(Visibility.Visible, window.Tasks.Filtered.Visibility);
+        Assert.Equal(Visibility.Collapsed, window.Tasks.Empty.Visibility); // Filtered is not the same as empty.
+        window.Refresh(PrivacyReason.CountsOnly, screen: elsewhere);
+        Assert.Equal(Visibility.Collapsed, window.Tasks.Filtered.Visibility);
+        Assert.Equal(Visibility.Collapsed, window.Filter.Visibility);
+
+        origin.Dispose(); // Its display disconnected or it closed: the task stays, without an origin.
+        window.AllScreens.IsChecked = true;
+        Refresh();
+        Assert.Equal(2, window.Tasks.RowCount);
+        Assert.All(window.Tasks.List.Items.Cast<TaskRow>(), r => Assert.Contains("Unassigned", r.Detail));
+        window.Close();
+
+        void Refresh() => window.Refresh(PrivacyReason.None, screen: screen);
+    });
+
+    [Fact]
+    public void New_results_and_changed_groups_keep_focus_and_scroll_position() => OnDispatcher(() =>
+    {
+        using TaskHub hub = Hub();
+        for (int i = 0; i < 12; i++)
+        {
+            hub.SendTest(null);
+        }
+
+        var window = new TaskWindow(hub) { Width = 420, Height = 320, WindowStyle = WindowStyle.ToolWindow };
+        hub.Changed += _ => window.Refresh(PrivacyReason.None);
+        window.Refresh(PrivacyReason.None);
+        window.Show();
+        window.Activate();
+        window.UpdateLayout();
+        var scroll = (ScrollViewer)((StackPanel)((FrameworkElement)window.Tasks).Parent).Parent;
+        TaskKey key = ((TaskRow)window.Tasks.List.Items[6]!).Key;
+        Button read = Buttons(window.Tasks).Single(b => b.DataContext is TaskRow r && r.Key == key && (string)b.Tag == "Read");
+        Assert.True(read.Focus());
+        window.UpdateLayout();
+        double before = scroll.VerticalOffset;
+        Assert.True(before > 0);
+
+        hub.MarkRead(((TaskRow)window.Tasks.List.Items[11]!).Key); // Another row changes group.
+        window.UpdateLayout();
+        Assert.Equal(key, Focused().Key);
+        Assert.Equal(before, scroll.VerticalOffset, 1.0);
+
+        read.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); // This row moves, and its button goes away.
+        window.UpdateLayout();
+        Assert.Equal(key, Focused().Key);
+        Assert.Equal("Dismiss", ((Button)System.Windows.Input.Keyboard.FocusedElement).Tag);
+        window.Close();
+
+        static TaskRow Focused() =>
+            Assert.IsType<TaskRow>(Assert.IsType<Button>(System.Windows.Input.Keyboard.FocusedElement).DataContext);
+
+        static IEnumerable<Button> Buttons(DependencyObject root) =>
+            Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root)).Select(i => VisualTreeHelper.GetChild(root, i))
+                .SelectMany(c => c is Button b ? [b] : Buttons(c));
+    });
+
+    [Fact]
     public void Restricted_task_window_offers_no_way_to_act_on_tasks() => OnDispatcher(() =>
     {
         using TaskHub hub = Hub();

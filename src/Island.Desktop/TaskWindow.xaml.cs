@@ -55,7 +55,8 @@ internal partial class TaskWindow : Window
 
     public void Explain(string text) => Tasks.Explain(text);
 
-    public void Refresh(PrivacyReason reason, bool offersPersonal = false)
+    /// <summary>Screen is the full bounds of the display this window is on, if known.</summary>
+    public void Refresh(PrivacyReason reason, bool offersPersonal = false, PixelRect? screen = null)
     {
         reason = _held is null || reason != PrivacyReason.None ? reason : PrivacyReason.Unverified;
         _detailed = reason == PrivacyReason.None;
@@ -63,8 +64,11 @@ internal partial class TaskWindow : Window
         int unread = snapshot.Status.Unread;
         Summary.Text = snapshot.Status.GenericText + (unread > 0 ? $" · {unread} unread" : string.Empty);
         ReadAllButton.Visibility = _detailed ? Visibility.Visible : Visibility.Collapsed;
-        ReadAllButton.IsEnabled = snapshot.Status.Unread > 0;
-        Tasks.Update(_tasks, snapshot, reason, offersPersonal);
+        Filter.Visibility = _detailed && snapshot.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ThisScreen.IsEnabled = screen is not null;
+        Tasks.Update(
+            _tasks, snapshot, reason, offersPersonal, new TaskOrigin(ThisScreen.IsChecked == true ? screen : null));
+        ReadAllButton.IsEnabled = Tasks.UnreadKeys.Count > 0;
     }
 
     /// <summary>Shows and activates the window, centred in the chosen work area.</summary>
@@ -156,7 +160,10 @@ internal partial class TaskWindow : Window
         Moved?.Invoke(); // Details return only if the final position allows them.
     }
 
-    private void OnReadAll(object sender, RoutedEventArgs e) => _tasks.MarkAllRead();
+    private void OnReadAll(object sender, RoutedEventArgs e) => 
+        _tasks.MarkRead(Tasks.UnreadKeys); // Only what the filter shows.
+
+    private void OnFilter(object sender, RoutedEventArgs e) => Moved?.Invoke();
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 

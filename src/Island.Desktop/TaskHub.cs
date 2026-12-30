@@ -101,7 +101,7 @@ internal sealed class TaskHub : IDisposable
 
     public void MarkRead(TaskKey key) => PublishIf(_reducer.MarkRead(key));
 
-    public void MarkAllRead() => PublishIf(_reducer.MarkAllRead());
+    public void MarkRead(IReadOnlyList<TaskKey> keys) => PublishIf(keys.Count(_reducer.MarkRead) > 0);
 
     public void Dismiss(TaskKey key) => PublishIf(_reducer.Dismiss(key));
 

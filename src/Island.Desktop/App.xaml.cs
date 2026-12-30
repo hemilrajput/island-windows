@@ -241,7 +241,10 @@ public partial class App : Application
         {
             PrivacyReason reason = window.NativeBounds is { } bounds && !_displays!.IsPending
                 ? WindowPrivacy.Explain(bounds, _topology, _settings!.Current) : PrivacyReason.Unverified;
-            window.Refresh(reason, reason != PrivacyReason.None && FindPersonal(TaskWindowSurface()) is not null);
+            SurfaceId? on = TaskWindowSurface();
+            window.Refresh(
+                reason, reason != PrivacyReason.None && FindPersonal(on) is not null,
+                _topology.Screens.FirstOrDefault(s => s.Id == on)?.Bounds);
         }
     }
 

@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Island.Core.Geometry;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
@@ -19,6 +20,7 @@ internal partial class TaskListView : UserControl
 {
     private readonly ObservableCollection<TaskRow> _rows = [];
     private TaskHub? _hub;
+    private TaskOrigin? _origin;
 
     // Keeps "5 min ago" correct while someone can read it.
     private readonly DispatcherTimer _ages = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
@@ -32,7 +34,7 @@ internal partial class TaskListView : UserControl
             if (_hub is { } hub && Window.GetWindow(this)?.WindowState != WindowState.Minimized)
             {
                 Refreshes++;
-                Update(hub, hub.Snapshot, PrivacyReason.None);
+                Update(hub, hub.Snapshot, PrivacyReason.None, origin: _origin);
             }
         };
         IsVisibleChanged += (_, _) => ScheduleAges();
@@ -54,6 +56,9 @@ internal partial class TaskListView : UserControl
 
     internal int RowCount => _rows.Count;
 
+    /// <summary>Shown tasks that nobody has read.</summary>
+    public IReadOnlyList<TaskKey> UnreadKeys => [.. _rows.Where(r => r.Unread).Select(r => r.Key)];
+
     internal bool HasTimer => _ages.IsEnabled;
 
     public void Clear()
@@ -62,14 +67,17 @@ internal partial class TaskListView : UserControl
         ScheduleAges();
     }
 
-    private void ScheduleAges() => _ages.IsEnabled = IsVisible && _rows.Count > 0;
+    private void ScheduleAges() => _ages.IsEnabled =
+        IsVisible && (_rows.Count > 0 || Filtered.Visibility == Visibility.Visible); // A source may move here.
 
     /// <summary>Replaces the reason until the next update.</summary>
     public void Explain(string text) => Reason.Text = text;
 
-    public void Update(TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false)
+    public void Update(
+        TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false, TaskOrigin? origin = null)
     {
         _hub = hub;
+        _origin = origin;
         bool details = reason == PrivacyReason.None;
         IslandStatus status = snapshot.Status;
         Counts.Text = $"{status.Active} active · {status.Waiting} waiting for you";
@@ -79,6 +87,7 @@ internal partial class TaskListView : UserControl
         PersonalButton.Visibility = offersPersonal ? Visibility.Visible : Visibility.Collapsed;
         Restricted.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
         Empty.Visibility = details && snapshot.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Filtered.Visibility = Visibility.Collapsed;
         if (!details)
         {
             Clear();
@@ -87,12 +96,21 @@ internal partial class TaskListView : UserControl
 
         (TaskKey Key, object Action)? focus = Keyboard.FocusedElement is Button { DataContext: TaskRow row } button
             && IsAncestorOf(button) ? (row.Key, button.Tag) : null;
-        Synchronise(hub, TaskGroups.Arrange(snapshot.Items));
+        IEnumerable<TaskItem> shown = origin?.Only is { } screen
+            ? snapshot.Items.Where(i => hub.GetSourceMonitor(i.Key) == screen) : snapshot.Items;
+        Synchronise(hub, TaskGroups.Arrange(shown));
+        Filtered.Visibility = _rows.Count == 0 && snapshot.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ScheduleAges();
-        if (focus is { } f && Keyboard.FocusedElement is not Button { DataContext: TaskRow })
+        if (focus is not { } f)
         {
-            UpdateLayout(); // A moved row gets a new container; return focus to the same action.
-            Find(List, b => b.DataContext is TaskRow r && r.Key == f.Key && b.Tag == f.Action)?.Focus();
+            return;
+        }
+
+        UpdateLayout(); // A moved row gets a new container, and a used action can disappear while focused.
+        if (Keyboard.FocusedElement is not Button { DataContext: TaskRow, IsVisible: true })
+        {
+            Button? same = Find(List, b => b.IsVisible && b.DataContext is TaskRow r && r.Key == f.Key && b.Tag == f.Action);
+            (same ?? Find(List, b => b.IsVisible && b.DataContext is TaskRow r && r.Key == f.Key))?.Focus();
         }
     }
 
@@ -127,7 +145,9 @@ internal partial class TaskListView : UserControl
 
             TaskGroup group = TaskGroups.Of(items[i]);
             bool first = i == 0 || TaskGroups.Of(items[i - 1]) != group;
-            _rows[i].Update(items[i], hub.Now, hub.CanOpen(items[i].Key), first ? TaskGroups.Title(group) : string.Empty);
+            _rows[i].Update(
+                items[i], hub.Now, hub.CanOpen(items[i].Key), first ? TaskGroups.Title(group) : string.Empty,
+                unassigned: _origin is not null && hub.GetSourceMonitor(items[i].Key) is null);
         }
     }
 
@@ -173,13 +193,18 @@ internal partial class TaskListView : UserControl
     }
 }
 
+/// <summary>Lets the list tell where tasks came from, and optionally keep only those from one display.</summary>
+internal sealed record TaskOrigin(PixelRect? Only);
+
 internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
 {
-    private (TaskItem Item, string Age, bool CanOpen, string Header)? _state;
+    private (TaskItem Item, string Age, bool CanOpen, string Header, bool Unassigned)? _state;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public TaskKey Key { get; } = key;
+
+    public bool Unread => _state?.Item.Unread == true;
 
     /// <summary>Group title, on the first row of each group only.</summary>
     public string Header { get; private set; } = string.Empty;
@@ -208,20 +233,23 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
 
     public Visibility DismissVisibility { get; private set; }
 
-    public void Update(TaskItem item, DateTimeOffset now, bool canOpen, string header)
+    public void Update(TaskItem item, DateTimeOffset now, bool canOpen, string header, bool unassigned)
     {
         string age = TaskText.Age(now - item.UpdatedAt);
-        if (_state == (item, age, canOpen, header))
+        if (_state == (item, age, canOpen, header, unassigned))
         {
             return;
         }
 
-        _state = (item, age, canOpen, header);
+        _state = (item, age, canOpen, header, unassigned);
         Header = header;
         HeaderVisibility = Show(header.Length > 0);
         Symbol = TaskText.Symbol(item);
         Text = TaskText.Detailed(item);
-        Detail = item.Unread ? $"Unread, {age}" : age;
+        Detail = (item.Unread ? $"Unread, {age}" : age)
+            + (unassigned ? " · Unassigned" : string.Empty)
+            // A waiting task already names its tool.
+            + (!canOpen && item is { State: TaskState.Failed, Unread: true } ? " · Review in original tool" : string.Empty);
         Weight = item.Unread ? FontWeights.SemiBold : FontWeights.Normal;
         OpenVisibility = Show(canOpen);
         ReadVisibility = Show(item.Unread);

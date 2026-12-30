@@ -67,7 +67,7 @@ Project aliases are user-configured and still treated as private. No logs, promp
 1. Header contains status summary, unread count and settings action.
 2. Group rows under **Needs review** (live requests and unread failures), **Running** and **Recent**. A task that went quiet is recent, because its real state is unknown. Keep keyboard focus on the same task when new items arrive.
 3. Each row displays the status icon, an approved project alias, activity label and relative time. Optional progress requires measured progress from a producer.
-4. Offer **Open source** only for an internally verified live window. Otherwise say “Review in original tool”. **Mark read** and **Dismiss** only update the local inbox.
+4. The Tasks window can show only tasks from its own display, decided by the verified source window. Others are **Unassigned** and never dropped. Offer **Open source** only for an internally verified live window. Otherwise say “Review in original tool”. **Mark read** and **Dismiss** only update the local inbox.
 5. Empty state reads “No tasks yet”. Provide a “Send test event” action for the synthetic demo and a link to integration settings.
 
 ## Settings experience

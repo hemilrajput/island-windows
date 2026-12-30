@@ -134,8 +134,6 @@ public sealed class TaskReducer(TimeProvider clock)
 
     public bool MarkRead(TaskKey key) => Edit(i => i.Key == key && i.Unread, i => i with { Unread = false });
 
-    public bool MarkAllRead() => Edit(i => i.Unread, i => i with { Unread = false });
-
     /// <summary>Removes an outcome or a stale run. Live work cannot be dismissed.</summary>
     public bool Dismiss(TaskKey key)
     {

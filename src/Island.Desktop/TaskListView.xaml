@@ -10,6 +10,8 @@
             <Button x:Name="IntegrationsButton" Content="Set up integrations" HorizontalAlignment="Left"
                     MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnIntegrations" />
         </StackPanel>
+        <TextBlock x:Name="Filtered" Visibility="Collapsed" TextWrapping="Wrap"
+                   Text="No tasks from this screen. Others are under All screens." />
         <StackPanel x:Name="Restricted" Visibility="Collapsed">
             <TextBlock x:Name="Counts" TextWrapping="Wrap" Margin="0,0,0,8" />
             <DockPanel>
@@ -17,7 +19,7 @@
                            Margin="0,2,0,0" AutomationProperties.Name="Private" />
                 <TextBlock x:Name="Reason" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
-        <Button x:Name="ChooseButton" HorizontalAlignment="Left" MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnChoose" />
+            <Button x:Name="ChooseButton" HorizontalAlignment="Left" MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnChoose" />
             <Button x:Name="PersonalButton" Content="Open Tasks on personal display" HorizontalAlignment="Left"
                     MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnPersonal" />
         </StackPanel>

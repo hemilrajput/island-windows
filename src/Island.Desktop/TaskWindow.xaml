@@ -15,6 +15,12 @@
             <StackPanel>
                 <TextBlock x:Name="Summary" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"
                            AutomationProperties.LiveSetting="Polite" />
+                <StackPanel x:Name="Filter" Orientation="Horizontal" Margin="0,0,0,12" Visibility="Collapsed">
+                    <RadioButton x:Name="AllScreens" Content="_All screens" IsChecked="True" MinHeight="32"
+                                 VerticalContentAlignment="Center" Margin="0,0,16,0" Checked="OnFilter" />
+                    <RadioButton x:Name="ThisScreen" Content="_This screen" MinHeight="32"
+                                 VerticalContentAlignment="Center" Checked="OnFilter" />
+                </StackPanel>
                 <local:TaskListView x:Name="Tasks" />
             </StackPanel>
         </ScrollViewer>

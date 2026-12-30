@@ -114,7 +114,6 @@ public class TaskReducerTests
         Apply(live);
         Apply(done);
         Assert.True(_reducer.MarkRead(done.Key));
-        Assert.False(_reducer.MarkAllRead());
         Assert.False(_reducer.Dismiss(live.Key));
         Assert.True(_reducer.Dismiss(done.Key));
         Assert.Equal(live.Key, Assert.Single(_reducer.Snapshot.Items).Key);
