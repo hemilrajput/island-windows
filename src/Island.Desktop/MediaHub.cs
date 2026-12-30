@@ -1,0 +1,30 @@
+using System.Windows.Media;
+using Island.Core.Media;
+
+namespace Island.Desktop;
+
+/// <summary>The one shared media state for every display. Dispatcher-owned and never stored.</summary>
+internal sealed class MediaHub(TimeProvider clock)
+{
+    public event Action? Changed;
+
+    public event Action<MediaCommand, TimeSpan>? Requested;
+
+    public NowPlaying? Current { get; private set; }
+
+    public ImageSource? Artwork { get; private set; }
+
+    public DateTimeOffset Now => clock.GetUtcNow();
+
+    public void Publish(NowPlaying? current, ImageSource? artwork)
+    {
+        if (Current != current || !ReferenceEquals(Artwork, artwork))
+        {
+            Current = current;
+            Artwork = artwork;
+            Changed?.Invoke();
+        }
+    }
+
+    public void Send(MediaCommand command, TimeSpan position = default) => Requested?.Invoke(command, position);
+}

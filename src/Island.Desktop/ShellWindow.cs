@@ -51,6 +51,8 @@ internal sealed class ShellWindow : IDisposable
 
     public bool RegisterHotKey(int id, Chord? chord) => _hotKeys.Register(id, chord);
 
+    public bool IsHotKeyFree(Chord chord) => _hotKeys.IsFree(chord);
+
     public void Dispose()
     {
         _source.RemoveHook(OnMessage);

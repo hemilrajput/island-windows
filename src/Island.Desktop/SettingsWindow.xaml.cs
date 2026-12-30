@@ -26,6 +26,18 @@ internal partial class SettingsWindow : Window
         _loading = true;
         InitializeComponent();
         _loading = false;
+        string command = System.IO.Path.Combine(AppContext.BaseDirectory, "island.exe");
+        if (System.IO.File.Exists(command)) // An installed copy has its command beside it, not on the PATH.
+        {
+            ConnectCommand.Text = $"& \"{command}\" claude --connect";
+            DisconnectCommand.Text = $"& \"{command}\" claude --disconnect";
+            string script = System.IO.Path.Combine(AppContext.BaseDirectory, "island-run.ps1");
+            BuildCommand.Text = $"& \"{script}\" -Project web -Activity build npm run build";
+        }
+
+        TasksShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Tasks, chord);
+        PresentationShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Presentation, chord);
+        MicrophoneShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Microphone, chord);
         _undoTimer.Tick += (_, _) => EndUndo();
         Closed += (_, _) => _undoTimer.Stop();
     }
@@ -42,6 +54,12 @@ internal partial class SettingsWindow : Window
 
     /// <summary>Asks whether the local receiver answers.</summary>
     public event Action? ConnectionTestRequested;
+
+    /// <summary>Whether no app, including this one, has registered a shortcut.</summary>
+    public Func<Chord, bool> IsShortcutFree { get; init; } = _ => true;
+
+    /// <summary>Whether Windows refused the shortcut chosen for an action.</summary>
+    public Func<ShortcutAction, bool> IsShortcutTaken { get; init; } = _ => false;
 
     private Surface? Selected => _topology.Screens.FirstOrDefault(s => s.Id == _selected);
 
@@ -79,6 +97,18 @@ internal partial class SettingsWindow : Window
             ThemeChoice.SelectedIndex = (int)settings.Theme;
             Routing.SelectedIndex = (int)settings.Routing;
             Sound.IsChecked = settings.SoundEnabled;
+            Startup.IsChecked = settings.LaunchAtSignIn;
+            NowPlaying.IsChecked = settings.NowPlaying;
+            MicrophoneBox.IsChecked = settings.Microphone;
+            SensorBox.IsChecked = settings.SensorUse;
+            QuickControlsBox.IsChecked = settings.QuickControls;
+            ShortcutAction[] actions = Enum.GetValues<ShortcutAction>();
+            foreach (ShortcutAction action in actions)
+            {
+                BoxFor(action).Show(settings.Shortcuts[action], IsShortcutTaken(action));
+            }
+
+            ShortcutButton.Visibility = actions.Any(IsShortcutTaken) ? Visibility.Visible : Visibility.Collapsed;
             BuildCli.IsChecked = settings.Integrations.BuildCli;
             ClaudeCode.IsChecked = settings.Integrations.ClaudeCode;
             ShowDisplay(settings);
@@ -89,6 +119,19 @@ internal partial class SettingsWindow : Window
         }
 
         DrawDiagram();
+    }
+
+    /// <summary>Gives a shortcut Island owns to the box that is recording. False means nothing is recording.</summary>
+    public bool Record(Chord? chord)
+    {
+        ShortcutBox? box = Enum.GetValues<ShortcutAction>().Select(BoxFor).FirstOrDefault(b => b.IsRecording);
+        if (box is null || chord is null)
+        {
+            return false;
+        }
+
+        box.Submit(chord);
+        return true;
     }
 
     /// <summary>Kept apart from Update so frequent reports do not reset what the user is editing.</summary>
@@ -209,6 +252,24 @@ internal partial class SettingsWindow : Window
         }
     }
 
+    private void OnNowPlaying(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = NowPlaying.IsChecked == true;
+            _service.Update(s => s with { NowPlaying = enabled });
+        }
+    }
+
+    private void OnStartup(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = Startup.IsChecked == true;
+            _service.Update(s => s with { LaunchAtSignIn = enabled }, prompt: true);
+        }
+    }
+
     private void OnIntegration(object sender, RoutedEventArgs e)
     {
         if (!_loading)
@@ -217,6 +278,61 @@ internal partial class SettingsWindow : Window
             _service.Update(
                 s => s with { Integrations = s.Integrations with { BuildCli = build, ClaudeCode = claude } }, prompt: true);
         }
+    }
+
+    /// <summary>A refused choice leaves the working shortcut as it was.</summary>
+    private string? ChooseShortcut(ShortcutAction action, Chord? chord)
+    {
+        ShortcutSettings current = _service.Current.Shortcuts;
+        if (chord == current[action] && !IsShortcutTaken(action))
+        {
+            return null;
+        }
+
+        if (current.FindOther(action, chord) is { } other)
+        {
+            return $"Island already uses {chord} for “{BoxFor(other).Title}”.";
+        }
+
+        if (chord is not null && !IsShortcutFree(chord))
+        {
+            return $"Another app uses {chord}.";
+        }
+
+        _service.Update(s => s with { Shortcuts = s.Shortcuts.With(action, chord) }, prompt: true);
+        return null;
+    }
+
+    private ShortcutBox BoxFor(ShortcutAction action) => action switch
+    {
+        ShortcutAction.Tasks => TasksShortcut,
+        ShortcutAction.Presentation => PresentationShortcut,
+        _ => MicrophoneShortcut,
+    };
+
+    private void OnMicrophone(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = MicrophoneBox.IsChecked == true, sensors = SensorBox.IsChecked == true;
+            _service.Update(s => s with { Microphone = enabled, SensorUse = sensors }, prompt: true);
+        }
+    }
+
+    private void OnQuickControls(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = QuickControlsBox.IsChecked == true;
+            _service.Update(s => s with { QuickControls = enabled }, prompt: true);
+        }
+    }
+
+    private void OnShowShortcuts(object sender, RoutedEventArgs e)
+    {
+        ShortcutBox box = BoxFor(Enum.GetValues<ShortcutAction>().FirstOrDefault(IsShortcutTaken, ShortcutAction.Tasks));
+        box.BringIntoView();
+        box.Record.Focus();
     }
 
     private void OnTest(object sender, RoutedEventArgs e) => TestRequested?.Invoke();

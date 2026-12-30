@@ -47,9 +47,9 @@ Edit the generated project files. Preserve template package references, nullable
 |---|---|---|
 | Island.Core, Island.Core.Tests | `net10.0` | Keep portable |
 | Island.Windows | `net10.0-windows` | `PlatformTarget=x64` |
-| Island.Desktop | `net10.0-windows` | `PlatformTarget=x64`, `UseWPF=true`, `OutputType=WinExe`, `ApplicationManifest=app.manifest` |
+| Island.Desktop | `net10.0-windows10.0.19041.0` | `PlatformTarget=x64`, `UseWPF=true`, `OutputType=WinExe`, `ApplicationManifest=app.manifest` |
 | Island.Cli | `net10.0-windows` | `PlatformTarget=x64`, `OutputType=Exe`, `AssemblyName=island` |
-| Island.Windows.Tests | `net10.0-windows` | `PlatformTarget=x64`, `UseWPF=true` for UI tests |
+| Island.Windows.Tests | `net10.0-windows10.0.19041.0` | `PlatformTarget=x64`, `UseWPF=true` for UI tests |
 
 Example properties for the desktop project:
 
@@ -126,6 +126,24 @@ dotnet run --project src/Island.Desktop/Island.Desktop.csproj --configuration De
 Initially the template displays a standard WPF window and placeholder tests. Replace those tests with [the geometry fixtures](TEST_PLAN.md). Build the tray and a working Exit command before removing the default `StartupUri` and switching to `ShutdownMode="OnExplicitShutdown"` in `App.xaml`. Otherwise a hidden demo can keep running without a recovery path.
 
 UI tests must use an STA thread with a live dispatcher. An unattended test environment may skip interactive cases with an explicit reason. It must not record those cases as passed.
+
+### Build and try a private package
+
+```powershell
+.\scripts\package.ps1
+```
+
+This writes `artifacts\Island-<version>-win-x64.zip` and its SHA-256. The version comes from `Directory.Build.props`. The package is unsigned and meant for a private pilot only. The other PC needs the .NET 10 Desktop Runtime, unless the package was built with `-SelfContained`.
+
+Extract the zip and exit Island before each of these commands. None needs administrator rights:
+
+| Task | Command |
+|---|---|
+| Install or upgrade | `.\install.ps1` from the extracted folder |
+| Go back one version | `& "$env:LOCALAPPDATA\Programs\Island\install.ps1" -Rollback` |
+| Uninstall, keeping settings | `& "$env:LOCALAPPDATA\Programs\Island\uninstall.ps1"` |
+
+Installing does not start Island, turn on sign-in startup or connect Claude Code. Uninstalling removes every Island hook from Claude Code's settings, including one added by a development copy.
 
 ## 7. First manual demonstration
 

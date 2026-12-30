@@ -11,6 +11,12 @@ public enum MotionMode { System, Off }
 
 public enum IslandTheme { System, Dark, Light }
 
+/// <summary>Attached grows out of the top edge of the screen.</summary>
+public enum IslandShape { Floating, Attached }
+
+/// <summary>Frosted shows the desktop picture softly behind the island.</summary>
+public enum IslandSurface { Solid, Frosted }
+
 public enum PrivacyLevel { Generic, Details }
 
 public enum FullscreenMode { Hide, Show }
@@ -31,11 +37,23 @@ public sealed record IslandSettings
 
     public bool LaunchAtSignIn { get; init; }
 
+    public bool NowPlaying { get; init; }
+
+    public bool Microphone { get; init; }
+
+    public bool SensorUse { get; init; }
+
+    public bool QuickControls { get; init; }
+
     public bool PresentationHidden { get; init; }
 
     public MotionMode Motion { get; init; } = MotionMode.System;
 
     public IslandTheme Theme { get; init; } = IslandTheme.System;
+
+    public IslandShape Shape { get; init; } = IslandShape.Floating;
+
+    public IslandSurface Surface { get; init; } = IslandSurface.Solid;
 
     public int HoverOpenMs { get; init; } = 220;
 
@@ -50,13 +68,40 @@ public sealed record IslandSettings
     public IReadOnlyList<DisplayProfile> Profiles { get; init; } = [];
 }
 
+/// <summary>Values are the native registration IDs.</summary>
+public enum ShortcutAction { Tasks = 1, Presentation = 2, Microphone = 3 }
+
 /// <summary>Null disables a binding.</summary>
 public sealed record ShortcutSettings
 {
+    public Chord? this[ShortcutAction action] => action switch
+    {
+        ShortcutAction.Tasks => Tasks,
+        ShortcutAction.Presentation => Presentation,
+        _ => Microphone,
+    };
+
+    /// <summary>The other action that already uses a shortcut.</summary>
+    public ShortcutAction? FindOther(ShortcutAction action, Chord? chord) =>
+        chord is null ? null : Enum.GetValues<ShortcutAction>().Where(a => a != action && this[a] == chord)
+            .Select(a => (ShortcutAction?)a).FirstOrDefault();
+
+    /// <summary>Returns the same settings when another action already uses the shortcut.</summary>
+    public ShortcutSettings With(ShortcutAction action, Chord? chord) =>
+        FindOther(action, chord) is not null ? this : action switch
+        {
+            ShortcutAction.Tasks => this with { Tasks = chord },
+            ShortcutAction.Presentation => this with { Presentation = chord },
+            _ => this with { Microphone = chord },
+        };
+
     public Chord? Tasks { get; init; } = new(ChordModifiers.Ctrl | ChordModifiers.Alt, 'I');
 
     public Chord? Presentation { get; init; } =
         new(ChordModifiers.Ctrl | ChordModifiers.Alt | ChordModifiers.Shift, 'I');
+
+    /// <summary>Works only while the microphone control is on.</summary>
+    public Chord? Microphone { get; init; } = new(ChordModifiers.Ctrl | ChordModifiers.Alt, 'M');
 }
 
 public sealed record IntegrationSettings(bool BuildCli = false, bool Codex = false, bool ClaudeCode = false);

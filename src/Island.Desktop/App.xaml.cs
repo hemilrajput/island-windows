@@ -1,11 +1,15 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Media;
 using System.Windows;
 using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Alerts;
+using Island.Core.Controls;
 using Island.Core.Settings;
 using Island.Core.Tasks;
+using Island.Windows.Audio;
 using Island.Windows.Displays;
 using Island.Windows.Shell;
 using Island.Windows.Windowing;
@@ -16,7 +20,6 @@ namespace Island.Desktop;
 public partial class App : Application
 {
     private const int MenuTasks = 1, MenuSettings = 2, MenuIdentify = 3, MenuHide = 4, MenuRefresh = 5, MenuExit = 6;
-    private const int HotKeyTasks = 1, HotKeyPresentation = 2;
 
     private SingleInstance? _instance;
     private ShellWindow? _shell;
@@ -31,14 +34,21 @@ public partial class App : Application
     private Topology _topology = Topology.Empty;
     private TaskHub? _tasks;
     private IntegrationService? _integrations;
+    private MediaHub? _media;
+    private WindowsMedia? _windowsMedia;
+    private MicrophoneHub? _microphone;
+    private SensorHub? _sensors;
+    private ControlsHub? _controls;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<TaskTransition> _held = [];
-    private ShortcutSettings? _boundShortcuts;
-    private string? _shortcutNotice;
+    private readonly Dictionary<ShortcutAction, Chord?> _boundShortcuts = []; // Only what Windows accepted.
 #if DEBUG
     private DemoFeed? _demo;
 #endif
+
+    private readonly StartupEntry _startup = new(Environment.ProcessPath!);
+    private bool _startupFailed;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -68,7 +78,25 @@ public partial class App : Application
         _integrations = new IntegrationService(_tasks, Dispatcher);
         _integrations.Received += () =>
             _settingsWindow?.ShowIntegrationStatus(_integrations.BuildStatus, _integrations.ClaudeStatus);
-        _windows = new WindowCoordinator(_tasks);
+        _media = new MediaHub(TimeProvider.System);
+        _windowsMedia = new WindowsMedia(_media, Dispatcher);
+        _windowsMedia.ProblemChanged += UpdateSettingsWindow;
+        _microphone = new MicrophoneHub(() => new Microphones(), Dispatcher);
+        _sensors = new SensorHub(() => new SensorWatcher(), Dispatcher);
+        _controls = new ControlsHub(
+            new ControlSources(
+                () => new SystemVolume(), monitor => new MonitorBrightness(monitor), () => new WindowsRadios(), () => new PowerPlans()),
+            Dispatcher);
+        _windows = new WindowCoordinator(new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls));
+        _controls.Changed += _windows.RefreshControls;
+        _controls.PageRequested += OpenWindowsPage;
+        _sensors.Changed += _windows.RefreshTasks;
+        _media.Changed += _windows.RefreshMedia;
+        _microphone.Changed += () =>
+        {
+            _windows.RefreshTasks();
+            UpdateSettingsWindow();
+        };
         _badges = new IdentifyBadges();
         _displays = new DisplayRegistry(new DisplayProbe(), Dispatcher, TimeProvider.System);
         _observer = new DesktopObserver();
@@ -165,6 +193,10 @@ public partial class App : Application
 #if DEBUG
         _demo?.Dispose();
 #endif
+        _windowsMedia?.Dispose();
+        _microphone?.Dispose();
+        _sensors?.Dispose();
+        _controls?.Dispose();
         _integrations?.Dispose();
         _alertTimer?.Stop();
         _alerts?.Clear();
@@ -187,32 +219,47 @@ public partial class App : Application
         IslandSettings settings = _settings!.Current;
         Theme.Apply(Resources, settings.Theme);
         _integrations!.Apply(settings.Integrations with { Codex = false }); // Unverified, so never started.
+        _windowsMedia!.Apply(settings.NowPlaying);
+        _startupFailed = !_startup.Apply(settings.LaunchAtSignIn);
         if (settings.PresentationHidden)
         {
             _taskWindow?.Close();
             ClearAlerts();
         }
 
-        if (settings.Shortcuts != _boundShortcuts)
-        {
-            _boundShortcuts = settings.Shortcuts;
-            var failed = new List<string>();
-            Bind(HotKeyTasks, settings.Shortcuts.Tasks);
-            Bind(HotKeyPresentation, settings.Shortcuts.Presentation);
-            _shortcutNotice = failed.Count == 0
-                ? null
-                : $"Another app already uses {string.Join(" and ", failed)}. Use the tray menu instead.";
+        _microphone!.Apply(settings.Microphone);
+        _sensors!.Apply(settings.SensorUse);
+        _controls!.Apply(settings.QuickControls);
+        BindShortcuts(settings);
+        Reconcile();
+    }
 
-            void Bind(int id, Chord? chord)
+    /// <summary>Leaves working shortcuts alone and tries refused ones again, because the other app may have closed.</summary>
+    private void BindShortcuts(IslandSettings settings)
+    {
+        foreach (ShortcutAction action in Enum.GetValues<ShortcutAction>())
+        {
+            Chord? chord = action == ShortcutAction.Microphone && !settings.Microphone ? null : settings.Shortcuts[action];
+            if (_boundShortcuts.TryGetValue(action, out Chord? bound) && bound == chord)
             {
-                if (!_shell!.RegisterHotKey(id, chord))
-                {
-                    failed.Add(chord!.ToString());
-                }
+                continue;
+            }
+
+            _boundShortcuts.Remove(action);
+            if (_shell!.RegisterHotKey((int)action, chord))
+            {
+                _boundShortcuts.Add(action, chord);
             }
         }
+    }
 
-        Reconcile();
+    private bool IsShortcutTaken(ShortcutAction action) => !_boundShortcuts.ContainsKey(action);
+
+    private string? DescribeTakenShortcuts()
+    {
+        Chord?[] taken = [.. Enum.GetValues<ShortcutAction>().Where(IsShortcutTaken).Select(a => _settings!.Current.Shortcuts[a])];
+        return taken.Length == 0 ? null
+            : $"Another app already uses {string.Join<Chord?>(" and ", taken)}. Change it, or use the tray menu instead.";
     }
 
     private void Reconcile()
@@ -279,6 +326,24 @@ public partial class App : Application
     {
         ShowSettings();
         _settingsWindow!.ShowIntegrations();
+    }
+
+    private void OpenWindowsPage(WindowsPage page)
+    {
+        _windows!.CollapseAll();
+        string address = page switch
+        {
+            WindowsPage.Sound => "ms-settings:sound",
+            WindowsPage.NightLight => "ms-settings:nightlight",
+            _ => "ms-settings:quiethours",
+        };
+        try
+        {
+            using Process? process = Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
+        }
+        catch (Win32Exception) // Windows Settings is blocked by a policy. Nothing was changed.
+        {
+        }
     }
 
     private void ShowSettingsFor(SurfaceId? surface)
@@ -374,13 +439,23 @@ public partial class App : Application
 
     private void OnHotKey(int id)
     {
-        if (id == HotKeyTasks)
+        var action = (ShortcutAction)id;
+        if (_settingsWindow?.Record(_settings!.Current.Shortcuts[action]) == true)
+        {
+            return; // Pressed as the new shortcut, not to use it.
+        }
+
+        if (action == ShortcutAction.Tasks)
         {
             OpenTasks(null);
         }
-        else if (id == HotKeyPresentation)
+        else if (action == ShortcutAction.Presentation)
         {
             TogglePresentation();
+        }
+        else if (action == ShortcutAction.Microphone)
+        {
+            _microphone!.Toggle();
         }
     }
 
@@ -473,7 +548,10 @@ public partial class App : Application
     {
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow(_settings!);
+            _settingsWindow = new SettingsWindow(_settings!)
+            {
+                IsShortcutFree = _shell!.IsHotKeyFree, IsShortcutTaken = IsShortcutTaken,
+            };
             _settingsWindow.RefreshRequested += () => RescanDisplays();
             _settingsWindow.HideRequested += TogglePresentation;
             _settingsWindow.IdentifyRequested += Identify;
@@ -499,7 +577,10 @@ public partial class App : Application
         [
             _settings!.SaveFailed ? "Your latest changes could not be saved and will be lost when Island closes." : null,
             _settings.LoadNotice,
-            _shortcutNotice,
+            DescribeTakenShortcuts(),
+            _windowsMedia!.HasProblem ? "Windows did not let Island see what is playing." : null,
+            _microphone!.HasProblem ? "Windows did not let Island control the microphone." : null,
+            _startupFailed ? "Island could not change whether it starts when you sign in." : null,
             _integrations!.HasProblem ? "Island could not start its local receiver, so status reports are off. Do not run Island as administrator." : null,
             _observer!.IsComplete ? null : "Fullscreen detection is limited in this session.",
         ];

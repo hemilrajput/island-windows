@@ -1,3 +1,4 @@
+using Island.Core.Media;
 using Island.Core.Presentation;
 using Island.Windows.Ipc;
 using Island.Core.Protocol;
@@ -25,6 +26,7 @@ namespace Island.Windows.Tests;
 /// Real HWNDs on an STA dispatcher. The test host has its own DPI context, so these
 /// cover lifetime and visibility only; mixed-DPI placement must be checked against the real executable.
 /// </summary>
+[Collection("Windows")] // WPF cannot load pages on several threads at once, so these classes take turns.
 public class DesktopLifecycleTests
 {
     private static readonly Surface A = Screen(0);
@@ -33,7 +35,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Fifty_reconnects_leave_no_orphan_windows() => OnDispatcher(() =>
     {
-        var coordinator = new WindowCoordinator(Hub());
+        var coordinator = new WindowCoordinator(IslandFeeds.Create(Hub()));
         Apply(coordinator, A);
         nint survivor = Assert.Single(coordinator.Hosts).Handle;
 
@@ -57,7 +59,7 @@ public class DesktopLifecycleTests
     public void Twenty_reconnects_release_their_window_and_drawing_objects(bool shown) => OnDispatcher(() =>
     {
         using var hub = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
-        using var windows = new WindowCoordinator(hub);
+        using var windows = new WindowCoordinator(IslandFeeds.Create(hub));
         long generation = 0;
         windows.SetReliable(shown);
         Reconnect(5); // Fill the framework's own caches first.
@@ -88,7 +90,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Reapplying_a_snapshot_keeps_the_same_windows() => OnDispatcher(() =>
     {
-        using var coordinator = new WindowCoordinator(Hub());
+        using var coordinator = new WindowCoordinator(IslandFeeds.Create(Hub()));
         Apply(coordinator, A, B);
         nint[] before = [.. coordinator.Hosts.Select(h => h.Handle).Order()];
         Apply(coordinator, B, A);
@@ -150,7 +152,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Disabled_display_loses_its_window_and_returns() => OnDispatcher(() =>
     {
-        using var coordinator = new WindowCoordinator(Hub());
+        using var coordinator = new WindowCoordinator(IslandFeeds.Create(Hub()));
         Surface saved = A with { Identity = new DisplayIdentity("f", "m") };
         var id = new ProfileId(Guid.NewGuid());
         IslandSettings on = SettingsEditor.AddProfile(IslandSettings.Default, saved.Identity!, id, "Laptop");
@@ -168,7 +170,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Fullscreen_lock_and_presentation_hide_the_right_islands() => OnDispatcher(() =>
     {
-        using var coordinator = new WindowCoordinator(Hub());
+        using var coordinator = new WindowCoordinator(IslandFeeds.Create(Hub()));
         Apply(coordinator, A, B);
         Assert.Equal([false, false], Shown());
         coordinator.SetReliable(true);
@@ -238,7 +240,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Losing_a_shown_island_is_reported_once_after_reconciling() => OnDispatcher(() =>
     {
-        using var coordinator = new WindowCoordinator(Hub());
+        using var coordinator = new WindowCoordinator(IslandFeeds.Create(Hub()));
         var lost = new List<(SurfaceId, int)>();
         coordinator.SurfaceLost += id => lost.Add((id, coordinator.HostCount));
         Apply(coordinator, A, B);
@@ -370,7 +372,7 @@ public class DesktopLifecycleTests
         IslandHost.SystemAllowsMotion = () => system;
         try
         {
-            using var windows = new WindowCoordinator(Hub());
+            using var windows = new WindowCoordinator(IslandFeeds.Create(Hub()));
             windows.SetReliable(true);
             windows.Apply(new Topology(1, [A]), IslandSettings.Default with { Motion = mode });
             IslandHost host = windows.Hosts.Single();
@@ -574,7 +576,7 @@ public class DesktopLifecycleTests
         IslandSettings settings = SettingsEditor.UpdateProfile(
             SettingsEditor.AddProfile(IslandSettings.Default, saved.Identity!, id, "Laptop"), id,
             p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } });
-        using var windows = new WindowCoordinator(Hub());
+        using var windows = new WindowCoordinator(IslandFeeds.Create(Hub()));
         SurfaceId? requested = null;
         windows.SettingsRequested += surface => requested = surface;
         windows.SetReliable(true);
@@ -816,6 +818,81 @@ public class DesktopLifecycleTests
     });
 
     private static TaskHub Hub() => new(TimeProvider.System, Dispatcher.CurrentDispatcher);
+
+    [Fact]
+    public void Song_details_and_controls_follow_each_display() => OnDispatcher(() =>
+    {
+        Surface saved = A with { Identity = new DisplayIdentity("f", "m") };
+        var id = new ProfileId(Guid.NewGuid());
+        IslandSettings settings = SettingsEditor.UpdateProfile(
+            SettingsEditor.AddProfile(IslandSettings.Default, saved.Identity!, id, "Laptop"), id,
+            p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } });
+        var media = new MediaHub(TimeProvider.System);
+        var sent = new List<(MediaCommand, TimeSpan)>();
+        media.Requested += (c, t) => sent.Add((c, t));
+        using var windows = new WindowCoordinator(IslandFeeds.Create(Hub(), media));
+        media.Changed += windows.RefreshMedia;
+        windows.SetReliable(true);
+        windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, B]), settings), settings);
+        IslandHost details = windows.Hosts.Single(h => h.SurfaceId == saved.Id), counts = windows.Hosts.Single(h => h.SurfaceId == B.Id);
+        IslandWindow open = Root(details), closed = Root(counts);
+
+        var song = new NowPlaying(
+            "secret-song", "secret-artist", true, true, true, false, true,
+            TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(200), media.Now);
+        media.Publish(song, null);
+        Assert.Equal("secret-song", open.Summary.Text);
+        Assert.DoesNotContain("secret", AllText(closed));
+        Assert.False(open.Media.IsTicking); // Nothing moves while the card is shut.
+
+        details.TrySetExpanded(true);
+        counts.TrySetExpanded(true);
+        Assert.Equal(320 + 96, Height(details));
+        Assert.Equal(176 + 40 + 48, Height(counts));
+        open.UpdateLayout();
+        closed.UpdateLayout();
+        Assert.Contains("secret-artist", AllText(open));
+        Assert.DoesNotContain("secret", AllText(closed));
+        Assert.True(open.Media.IsTicking);
+        Assert.False(closed.Media.IsTicking);
+
+        Assert.False(open.Media.Next.IsEnabled);
+        Click(closed.Media.Toggle); // The controls work without the details.
+        Click(open.Media.Previous);
+        open.Media.Seek.Value = 90;
+        Assert.Equal(
+            [(MediaCommand.Toggle, TimeSpan.Zero), (MediaCommand.Previous, TimeSpan.Zero), (MediaCommand.Seek, TimeSpan.FromSeconds(90))], sent);
+
+        windows.SetRedacted(true);
+        open.UpdateLayout();
+        Assert.DoesNotContain("secret", AllText(open));
+        windows.SetRedacted(false);
+
+        media.Publish(song with { Playing = false }, null);
+        Assert.False(open.Media.IsTicking);
+        media.Publish(null, null);
+        Assert.Equal(320, Height(details));
+        Assert.False(open.Media.IsVisible);
+        Assert.DoesNotContain("secret", AllText(open));
+
+        static IslandWindow Root(IslandHost h) => (IslandWindow)HwndSource.FromHwnd(h.Handle).RootVisual;
+
+        static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        static long Height(IslandHost h) =>
+            (long)Math.Round(OverlayWindow.GetVisibleBounds(h.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(h.Handle));
+
+        static string AllText(DependencyObject root)
+        {
+            string text = AutomationProperties.GetName(root) + (root as TextBlock)?.Text + (root as FrameworkElement)?.ToolTip;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                text += AllText(VisualTreeHelper.GetChild(root, i));
+            }
+
+            return text;
+        }
+    });
 
     private static void Apply(WindowCoordinator coordinator, params Surface[] screens) =>
         coordinator.Apply(new Topology(1, screens), IslandSettings.Default);

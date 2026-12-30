@@ -42,11 +42,18 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 |---|---|
 | Preferences | Local app folder until reset. Versioned backup with identical permissions. |
 | Tasks, sender associations and dedupe records | Memory only, with the caps in [INTEGRATIONS.md](INTEGRATIONS.md). Clear on exit. |
+| Song title, artist and artwork | Memory only, while now playing is on. Never logged or sent anywhere. Treated as untrusted text, and artwork over 8 MiB is ignored. |
+| Microphone and camera use | Memory only, while the sign is on. Island reads Windows' own usage records and the mute state. It never opens either device, records, or reads device names. App names are details. |
+| Quick controls | Read while the Controls page is open, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |
 | Diagnostic logs | Rotate at 1 MiB. Keep at most three files and remove records older than seven days. Include counters, error categories and timings only. |
 | Diagnostic export | User-initiated, local, previewable. Exclude task text, file paths, account details, raw EDIDs and sender payloads. |
 | Hook configuration | Only explicitly requested changes. Track precisely which entries the app owns so they can be removed safely. |
 
 Do not send usage data or crash dumps automatically. Keep optional debug logging redacted as well. A future user-approved secrets feature needs its own storage design. No plaintext tokens in configuration.
+
+## Sign-in startup decision
+
+Island can start at sign-in through one `Run` value for the current user. It is off by default, is written only after the user turns it on in Settings, needs no administrator rights and is removed by the uninstall script. There is no service or scheduled task.
 
 ## Release review
 

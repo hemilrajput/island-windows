@@ -64,15 +64,50 @@ public static class SettingsJson
             w.WriteString("routing", Name(settings.Routing));
             w.WriteBoolean("soundEnabled", settings.SoundEnabled);
             w.WriteBoolean("launchAtSignIn", settings.LaunchAtSignIn);
+            if (settings.NowPlaying)
+            {
+                w.WriteBoolean("nowPlaying", true); // Older versions reject the key, so write it only when used.
+            }
+
+            if (settings.Microphone)
+            {
+                w.WriteBoolean("microphone", true); // As above.
+            }
+
+            if (settings.SensorUse)
+            {
+                w.WriteBoolean("sensorUse", true); // As above.
+            }
+
+            if (settings.QuickControls)
+            {
+                w.WriteBoolean("quickControls", true); // As above.
+            }
+
             w.WriteBoolean("presentationHidden", settings.PresentationHidden);
             w.WriteString("motion", Name(settings.Motion));
             w.WriteString("theme", Name(settings.Theme));
+            if (settings.Shape != IslandShape.Floating)
+            {
+                w.WriteString("shape", Name(settings.Shape)); // As above.
+            }
+
+            if (settings.Surface != IslandSurface.Solid)
+            {
+                w.WriteString("surface", Name(settings.Surface)); // As above.
+            }
+
             w.WriteNumber("hoverOpenMs", settings.HoverOpenMs);
             w.WriteNumber("hoverCloseMs", settings.HoverCloseMs);
 
             w.WriteStartObject("shortcuts");
             w.WriteString("tasks", settings.Shortcuts.Tasks?.ToString());
             w.WriteString("presentation", settings.Shortcuts.Presentation?.ToString());
+            if (settings.Microphone || settings.Shortcuts.Microphone != new ShortcutSettings().Microphone)
+            {
+                w.WriteString("microphone", settings.Shortcuts.Microphone?.ToString());
+            }
+
             w.WriteEndObject();
 
             DisplayDefaults d = settings.Defaults;
@@ -131,9 +166,15 @@ public static class SettingsJson
             Routing = o.Enum<RoutingMode>("routing") ?? d.Routing,
             SoundEnabled = o.Bool("soundEnabled") ?? false,
             LaunchAtSignIn = o.Bool("launchAtSignIn") ?? false,
+            NowPlaying = o.Bool("nowPlaying") ?? false,
+            Microphone = o.Bool("microphone") ?? false,
+            SensorUse = o.Bool("sensorUse") ?? false,
+            QuickControls = o.Bool("quickControls") ?? false,
             PresentationHidden = o.Bool("presentationHidden") ?? false,
             Motion = o.Enum<MotionMode>("motion") ?? d.Motion,
             Theme = o.Enum<IslandTheme>("theme") ?? d.Theme,
+            Shape = o.Enum<IslandShape>("shape") ?? d.Shape,
+            Surface = o.Enum<IslandSurface>("surface") ?? d.Surface,
             HoverOpenMs = o.Int("hoverOpenMs", 100, 1500) ?? d.HoverOpenMs,
             HoverCloseMs = o.Int("hoverCloseMs", 100, 2000) ?? d.HoverCloseMs,
             Shortcuts = o.Object("shortcuts") is { } s ? ReadShortcuts(s) : d.Shortcuts,
@@ -152,9 +193,16 @@ public static class SettingsJson
         {
             Tasks = o.Chord("tasks", defaults.Tasks),
             Presentation = o.Chord("presentation", defaults.Presentation),
+            Microphone = o.Chord("microphone", defaults.Microphone),
         };
         o.RejectUnknown();
-        return result.Tasks is not null && result.Tasks == result.Presentation
+        if (ReferenceEquals(result.Microphone, defaults.Microphone)
+            && result.FindOther(ShortcutAction.Microphone, result.Microphone) is not null)
+        {
+            result = result with { Microphone = null }; // Files older than this action may already use its default.
+        }
+
+        return Enum.GetValues<ShortcutAction>().Any(a => result.FindOther(a, result[a]) is not null)
             ? throw new SettingsFormatException("shortcuts must be distinct.")
             : result;
     }

@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media.Animation;
+using Island.Core.Audio;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
@@ -20,10 +21,14 @@ internal partial class IslandWindow : Window
 
     private IslandView _view = IslandView.Compact;
     private Motion? _motion;
+    private MicrophoneHub? _microphone;
+    private bool _controlsOpen;
 
     private sealed record Motion(Rect From, Rect To);
 
     public IslandWindow() => InitializeComponent();
+
+    public event Action? ControlsRequested;
 
     public void SetTasks(TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false)
     {
@@ -37,7 +42,7 @@ internal partial class IslandWindow : Window
         Dot.SetResourceReference(
             System.Windows.Shapes.Shape.FillProperty, status.Active > 0 ? "Island.Active" : "Island.Secondary");
         CardUnread.Text = status.Unread > 0 ? $"{status.Unread} unread" : string.Empty;
-        if (_view == IslandView.Expanded)
+        if (_view == IslandView.Expanded && !_controlsOpen)
         {
             Tasks.Update(hub, snapshot, reason, offersPersonal);
         }
@@ -48,6 +53,71 @@ internal partial class IslandWindow : Window
 
         AutomationProperties.SetName(this, $"Island. {text}. {status.Unread} unread.");
     }
+
+    /// <summary>Call after <see cref="SetTasks"/>. A song title fills the small island only when no task needs it.</summary>
+    public void SetMedia(MediaHub hub, IslandStatus status, PrivacyLevel privacy)
+    {
+        Media.Update(hub, privacy);
+        bool title = privacy == PrivacyLevel.Details && hub.Current is { Playing: true }
+            && status is { Active: 0, Waiting: 0 };
+        Note.Visibility = Show(title);
+        if (title)
+        {
+            Dot.Visibility = Visibility.Collapsed;
+            Summary.Text = hub.Current!.Title;
+            AutomationProperties.SetName(this, $"Island. Playing {hub.Current.Title}. {status.Unread} unread.");
+        }
+    }
+
+    /// <summary>Call last. Muted and in use are not personal, so every display shows them. The app's name is.</summary>
+    public void SetMicrophone(MicrophoneHub microphone, SensorUse use, PrivacyLevel privacy)
+    {
+        // A muted microphone can still be open in a call. One sign for it is enough.
+        SensorIcons.Text = (use.Microphone is not null && !microphone.IsMuted ? "\uE720" : string.Empty)
+            + (use.Camera is not null ? "\uE722" : string.Empty);
+        SensorIcons.Visibility = Show(SensorIcons.Text.Length > 0);
+        SensorNote.Text = use.Describe(privacy == PrivacyLevel.Details);
+        if (use.IsActive)
+        {
+            AutomationProperties.SetName(SensorIcons, use.Describe(false));
+            AutomationProperties.SetName(this, $"{AutomationProperties.GetName(this)} {use.Describe(false)}.");
+        }
+
+        _microphone = microphone;
+        MutedButton.Visibility = Show(microphone.IsMuted);
+        MicrophoneButton.Visibility = Show(microphone.IsAvailable);
+        MicrophoneButton.Content = microphone.IsMuted ? "\uF781" : "\uE720";
+        MicrophoneButton.SetResourceReference(ForegroundProperty, microphone.IsMuted ? "Island.Waiting" : "Island.Text");
+        AutomationProperties.SetName(MicrophoneButton, microphone.IsMuted ? "Unmute microphone" : "Mute microphone");
+        if (microphone.IsMuted)
+        {
+            AutomationProperties.SetName(this, $"{AutomationProperties.GetName(this)} Microphone muted.");
+        }
+    }
+
+    /// <summary>Swaps the task list for the Controls page. Call <see cref="SetTasks"/> afterwards.</summary>
+    public void ShowControls(bool open)
+    {
+        _controlsOpen = open;
+        TasksPage.Visibility = Show(!open);
+        Controls.Visibility = Show(open);
+        Heading.Text = open ? "Controls" : "Tasks";
+        ControlsButton.Content = open ? "\uE8FD" : "\uE9E9";
+        AutomationProperties.SetName(ControlsButton, open ? "Show tasks" : "Show controls");
+    }
+
+    public void SetControls(ControlsHub hub)
+    {
+        ControlsButton.Visibility = Show(hub.IsEnabled);
+        if (_controlsOpen)
+        {
+            Controls.Update(hub);
+        }
+    }
+
+    private void OnControls(object sender, RoutedEventArgs e) => ControlsRequested?.Invoke();
+
+    private void OnMicrophone(object sender, RoutedEventArgs e) => _microphone?.Toggle();
 
     /// <summary>Call <see cref="SetTasks"/> afterwards, because only the open card has rows.</summary>
     public void SetView(IslandView view)
@@ -146,7 +216,7 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private static void Announce(TextBlock text) =>
+    internal static void Announce(TextBlock text) =>
         (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text))
             ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 

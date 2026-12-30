@@ -36,7 +36,7 @@ A task can be unread even if its short banner expired. Mark read only on a delib
 
 ## Keyboard and focus
 
-Proposed bindings are configurable. Attempt system registration once per process with no key repeat. If a binding is unavailable, leave the existing application’s binding untouched and show a change shortcut action. A keyboard hook is unnecessary.
+Change a shortcut in Settings by choosing it and pressing the new keys. Escape or moving away cancels. Island checks the new shortcut first, so a refusal keeps the old one working. Each can also be turned off. Register without key repeat. If another application owns a shortcut, leave it untouched, say so in Settings with a **Change shortcut** button, and try again whenever settings change. A keyboard hook is unnecessary.
 
 | Default binding | Action |
 |---|---|
@@ -70,9 +70,34 @@ Project aliases are user-configured and still treated as private. No logs, promp
 4. The Tasks window can show only tasks from its own display, decided by the verified source window. Others are **Unassigned** and never dropped. Offer **Open source** only for an internally verified live window. Otherwise say “Review in original tool”. **Mark read** and **Dismiss** only update the local inbox.
 5. Empty state reads “No tasks yet”. Provide a “Send test event” action for the synthetic demo and a link to integration settings.
 
+## Now playing
+
+Off until turned on in Settings. The card then starts with artwork, title, artist, previous, play/pause, next and a seek bar. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
+
+On a display that shows counts only, the card says **Media playing** with the three buttons. It has no title, artist, artwork or time, and the small island does not change. The row goes away when the player closes.
+
+## Microphone and camera
+
+Both parts are off until turned on in Settings.
+
+**Mute.** One press of the shortcut or the button mutes every connected microphone in Windows. The muted sign sits on every small island and unmutes with one click. It appears only when Windows confirms that every connected microphone is muted, because a false sign is worse than none. A microphone connected while muted from Island is muted too. Unmuting one in Windows ends that. Turning the control off or exiting never unmutes anyone.
+
+**In use.** A microphone or camera symbol appears while an app uses one. The card says which app only on a display that allows details. While muted, the muted sign replaces the microphone symbol.
+
+## Quick controls
+
+Off until turned on in Settings. A button in the card's header swaps the task list for the Controls page, and back. A card always opens on tasks. The page shows nothing personal, so it is the same on every display.
+
+- **Volume** of the device Windows plays through, with a button that turns the sound off. Moving the slider turns it on again, as in Windows.
+- **Brightness** of the display the card is on.
+- **Wi-Fi, Bluetooth and power plan.** The label always says the state, so colour is never the only sign. The power button moves to the next plan that already exists.
+- **Sound output, night light and focus** open their page in Windows Settings, because Windows has no documented way for an app to change them.
+
+Island connects to these when the page opens and lets go when it closes. A control this PC or display does not support is left out. Changes made elsewhere show at once, with one exception: a monitor cannot report its own buttons, so its level is read again each time the page opens.
+
 ## Settings experience
 
-Sections in this order: Displays, Alerts, Integrations, Appearance. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
+Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Quick controls, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
 
 - **Displays** shows the arrangement scaled from virtual desktop coordinates. Translate by the minimum X and Y for the diagram only. Preserve aspect ratio, primary indicator and negative offsets. Show each display’s resolution and scaling.
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.

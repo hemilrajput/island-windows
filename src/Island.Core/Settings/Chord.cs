@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 
 namespace Island.Core.Settings;
 
@@ -58,13 +59,16 @@ public sealed record Chord(ChordModifiers Modifiers, int Key)
             ['F', '1' or '2', >= '0' and <= '9'] when int.Parse(key[1..]) <= 24 => F1 + int.Parse(key[1..]) - 1,
             _ => 0,
         };
-        if (code == 0)
-        {
-            return false;
-        }
+        return TryCreate(modifiers, code, out chord);
+    }
 
-        chord = new Chord(modifiers, code);
-        return true;
+    /// <summary>The same rules for keys that were pressed rather than written.</summary>
+    public static bool TryCreate(ChordModifiers modifiers, int key, [NotNullWhen(true)] out Chord? chord)
+    {
+        bool valid = BitOperations.PopCount((uint)modifiers) >= 2
+            && key is (>= 'A' and <= 'Z') or (>= '0' and <= '9') or (>= F1 and < F1 + 24);
+        chord = valid ? new Chord(modifiers, key) : null;
+        return valid;
     }
 
     public override string ToString()

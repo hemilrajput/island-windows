@@ -9,3 +9,4 @@ TestResults/
 settings.json
 settings.previous.json
 *.local.json
+artifacts/

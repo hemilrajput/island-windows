@@ -6,7 +6,7 @@ using Island.Core.Tasks;
 namespace Island.Desktop;
 
 /// <summary>One host per surface, one expanded card overall. Dispatcher-owned.</summary>
-internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
+internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 {
     private readonly Dictionary<SurfaceId, IslandHost> _hosts = [];
     private readonly HashSet<SurfaceId> _shown = [];
@@ -123,6 +123,22 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
         }
     }
 
+    public void RefreshMedia()
+    {
+        foreach (IslandHost host in _hosts.Values.ToArray())
+        {
+            Guard(host, host.RefreshMedia);
+        }
+    }
+
+    public void RefreshControls()
+    {
+        foreach (IslandHost host in _hosts.Values.ToArray())
+        {
+            Guard(host, host.RefreshControls);
+        }
+    }
+
     /// <summary>Withholds details everywhere until a suspected display change is confirmed.</summary>
     public void SetRedacted(bool redacted)
     {
@@ -202,7 +218,7 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
         IslandHost? host = null;
         try
         {
-            host = new IslandHost(surface, DisplayPolicy.Resolve(surface, _settings), _settings, tasks);
+            host = new IslandHost(surface, DisplayPolicy.Resolve(surface, _settings), _settings, feeds);
             host.SetRedacted(_redacted);
             host.ExpandRequested += RequestExpand;
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);

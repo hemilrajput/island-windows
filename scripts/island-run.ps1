@@ -14,6 +14,10 @@ param(
 )
 
 $reporter = Get-Command island -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $reporter) {
+    # The package keeps this script beside the command, which is not on the PATH.
+    $reporter = Get-Command "$PSScriptRoot\island.exe" -CommandType Application -ErrorAction SilentlyContinue
+}
 $run = [guid]::NewGuid().ToString()
 
 function Send-IslandStatus([int]$Sequence, [string[]]$Status) {

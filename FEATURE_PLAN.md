@@ -27,13 +27,14 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 
 ### I-28 · Quick controls (L)
 - **You see:** volume, output device, brightness, Wi-Fi, Bluetooth and power plan in the card.
-- **Built with:** Core Audio for volume; WMI for the laptop screen and DDC/CI for monitors that support it; `Windows.Devices.Radios` for radios (**check** for unpackaged apps); documented power scheme calls.
-- **Limits:** Windows has no documented way to switch night light, focus or the default audio device. Those open the matching Windows page instead.
+- **Built with:** Core Audio for volume; WMI for the laptop screen and DDC/CI for monitors that support it; `Windows.Devices.Radios` for radios, which allowed an unpackaged app on 30 December 2026; documented power scheme calls.
+- **Limits:** Windows has no documented way to switch night light, focus or the default audio device. Those open the matching Windows page instead. A monitor cannot report its own buttons. Following the brightness keys relies on a power setting that is in the Windows SDK but not on its documentation page.
 - **Done when:** each control follows changes made elsewhere, and an unsupported monitor hides its slider.
 
 ### I-29 · Microphone (M)
 - **You see:** a shortcut that mutes the microphone, a muted notice with one-click unmute, and a dot while an app uses the microphone or camera.
-- **Built with:** Core Audio capture endpoints. The in-use sign relies on registry data Windows does not document (**check**).
+- **Built with:** Core Audio capture endpoints. The in-use sign relies on registry data Windows does not document. Checked on Windows 11 build 26300 on 30 December 2026. If the layout changes, the sign stops appearing.
+- **Limits:** a mute switch on a headset can be separate from Windows and is not seen.
 - **Done when:** the state shown always matches Windows, including after a device is unplugged. A wrong "muted" sign blocks release.
 
 ### I-30 · Shortcuts and position (M)

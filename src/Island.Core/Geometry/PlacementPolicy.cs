@@ -62,7 +62,7 @@ public sealed class PlacementPolicy : IPlacementPolicy
         };
 
         long x = Math.Clamp(anchorX + panel.OffsetX.ToPixels(dpi), minX, maxX);
-        long y = Math.Clamp(
+        long y = panel.Attached ? work.Top : Math.Clamp(
             work.Top + panel.TopGap.ToPixels(dpi), work.Top + edge, work.Bottom - edge - height);
         return new PixelRect((int)x, (int)y, (int)(x + width), (int)(y + height));
     }

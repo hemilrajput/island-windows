@@ -14,6 +14,7 @@ public static unsafe partial class OverlayWindow
     private const long WsExToolWindow = 0x80;
     private const long WsExNoActivate = 0x08000000;
     private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
+    private const int RegionUnion = 2;
     private static readonly nint HwndTopmost = -1;
 
     public static void MakePassive(nint hwnd)
@@ -37,11 +38,24 @@ public static unsafe partial class OverlayWindow
             hwnd, 0, bounds.Left, bounds.Top, (int)bounds.Width, (int)bounds.Height, SwpNoZOrder | SwpNoActivate));
 
     /// <summary>Limits painting and hit testing to a rounded shape so corners never take clicks.</summary>
-    public static void ClipToRoundedShape(nint hwnd, PixelRect shape, int radius)
+    /// <param name="squareTop">The top corners meet the edge of the screen, so only the bottom ones are round.</param>
+    public static void ClipToRoundedShape(nint hwnd, PixelRect shape, int radius, bool squareTop = false)
     {
         // CreateRoundRectRgn excludes its right and bottom edge pixels.
         nint region = CreateRoundRectRgn(
             shape.Left, shape.Top, shape.Right + 1, shape.Bottom + 1, radius * 2, radius * 2);
+        if (region != 0 && squareTop)
+        {
+            nint top = CreateRectRgn(shape.Left, shape.Top, shape.Right, Math.Min(shape.Bottom, shape.Top + radius));
+            bool joined = top != 0 && CombineRgn(region, region, top, RegionUnion) != 0;
+            _ = DeleteObject(top);
+            if (!joined)
+            {
+                _ = DeleteObject(region);
+                region = 0;
+            }
+        }
+
         if (region == 0)
         {
             throw new InvalidOperationException("Could not create the overlay region.");
@@ -94,6 +108,9 @@ public static unsafe partial class OverlayWindow
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmFlush();
 
+    /// <summary>Valid only until the next display change, so never keep it.</summary>
+    public static nint GetMonitor(nint hwnd) => DesktopObserver.MonitorFromWindow(hwnd, 0);
+
     /// <summary>Zero means the handle is no longer valid.</summary>
     public static int GetDpi(nint hwnd) => (int)GetDpiForWindow(hwnd);
 
@@ -143,6 +160,12 @@ public static unsafe partial class OverlayWindow
 
     [LibraryImport("user32.dll")]
     private static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateRectRgn(int left, int top, int right, int bottom);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int CombineRgn(nint target, nint first, nint second, int mode);
 
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int w, int h);

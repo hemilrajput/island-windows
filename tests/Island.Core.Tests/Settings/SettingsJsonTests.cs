@@ -101,4 +101,67 @@ public class SettingsJsonTests
         Assert.True(result.Status == SettingsReadStatus.Valid, result.Problem);
         return result.Settings!;
     }
+
+    [Fact]
+    public void Now_playing_is_off_by_default_and_written_only_when_used()
+    {
+        Assert.False(IslandSettings.Default.NowPlaying);
+        Assert.DoesNotContain("nowPlaying", System.Text.Encoding.UTF8.GetString(SettingsJson.Write(IslandSettings.Default)));
+        Assert.True(SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { NowPlaying = true })).Settings!.NowPlaying);
+    }
+
+    [Theory]
+    [InlineData(ChordModifiers.Ctrl | ChordModifiers.Alt, 'K', "Ctrl+Alt+K")]
+    [InlineData(ChordModifiers.Shift | ChordModifiers.Win, 0x87, "Shift+Win+F24")]
+    [InlineData(ChordModifiers.Ctrl, 'K', null)] // Would take over an ordinary app shortcut.
+    [InlineData(ChordModifiers.Ctrl | ChordModifiers.Alt, 0x2E, null)] // Delete.
+    [InlineData(ChordModifiers.Ctrl | ChordModifiers.Alt, 0x88, null)] // Past F24.
+    public void Pressed_keys_follow_the_same_rules_as_written_ones(ChordModifiers modifiers, int key, string? expected)
+    {
+        Assert.Equal(expected is not null, Chord.TryCreate(modifiers, key, out Chord? chord));
+        Assert.Equal(expected, chord?.ToString());
+    }
+
+    [Fact]
+    public void Two_actions_cannot_share_a_shortcut_but_both_can_be_off()
+    {
+        var shortcuts = new ShortcutSettings();
+        Assert.Equal(ShortcutAction.Tasks, shortcuts.FindOther(ShortcutAction.Presentation, shortcuts.Tasks));
+        Assert.Same(shortcuts, shortcuts.With(ShortcutAction.Presentation, shortcuts.Tasks));
+        ShortcutSettings off = shortcuts.With(ShortcutAction.Presentation, null).With(ShortcutAction.Tasks, null);
+        Assert.Equal((null, null), (off.Tasks, off.Presentation));
+        Assert.Equal(off, SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { Shortcuts = off })).Settings!.Shortcuts);
+    }
+
+    [Fact]
+    public void Microphone_shortcut_never_makes_older_settings_invalid()
+    {
+        string untouched = System.Text.Encoding.UTF8.GetString(SettingsJson.Write(IslandSettings.Default));
+        Assert.DoesNotContain("microphone", untouched);
+        Assert.DoesNotContain("sensorUse", untouched);
+        Assert.DoesNotContain("quickControls", untouched);
+        Assert.DoesNotContain("shape", untouched);
+        Assert.DoesNotContain("surface", untouched);
+        IslandSettings looks = IslandSettings.Default with { Shape = IslandShape.Attached, Surface = IslandSurface.Frosted };
+        IslandSettings restored = SettingsJson.Read(SettingsJson.Write(looks)).Settings!;
+        Assert.Equal((looks.Shape, looks.Surface), (restored.Shape, restored.Surface));
+        Assert.True(SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { QuickControls = true })).Settings!.QuickControls);
+        Assert.True(SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { SensorUse = true })).Settings!.SensorUse);
+        ShortcutSettings older = Valid("""{"schemaVersion":1,"shortcuts":{"tasks":"Ctrl+Alt+M"}}""").Shortcuts;
+        Assert.Equal("Ctrl+Alt+M", older.Tasks!.ToString());
+        Assert.Null(older.Microphone);
+
+        foreach (ShortcutSettings shortcuts in new[] { older, new(), new ShortcutSettings().With(ShortcutAction.Microphone, null) })
+        {
+            foreach (bool on in new[] { false, true })
+            {
+                IslandSettings settings = IslandSettings.Default with { Microphone = on, Shortcuts = shortcuts };
+                IslandSettings read = SettingsJson.Read(SettingsJson.Write(settings)).Settings!;
+                Assert.Equal((on, shortcuts), (read.Microphone, read.Shortcuts));
+            }
+        }
+
+        Assert.Equal(SettingsReadStatus.Invalid, SettingsJson.Read(System.Text.Encoding.UTF8.GetBytes(
+            """{"schemaVersion":1,"shortcuts":{"tasks":"Ctrl+Alt+K","microphone":"Ctrl+Alt+K"}}""")).Status);
+    }
 }

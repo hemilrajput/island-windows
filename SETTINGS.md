@@ -70,11 +70,17 @@ This example represents two displays after the laptop has been confirmed by the 
 | `schemaVersion` | Positive integer. The current reader writes version 1. |
 | `displayMode` | `all`, `primary` or `selected`. Unknown values fail validation. |
 | `routing` | `sourceFirst`, `foregroundFirst` or `primaryOnly`. This changes banner placement, not which screens show islands. |
-| `soundEnabled`, `launchAtSignIn`, `presentationHidden` | Booleans. Default false. Restore an explicit presentation hide across restarts. |
+| `soundEnabled`, `launchAtSignIn`, `presentationHidden` | Booleans. Default false. Restore an explicit presentation hide across restarts. `launchAtSignIn` adds or removes one value named `Island` under the current user's `Run` key. Island never changes the separate on/off switch in Windows' Startup apps, and leaves an entry that points to another copy of Island. |
+| `nowPlaying` | Boolean. Default false. Reads the current media session from Windows while on. Written only when true, because versions before it reject unknown keys: turn it off before going back to one. |
+| `microphone` | Boolean. Default false. Shows the mute button and turns on the `shortcuts.microphone` binding. Written only when true, like `nowPlaying`. |
+| `sensorUse` | Boolean. Default false. Shows when an app uses the microphone or camera. Written only when true, like `nowPlaying`. |
+| `quickControls` | Boolean. Default false. Adds the Controls page to the card. Written only when true, like `nowPlaying`. |
 | `motion` | `system` or `off`. System follows Windows reduced-motion settings. |
 | `theme` | `system`, `dark` or `light`. High contrast overrides the chosen palette. |
+| `shape` | `floating` or `attached`. Default floating. Attached touches the top edge of the work area, so `topGapDip` does not apply. Written only when not the default, like `nowPlaying`. No switch in Settings yet. |
+| `surface` | `solid` or `frosted`. Default solid. Stored only: frosted is not drawn yet. Written only when not the default, like `nowPlaying`. |
 | `hoverOpenMs` / `hoverCloseMs` | Integer milliseconds in 100-1500 / 100-2000. |
-| `shortcuts` | Distinct, validated chords. Written as `Ctrl+Alt+I`: two or more of Ctrl, Alt, Shift and Win, then A-Z, 0-9 or F1-F24. Allow disabling a binding with null. A registration conflict disables that binding in this session and offers a tray alternative. |
+| `shortcuts` | Distinct, validated chords. Written as `Ctrl+Alt+I`: two or more of Ctrl, Alt, Shift and Win, then A-Z, 0-9 or F1-F24. Allow disabling a binding with null. `microphone` defaults to `Ctrl+Alt+M`, or to off when an older file already uses that for something else. A registration conflict disables that binding in this session and offers a tray alternative. |
 | `anchor` | `left`, `center` or `right`, always on the top edge of the work area. |
 | `topGapDip` / `offsetXDip` | Integers 8-240 / -4096 to 4096. Clamp the final rectangle after applying scale. |
 | `compactWidthDip` / `compactHeightDip` | Integers 120-400 / 32-64. Default 168 × 36 DIPs. |

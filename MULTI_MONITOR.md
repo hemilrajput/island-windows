@@ -73,10 +73,12 @@ center = L + floor(((R - L) - width) / 2)
 anchorX = choose(left = L + edge, center = center, right = R - edge - width)
 x = clamp(anchorX + px(offsetXDip), L + edge, R - edge - width)
 y = clamp(T + px(topGapDip), T + edge, B - edge - height)
+if shape is attached:
+    y = T
 return [x, y, x + width, y + height)
 ```
 
-Use `topGapDip=8`, `compactWidthDip=168` and `compactHeightDip=36` by default. An expanded panel requests `380 × 320` DIPs, or `380 × 176` when it only shows counts (`216` when it offers a personal display). If its usable area is under `280 × 160` DIPs, keep the compact island and offer the normal accessible task window through the tray. For a smaller but usable expanded panel, wrap text and provide internal scrolling. NoRoom means suppress that surface until it has adequate space.
+Use `topGapDip=8`, `compactWidthDip=168` and `compactHeightDip=36` by default. An expanded panel requests `380 × 320` DIPs, or `380 × 176` when it only shows counts (`216` when it offers a personal display). While media is playing, add 96 DIPs with details or 48 without. If its usable area is under `280 × 160` DIPs, keep the compact island and offer the normal accessible task window through the tray. For a smaller but usable expanded panel, wrap text and provide internal scrolling. NoRoom means suppress that surface until it has adequate space.
 
 ### Worked examples
 

@@ -11,12 +11,18 @@ public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyRe
 {
     public PrivacyLevel Privacy => Reason == PrivacyReason.None ? PrivacyLevel.Details : PrivacyLevel.Generic;
 
-    /// <summary>Counts need far less room than a task list, plus a row when they offer another display.</summary>
-    public PanelSpec Expanded(PrivacyLevel shown, bool offersPersonal = false) => Compact with
+    /// <summary>
+    /// Counts need far less room than a task list, plus a row when they offer another display.
+    /// Media adds a song with its timeline, or only a row of controls. The Controls page is the same on every display.
+    /// </summary>
+    public PanelSpec Expanded(PrivacyLevel shown, bool offersPersonal = false, bool media = false, bool controls = false) => Compact with
     {
         Width = PanelSpec.Expanded.Width,
-        Height = shown == PrivacyLevel.Details ? PanelSpec.Expanded.Height
-            : new Dip(PanelSpec.CountsHeight.Value + (offersPersonal ? 40 : 0)),
+        Height = new Dip(
+            (controls ? PanelSpec.ControlsHeight
+                : shown == PrivacyLevel.Details ? PanelSpec.Expanded.Height
+                : new Dip(PanelSpec.CountsHeight.Value + (offersPersonal ? 40 : 0))).Value
+            + (!media ? 0 : shown == PrivacyLevel.Details ? 96 : 48)),
     };
 
     public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64) };
@@ -68,7 +74,10 @@ public static class DisplayPolicy
         };
         var compact = new PanelSpec(
             new Dip(o.CompactWidthDip ?? d.CompactWidthDip), new Dip(o.CompactHeightDip ?? d.CompactHeightDip),
-            o.Anchor ?? d.Anchor, new Dip(o.OffsetXDip ?? d.OffsetXDip), new Dip(o.TopGapDip ?? d.TopGapDip));
+            o.Anchor ?? d.Anchor, new Dip(o.OffsetXDip ?? d.OffsetXDip), new Dip(o.TopGapDip ?? d.TopGapDip))
+        {
+            Attached = settings.Shape == IslandShape.Attached,
+        };
         return new EffectiveDisplay(
             enabled, compact,
             surface.IsClone ? PrivacyReason.Mirrored

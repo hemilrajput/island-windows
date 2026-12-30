@@ -10,7 +10,7 @@ is left running. Sizes and delays come from the running app and its settings, so
 Samples are saved as numbers only, in the folder named by ISLAND_MEASURE_OUT or the current one.
 "Pixels changed" is a screen-capture proxy: composition is included, the monitor's own delay is not.
 """
-import ctypes as C, ctypes.wintypes as W, csv, hashlib, json, math, os, statistics, subprocess, sys, threading, time, uuid
+import glob, ctypes as C, ctypes.wintypes as W, csv, hashlib, json, math, os, statistics, subprocess, sys, threading, time, uuid
 
 u, k, g, ps, a = C.windll.user32, C.windll.kernel32, C.windll.gdi32, C.windll.psapi, C.windll.advapi32
 u.SetProcessDpiAwarenessContext.argtypes = [C.c_void_p]; u.SetProcessDpiAwarenessContext(-4)
@@ -207,7 +207,10 @@ def alerts(exe, count):
     summary('Reply to pixels changed (excludes acceptance)', [r[5] - r[3] for r in good])
     summary('Send to reply', [r[3] for r in good]); save('alerts', ['event', 'expected', 'actual', 'reply_ms', 'window_ms', 'pixels_ms', 'problem'], rows)
     settle(p, rest); print('Resources before', before, 'after', resources(p))
-    cli = os.path.join(os.path.dirname(exe).replace('Island.Desktop', 'Island.Cli'), 'island.exe')
+    folder = os.path.dirname(os.path.abspath(exe))
+    beside = os.path.join(folder, 'island.exe')  # An installed copy.
+    build = os.path.dirname(folder).replace('Island.Desktop', 'Island.Cli')  # The two projects target different Windows versions.
+    cli = beside if os.path.exists(beside) else max(glob.glob(os.path.join(build, '*', 'island.exe')), key=os.path.getmtime)
     if os.path.exists(cli):
         cost = []
         for _ in range(20): t = clock(); subprocess.run([cli, 'hook', 'claude'], input=b'{}', check=True); cost.append((clock() - t) * 1000)

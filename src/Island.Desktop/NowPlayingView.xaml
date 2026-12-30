@@ -1,0 +1,32 @@
+<UserControl x:Class="Island.Desktop.NowPlayingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:ClassModifier="internal" Focusable="False">
+    <StackPanel>
+        <DockPanel>
+            <Border x:Name="Cover" DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="8" Margin="0,0,12,0">
+                <TextBlock x:Name="NoCover" Text="&#xE8D6;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22"
+                           Foreground="{DynamicResource Island.Secondary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                <Button x:Name="Previous" Style="{DynamicResource Island.IconButton}" Width="36" Height="36" Content="&#xE892;" AutomationProperties.Name="Previous" Click="OnPrevious" />
+                <Button x:Name="Toggle" Style="{DynamicResource Island.IconButton}" Width="36" Height="36" Click="OnToggle" />
+                <Button x:Name="Next" Style="{DynamicResource Island.IconButton}" Width="36" Height="36" Content="&#xE893;" AutomationProperties.Name="Next" Click="OnNext" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="TitleText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="ArtistText" FontSize="12" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource Island.Secondary}" />
+            </StackPanel>
+        </DockPanel>
+        <DockPanel x:Name="Timeline" Height="24" Margin="0,4,0,0">
+            <TextBlock x:Name="Elapsed" DockPanel.Dock="Left" FontSize="12" MinWidth="34" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Island.Secondary}" />
+            <TextBlock x:Name="Total" DockPanel.Dock="Right" FontSize="12" MinWidth="34" TextAlignment="Right" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Island.Secondary}" />
+            <Slider x:Name="Seek" Minimum="0" IsMoveToPointEnabled="True" SmallChange="5" LargeChange="15" VerticalAlignment="Center"
+                    AutomationProperties.Name="Position in song" ValueChanged="OnSeek"
+                    Thumb.DragStarted="OnDragStarted" Thumb.DragCompleted="OnDragCompleted" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

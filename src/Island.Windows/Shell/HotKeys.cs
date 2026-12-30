@@ -8,6 +8,7 @@ public sealed partial class HotKeys(nint hwnd) : IDisposable
 {
     public const int Message = 0x0312;
     private const uint NoRepeat = 0x4000;
+    private const int Probe = 0xBFFF; // The highest ID an application may use.
     private readonly HashSet<int> _registered = [];
 
     /// <summary>Replaces the binding for an ID. Returns false when another application owns the chord.</summary>
@@ -30,6 +31,14 @@ public sealed partial class HotKeys(nint hwnd) : IDisposable
 
         _registered.Add(id);
         return true;
+    }
+
+    /// <summary>Whether a shortcut could be registered right now. One of our own counts as in use.</summary>
+    public bool IsFree(Chord chord)
+    {
+        bool free = Register(Probe, chord);
+        _ = Register(Probe, null);
+        return free;
     }
 
     public void Dispose()

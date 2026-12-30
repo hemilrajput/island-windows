@@ -25,7 +25,7 @@ internal sealed class IslandHost : IDisposable
     private EffectiveDisplay _display;
     private TimeSpan _hoverOpen;
     private TimeSpan _hoverClose;
-    private readonly TaskHub _tasks;
+    private readonly IslandFeeds _feeds;
     private IslandView _view;
     private TaskItem? _alert;
     private bool _redacted;
@@ -33,12 +33,15 @@ internal sealed class IslandHost : IDisposable
     private bool _requestedVisible;
     private bool _motion;
     private bool _hasRoom;
+    private bool _hasMedia;
+    private bool _controlsOpen;
     private bool _disposed;
     private (PixelRect Shape, int Dpi)? _clip; // Relative to the window.
 
-    public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings, TaskHub tasks)
+    public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings, IslandFeeds feeds)
     {
-        _tasks = tasks;
+        _feeds = feeds;
+        _hasMedia = feeds.Media.Current is not null;
         _surface = surface;
         _display = display;
         ApplyView(settings);
@@ -51,6 +54,7 @@ internal sealed class IslandHost : IDisposable
         _window.MouseEnter += OnMouseEnter;
         _window.MouseLeave += OnMouseLeave;
         _window.MouseLeftButtonUp += OnClick;
+        _window.ControlsRequested += OnControls;
         _window.Tasks.SettingsRequested += OnSettings;
         _window.Tasks.PersonalRequested += OnPersonal;
         _window.Tasks.TestRequested += OnTest;
@@ -91,10 +95,15 @@ internal sealed class IslandHost : IDisposable
 
     public void Update(Surface surface, EffectiveDisplay display, IslandSettings settings)
     {
+        bool moved = _surface != surface;
         _surface = surface;
         _display = display;
         ApplyView(settings);
         ApplyVisibility();
+        if (moved && _controlsOpen)
+        {
+            _feeds.Controls.Open(OverlayWindow.GetMonitor(Handle)); // The old monitor handle no longer counts.
+        }
     }
 
     private PrivacyReason Reason => _redacted ? PrivacyReason.Unverified : _display.Reason;
@@ -103,7 +112,63 @@ internal sealed class IslandHost : IDisposable
 
     private bool OffersPersonal => _personalAvailable && !_redacted && Reason != PrivacyReason.None;
 
-    public void RefreshTasks() => _window.SetTasks(_tasks, _tasks.Snapshot, Reason, OffersPersonal);
+    public void RefreshTasks()
+    {
+        TaskSnapshot tasks = _feeds.Tasks.Snapshot;
+        _window.SetTasks(_feeds.Tasks, tasks, Reason, OffersPersonal);
+        _window.SetMedia(_feeds.Media, tasks.Status, Privacy);
+        _window.SetMicrophone(_feeds.Microphone, _feeds.Sensors.Current, Privacy);
+    }
+
+    public void RefreshControls()
+    {
+        if (_controlsOpen && !_feeds.Controls.IsEnabled)
+        {
+            CloseControls();
+            RefreshTasks();
+            Place();
+        }
+
+        _window.SetControls(_feeds.Controls);
+    }
+
+    private void OnControls()
+    {
+        if (_controlsOpen)
+        {
+            CloseControls();
+        }
+        else if (_view == IslandView.Expanded)
+        {
+            _controlsOpen = true;
+            _window.ShowControls(true);
+            _feeds.Controls.Open(OverlayWindow.GetMonitor(Handle));
+        }
+
+        RefreshTasks();
+        Place(true);
+    }
+
+    /// <summary>Lets go of every device, because nothing is on screen to need it.</summary>
+    private void CloseControls()
+    {
+        if (_controlsOpen)
+        {
+            _controlsOpen = false;
+            _feeds.Controls.Close();
+            _window.ShowControls(false);
+        }
+    }
+
+    public void RefreshMedia()
+    {
+        RefreshTasks(); // The small island returns to its task text when a song ends.
+        if (_hasMedia != _feeds.Media.Current is not null)
+        {
+            _hasMedia = !_hasMedia;
+            Place(); // The controls need their own row.
+        }
+    }
 
     /// <summary>Whether another display may show the details withheld here.</summary>
     public void SetPersonalAvailable(bool available)
@@ -191,12 +256,14 @@ internal sealed class IslandHost : IDisposable
         }
 
         _disposed = true;
+        CloseControls();
         _hover.Stop();
         _hover.Tick -= OnHoverElapsed;
         _window.DpiChanged -= OnDpiChanged;
         _window.MouseEnter -= OnMouseEnter;
         _window.MouseLeave -= OnMouseLeave;
         _window.MouseLeftButtonUp -= OnClick;
+        _window.ControlsRequested -= OnControls;
         _window.Tasks.SettingsRequested -= OnSettings;
         _window.Tasks.PersonalRequested -= OnPersonal;
         _window.Tasks.TestRequested -= OnTest;
@@ -217,6 +284,7 @@ internal sealed class IslandHost : IDisposable
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
         RefreshPrivacy();
+        _window.SetControls(_feeds.Controls);
     }
 
     private void RefreshPrivacy()
@@ -232,6 +300,11 @@ internal sealed class IslandHost : IDisposable
     {
         _hover.Stop();
         bool changed = _view != view;
+        if (view != IslandView.Expanded)
+        {
+            CloseControls();
+        }
+
         _view = view;
         _window.SetView(view);
         RefreshTasks();
@@ -299,7 +372,7 @@ internal sealed class IslandHost : IDisposable
 
     private PixelRect? Bounds(IslandView view, int dpi) => PlacementPolicy.CalculateBounds(_surface.Work, dpi, view switch
     {
-        IslandView.Expanded => _display.Expanded(Privacy, OffersPersonal),
+        IslandView.Expanded => _display.Expanded(Privacy, OffersPersonal, _hasMedia, _controlsOpen),
         IslandView.Banner => _display.Banner,
         _ => _display.Compact,
     });
@@ -310,7 +383,7 @@ internal sealed class IslandHost : IDisposable
     /// </summary>
     private PixelRect? Stage(int dpi) =>
         Bounds(IslandView.Compact, dpi) is { } compact && Bounds(IslandView.Banner, dpi) is { } banner
-        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Expanded(PrivacyLevel.Details)) is { } card
+        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Expanded(PrivacyLevel.Details, media: true, controls: true)) is { } card
             ? Union(Union(compact, banner), card) : null;
 
     private static PixelRect Union(PixelRect a, PixelRect b) => new(

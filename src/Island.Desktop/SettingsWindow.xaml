@@ -1,6 +1,7 @@
 <Window x:Class="Island.Desktop.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Island.Desktop"
         x:ClassModifier="internal"
         Title="Island Settings" Width="820" Height="620" MinWidth="480" MinHeight="360"
         WindowStartupLocation="CenterScreen" FontSize="14">
@@ -47,6 +48,7 @@
         <Border x:Name="NoticeBox" DockPanel.Dock="Top" BorderThickness="1" Padding="12" Margin="0,0,0,12"
                 BorderBrush="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}">
             <DockPanel>
+                <Button x:Name="ShortcutButton" DockPanel.Dock="Right" Content="Change s_hortcut" Margin="8,0,0,0" Click="OnShowShortcuts" />
                 <Button x:Name="RetryButton" DockPanel.Dock="Right" Content="Re_try save" Margin="8,0,0,0" Click="OnRetry" />
                 <TextBlock x:Name="Notice" TextWrapping="Wrap" VerticalAlignment="Center"
                            AutomationProperties.LiveSetting="Polite" />
@@ -127,29 +129,49 @@
                 </ComboBox>
                 <CheckBox x:Name="Sound" Content="Play a so_und" MinHeight="32" VerticalContentAlignment="Center" Checked="OnSound" Unchecked="OnSound" />
                 <Button Content="Send test alert" HorizontalAlignment="Left" Click="OnTest" />
+                <TextBlock Text="Shortcuts" Style="{StaticResource Section}" Margin="0,16,0,8" />
+                <local:ShortcutBox x:Name="TasksShortcut" Title="Open Tasks" />
+                <local:ShortcutBox x:Name="PresentationShortcut" Title="Hide or show all islands" />
                 <StackPanel x:Name="IntegrationsPanel" Margin="0,16,0,0">
                     <TextBlock Text="Integrations" Style="{StaticResource Section}" Margin="0,0,0,4" />
                     <CheckBox x:Name="BuildCli" Content="Receive _build and test results from the island command" MinHeight="32"
                               VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
                     <TextBlock x:Name="BuildStatus" TextWrapping="Wrap" />
                     <TextBlock TextWrapping="Wrap" Text="Setup: turn this on, then run your command through Island's script. For example:" />
-                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" AutomationProperties.Name="Example build command"
+                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" x:Name="BuildCommand" AutomationProperties.Name="Example build command"
                              Text=".\scripts\island-run.ps1 -Project web -Activity build npm run build" />
                     <CheckBox x:Name="ClaudeCode" Content="Receive status from _Claude Code" MinHeight="32"
                               VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
                     <TextBlock x:Name="ClaudeStatus" TextWrapping="Wrap" />
                     <TextBlock TextWrapping="Wrap" Text="Setup: turn this on, run this command, then start a new Claude Code session:" />
-                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" AutomationProperties.Name="Connect command"
+                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" x:Name="ConnectCommand" AutomationProperties.Name="Connect command"
                              Text="island claude --connect" />
                     <TextBlock TextWrapping="Wrap" Text="To remove Island from Claude Code's settings:" />
-                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" AutomationProperties.Name="Disconnect command"
+                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" x:Name="DisconnectCommand" AutomationProperties.Name="Disconnect command"
                              Text="island claude --disconnect" />
                     <CheckBox Content="Codex (not available: not tested with this version)" MinHeight="32" IsEnabled="False"
                               VerticalContentAlignment="Center" />
                     <Button x:Name="TestConnection" Content="Test _connection" HorizontalAlignment="Left" Click="OnConnectionTest" />
                     <TextBlock x:Name="ConnectionResult" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-                <TextBlock Text="Appearance" Style="{StaticResource Section}" Margin="0,16,0,8" />
+                <TextBlock Text="Music" Style="{StaticResource Section}" Margin="0,16,0,8" />
+                <CheckBox x:Name="NowPlaying" Content="Show what's playing, with controls" MinHeight="32"
+                          VerticalContentAlignment="Center" Checked="OnNowPlaying" Unchecked="OnNowPlaying" />
+                <TextBlock TextWrapping="Wrap" Text="Song titles and artwork appear only on displays set to Show project names. Others show just the controls." />
+                <TextBlock Text="Microphone and camera" Style="{StaticResource Section}" Margin="0,16,0,8" />
+                <CheckBox x:Name="MicrophoneBox" Content="Show a mute button, and use the shortcut" MinHeight="32"
+                          VerticalContentAlignment="Center" Checked="OnMicrophone" Unchecked="OnMicrophone" />
+                <local:ShortcutBox x:Name="MicrophoneShortcut" Title="Mute or unmute microphone" />
+                <TextBlock TextWrapping="Wrap" Text="Mutes every connected microphone in Windows, for all apps. Turning this off or exiting Island never unmutes you. A mute switch on a headset is separate and isn't shown." />
+                <CheckBox x:Name="SensorBox" Content="Show when an app is using the microphone or camera" MinHeight="32"
+                          VerticalContentAlignment="Center" Checked="OnMicrophone" Unchecked="OnMicrophone" />
+                <TextBlock Text="Quick controls" Style="{StaticResource Section}" Margin="0,16,0,8" />
+                <CheckBox x:Name="QuickControlsBox" Content="Add a controls page to the card" MinHeight="32"
+                          VerticalContentAlignment="Center" Checked="OnQuickControls" Unchecked="OnQuickControls" />
+                <TextBlock TextWrapping="Wrap" Text="Volume, brightness, Wi-Fi, Bluetooth and power plan. Controls your PC or display doesn't support are left out." />
+                <TextBlock Text="Appearance and startup" Style="{StaticResource Section}" Margin="0,16,0,8" />
+                <CheckBox x:Name="Startup" Content="Start Island when I sign in to _Windows" MinHeight="32"
+                          VerticalContentAlignment="Center" Checked="OnStartup" Unchecked="OnStartup" />
                 <Label Content="_Theme" Target="{Binding ElementName=ThemeChoice}" />
                 <ComboBox x:Name="ThemeChoice" SelectionChanged="OnGlobal">
                     <ComboBoxItem Content="Follow Windows" />

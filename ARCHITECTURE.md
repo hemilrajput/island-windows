@@ -35,7 +35,7 @@ flowchart TD
 | `tests/Island.Core.Tests` | Deterministic tests using fake clocks, display snapshots and event streams | Core |
 | `tests/Island.Windows.Tests` | Native interop, session security, real HWND and lifecycle integration tests | Core, Windows, Desktop |
 
-Use `net10.0` for Core and its tests. Use `net10.0-windows` for the other projects. Configure x64 for Windows builds. Keep `System.Windows`, P/Invoke and HWNDs outside Core. Protocol models may be shared by reference through Core.
+Use `net10.0` for Core and its tests. Use `net10.0-windows` for Windows and Cli, and `net10.0-windows10.0.19041.0` for Desktop and its tests, which need the media and radio APIs. Configure x64 for Windows builds. Keep `System.Windows`, P/Invoke and HWNDs outside Core. Protocol models may be shared by reference through Core.
 
 ## Suggested interfaces
 

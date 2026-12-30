@@ -158,6 +158,35 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
         return paths;
     }
 
+    /// <summary>Whether a laptop's own screen is part of this display.</summary>
+    internal static bool HasBuiltInPanel(nint monitor)
+    {
+        MonitorInfoEx info = default;
+        info.Size = (uint)sizeof(MonitorInfoEx);
+        if (!GetMonitorInfo(monitor, &info))
+        {
+            return false;
+        }
+
+        string name = Text(info.Device, 32);
+        foreach (PathInfo path in QueryActivePaths())
+        {
+            SourceDeviceName source = default;
+            source.Header = new DeviceInfoHeader
+            {
+                Type = GetSourceName, Size = (uint)sizeof(SourceDeviceName),
+                Adapter = path.Source.Adapter, Id = path.Source.Id,
+            };
+            if (path.Target.OutputTechnology is Lvds or EmbeddedDisplayPort or EmbeddedUdi or Internal
+                && DisplayConfigGetDeviceInfo(&source.Header) == ErrorSuccess && Text(source.GdiName, 32) == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Hashes the path so no raw device identifier reaches settings or diagnostics.</summary>
     private static DisplayIdentity Identify(string path, in TargetDeviceName target)
     {
