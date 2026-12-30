@@ -9,6 +9,7 @@ using Island.Core.Geometry;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
+using Island.Core.Time;
 
 namespace Island.Desktop;
 
@@ -50,6 +51,9 @@ internal partial class TaskListView : UserControl
     public event Action? TestRequested;
 
     public event Action? IntegrationsRequested;
+
+    /// <summary>Lets each row open its timeline. The card is too small for that and only says how long things took.</summary>
+    public bool ShowsTimelines { get; set; }
 
     /// <summary>Row refreshes caused only by the passing of time.</summary>
     internal int Refreshes { get; private set; }
@@ -179,7 +183,7 @@ internal partial class TaskListView : UserControl
             bool first = i == 0 || TaskGroups.Of(items[i - 1]) != group;
             _rows[i].Update(
                 items[i], hub.Now, hub.CanOpen(items[i].Key), first ? TaskGroups.Title(group) : string.Empty,
-                unassigned: _origin is not null && hub.GetSourceMonitor(items[i].Key) is null);
+                unassigned: _origin is not null && hub.GetSourceMonitor(items[i].Key) is null, ShowsTimelines ? hub.Zone : null);
         }
     }
 
@@ -199,6 +203,9 @@ internal partial class TaskListView : UserControl
             {
                 case "Open":
                     _hub.Open(row.Key);
+                    break;
+                case "Timeline":
+                    row.Toggle(_hub.Now, _hub.Zone);
                     break;
                 case "Read":
                     _hub.MarkRead(row.Key);
@@ -228,9 +235,18 @@ internal partial class TaskListView : UserControl
 /// <summary>Lets the list tell where tasks came from, and optionally keep only those from one display.</summary>
 internal sealed record TaskOrigin(PixelRect? Only);
 
+/// <summary>One line of a timeline.</summary>
+internal sealed record StepRow(string Time, string Text, string Length)
+{
+    public string Name => Length.Length == 0 ? $"{Time} {Text}" : $"{Time} {Text}, {Length}";
+}
+
 internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
 {
-    private (TaskItem Item, string Age, bool CanOpen, string Header, bool Unassigned)? _state;
+    private const int MostSteps = 12;
+
+    private (TaskItem Item, string Age, string Spent, bool CanOpen, string Header, bool Unassigned)? _state;
+    private bool _expanded;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -282,15 +298,55 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
 
     public Visibility DismissVisibility { get; private set; }
 
-    public void Update(TaskItem item, DateTimeOffset now, bool canOpen, string header, bool unassigned)
+    public Visibility TimelineVisibility { get; private set; } = Visibility.Collapsed;
+
+    public string TimelineGlyph => _expanded ? "\uE70E" : "\uE70D";
+
+    public string TimelineName => $"{(_expanded ? "Hide" : "Show")} timeline of {Text}";
+
+    public Visibility StepsVisibility => Show(_expanded);
+
+    public IReadOnlyList<StepRow> Steps { get; private set; } = [];
+
+    public IReadOnlyList<TaskSpan> Spans { get; private set; } = [];
+
+    public void Toggle(DateTimeOffset now, TimeZoneInfo zone)
     {
-        string age = TaskText.Age(now - item.UpdatedAt);
-        if (_state == (item, age, canOpen, header, unassigned))
+        _expanded = !_expanded;
+        ShowSteps(now, zone);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
+    private void ShowSteps(DateTimeOffset now, TimeZoneInfo zone)
+    {
+        Spans = _expanded && _state is { } state ? TaskTimeline.Spans(state.Item, now) : [];
+        int left = Math.Max(0, Spans.Count - MostSteps);
+        Steps =
+        [
+            .. left == 0 ? [] : new[] { new StepRow("Earlier", left == 1 ? "1 more step" : $"{left} more steps", string.Empty) },
+            .. Spans.Skip(left).Select((s, i) => new StepRow(
+                TimeText.Clock(s.From, zone),
+                left + i == Spans.Count - 1 || s.State != TaskState.Running ? Word(s) : "Worked",
+                s.Length is { } length ? TaskTimeline.Length(length) : string.Empty)),
+        ];
+
+        // The one that goes on is not over yet, so it keeps the words of the row.
+        string Word(TaskSpan span) => span == Spans[^1] && _state!.Value.Item.IsActive
+            ? TaskText.Describe(_state.Value.Item) : TaskTimeline.Describe(_state!.Value.Item, span.State);
+    }
+
+    /// <summary>Pass the time zone where the row can open its timeline.</summary>
+    public void Update(TaskItem item, DateTimeOffset now, bool canOpen, string header, bool unassigned, TimeZoneInfo? zone = null)
+    {
+        string age = TaskText.Age(now - item.UpdatedAt), spent = TaskTimeline.Spent(item, now);
+        if (_state == (item, age, spent, canOpen, header, unassigned))
         {
             return;
         }
 
-        _state = (item, age, canOpen, header, unassigned);
+        _state = (item, age, spent, canOpen, header, unassigned);
+        TimelineVisibility = Show(zone is not null && item.Steps.Count > 1);
+        _expanded &= TimelineVisibility == Visibility.Visible;
         Header = header;
         HeaderVisibility = Show(header.Length > 0);
         Symbol = TaskText.Symbol(item);
@@ -302,7 +358,7 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
         // A waiting task already names its tool.
         string review = !canOpen && item is { State: TaskState.Failed, Unread: true } ? "Review in original tool" : string.Empty;
         string origin = unassigned ? "Unassigned" : string.Empty;
-        Detail = Join(item.Unread ? $"Unread, {age}" : age, origin, review);
+        Detail = Join(item.Unread ? $"Unread, {age}" : age, origin, review, spent);
         Note = Join(item.Unread ? "Unread" : string.Empty, origin, review);
         if (Note.Length == 0)
         {
@@ -310,6 +366,16 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
             {
                 TaskSource.ClaudeCode => "Claude Code", TaskSource.Codex => "Codex", TaskSource.BuildCli => "Island command", _ => "Test event",
             };
+        }
+
+        if (spent.Length > 0 && review.Length == 0)
+        {
+            Note = Join(Note, spent);
+        }
+
+        if (_expanded)
+        {
+            ShowSteps(now, zone!);
         }
 
         OpenVisibility = Show(canOpen);

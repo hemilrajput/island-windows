@@ -106,7 +106,8 @@ On by default, because it holds nothing personal of its own. It can be switched 
 2. Group rows under **Needs review** (live requests and unread failures), **Running** and **Recent**. A task that went quiet is recent, because its real state is unknown. Keep keyboard focus on the same task when new items arrive.
 3. Each row displays the status icon, an approved project alias, activity label and relative time. Optional progress requires measured progress from a producer.
 4. The Tasks window can show only tasks from its own display, decided by the verified source window. Others are **Unassigned** and never dropped. Offer **Open source** only for an internally verified live window. Otherwise say “Review in original tool”. **Mark read** and **Dismiss** only update the local inbox.
-5. Empty state reads “No tasks yet”. Provide a “Send test event” action for the synthetic demo and a link to integration settings.
+5. A row says how long its task took and how much of that it waited for the user. In the Tasks window a button opens the timeline of a row: a bar, where waiting is lower and has another colour, and the last 12 steps in words. Below the list, one line sums up what ended since Island started. All of it comes from states and times, never from what a session says.
+6. Empty state reads “No tasks yet”. Provide a “Send test event” action for the synthetic demo and a link to integration settings.
 
 ## Now playing
 

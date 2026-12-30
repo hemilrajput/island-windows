@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -6,6 +7,7 @@ using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Settings;
 using Island.Core.Tasks;
+using Island.Core.Time;
 using Island.Windows.Windowing;
 
 namespace Island.Desktop;
@@ -75,6 +77,17 @@ internal partial class TaskWindow : Window
         Tasks.Update(
             _tasks, snapshot, reason, offersPersonal, new TaskOrigin(ThisScreen.IsChecked == true ? screen : null));
         ReadAllButton.IsEnabled = Tasks.UnreadKeys.Count > 0;
+        TaskTotals? totals = _detailed ? snapshot.Totals : null;
+        Totals.Visibility = totals is null ? Visibility.Collapsed : Visibility.Visible;
+        Totals.Text = totals is null ? string.Empty
+            : $"Since {Since(totals.Since)}: {totals.Ended} ended · {TaskTimeline.Length(totals.Worked)} working · {TaskTimeline.Length(totals.Waited)} waiting for you";
+
+        string Since(DateTimeOffset at)
+        {
+            DateOnly day = TimeText.Day(at, _tasks.Zone);
+            string clock = TimeText.Clock(at, _tasks.Zone);
+            return day == TimeText.Day(_tasks.Now, _tasks.Zone) ? clock : $"{day.ToString("d MMM", CultureInfo.InvariantCulture)} {clock}";
+        }
     }
 
     /// <summary>Shows and activates the window, centred in the chosen work area.</summary>

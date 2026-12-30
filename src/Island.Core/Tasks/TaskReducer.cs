@@ -25,6 +25,7 @@ public sealed class TaskReducer(TimeProvider clock)
     private readonly ExpiringSet<TaskKey> _terminal = new(clock, Retention);
     private readonly ExpiringSet<Guid> _events = new(clock, Retention);
     private long _version;
+    private TaskTotals _totals = new(clock.GetUtcNow(), 0, TimeSpan.Zero, TimeSpan.Zero);
 
     public TaskSnapshot Snapshot { get; private set; } = TaskSnapshot.Empty;
 
@@ -68,7 +69,10 @@ public sealed class TaskReducer(TimeProvider clock)
         var item = new TaskItem(
             report.Key, report.Project, report.Activity, report.State,
             report.State == TaskState.Running ? report.Progress ?? run?.Item.Progress : null,
-            alerts || run?.Item.Unread == true, false, clock.GetUtcNow());
+            alerts || run?.Item.Unread == true, false, clock.GetUtcNow())
+        {
+            Steps = TaskTimeline.Append(run?.Item.Steps ?? [], report.State, clock.GetUtcNow()),
+        };
 
         _events.Add(report.EventId);
         while (_events.Count > MaximumEventIds)
@@ -81,6 +85,7 @@ public sealed class TaskReducer(TimeProvider clock)
             _active.Remove(report.Key);
             _terminal.Add(report.Key);
             _outcomes.Insert(0, item);
+            _totals = _totals.Add(item);
             if (_outcomes.Count > MaximumOutcomes)
             {
                 _outcomes.RemoveAt(MaximumOutcomes);
@@ -191,7 +196,10 @@ public sealed class TaskReducer(TimeProvider clock)
                 .OrderBy(i => i.Stale ? 2 : i.State == TaskState.Waiting ? 0 : 1)
                 .ThenByDescending(i => i.UpdatedAt).ThenBy(i => i.Key.RunId),
             .. _outcomes,
-        ]);
+        ])
+        {
+            Totals = _totals.Ended > 0 ? _totals : null,
+        };
         return true;
     }
 }

@@ -41,7 +41,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Data | Retention |
 |---|---|
 | Preferences | Local app folder until reset. Versioned backup with identical permissions. |
-| Tasks, sender associations and dedupe records | Memory only, with the caps in [INTEGRATIONS.md](INTEGRATIONS.md). Clear on exit. |
+| Tasks, their timelines, sender associations and dedupe records | Memory only, with the caps in [INTEGRATIONS.md](INTEGRATIONS.md). Clear on exit. |
 | Song title, artist and artwork | Memory only, while now playing is on. Never logged or sent anywhere. Treated as untrusted text, and artwork over 8 MiB is ignored. |
 | Microphone and camera use | Memory only, while the sign is on. Island reads Windows' own usage records and the mute state. It never opens either device, records, or reads device names. App names are details. |
 | Quick controls | Read while the Controls page is open, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |

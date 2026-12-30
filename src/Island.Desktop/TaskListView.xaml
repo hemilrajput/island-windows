@@ -39,13 +39,16 @@
                     <StackPanel Margin="0,0,0,6">
                         <TextBlock Text="{Binding Header}" Visibility="{Binding HeaderVisibility}" FontSize="12" FontWeight="SemiBold"
                                    Margin="0,6,0,6" LineHeight="16" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Island.Secondary}" AutomationProperties.HeadingLevel="Level2" />
-                        <Border x:Name="Tile" Style="{DynamicResource Island.Block}" MinHeight="48" Padding="7,0,11,0">
-                            <DockPanel AutomationProperties.Name="{Binding Name}">
+                        <Border x:Name="Tile" Style="{DynamicResource Island.Block}" Padding="7,0,11,0">
+                          <StackPanel>
+                            <DockPanel AutomationProperties.Name="{Binding Name}" MinHeight="46">
                                 <local:StatusMark x:Name="Mark" DockPanel.Dock="Left" Glyph="{Binding Glyph}" Tone="{Binding Tone}" Margin="0,0,12,0" VerticalAlignment="Center"
                                                   AutomationProperties.Name="{Binding Symbol}" />
                                 <TextBlock x:Name="AgeText" DockPanel.Dock="Right" Text="{Binding Age}" FontSize="12" MinWidth="58" TextAlignment="Right" VerticalAlignment="Center"
                                            Foreground="{DynamicResource Island.Secondary}" />
                                 <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <Button Tag="Timeline" Content="{Binding TimelineGlyph}" ToolTip="Timeline" Visibility="{Binding TimelineVisibility}" FontSize="12"
+                                            AutomationProperties.Name="{Binding TimelineName}" Style="{DynamicResource Island.IconButton}" Click="OnAction" />
                                     <Button Tag="Open" Content="&#xE8A7;" ToolTip="Open source" Visibility="{Binding OpenVisibility}" FontSize="14"
                                             AutomationProperties.Name="{Binding OpenName}" Style="{DynamicResource Island.IconButton}" Click="OnAction" />
                                     <Button Tag="Read" Content="&#xE8C3;" ToolTip="Mark read" Visibility="{Binding ReadVisibility}" FontSize="14"
@@ -66,6 +69,21 @@
                                     </StackPanel>
                                 </local:FirstFit>
                             </DockPanel>
+                            <StackPanel Visibility="{Binding StepsVisibility}" Margin="44,2,0,10">
+                                <local:TimelineBar Spans="{Binding Spans}" Height="8" Margin="0,0,0,6" />
+                                <ItemsControl ItemsSource="{Binding Steps}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,1" AutomationProperties.Name="{Binding Name}">
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" FontSize="12" MinWidth="58" Foreground="{DynamicResource Island.Secondary}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Length}" FontSize="12" Margin="8,0,0,0" Foreground="{DynamicResource Island.Secondary}" />
+                                                <TextBlock Text="{Binding Text}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                          </StackPanel>
                         </Border>
                     </StackPanel>
                     <DataTemplate.Triggers>

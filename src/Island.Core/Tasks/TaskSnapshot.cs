@@ -7,6 +7,9 @@ public sealed record TaskItem(
     TaskKey Key, string Project, TaskActivity Activity, TaskState State,
     int? Progress, bool Unread, bool Stale, DateTimeOffset UpdatedAt)
 {
+    /// <summary>Each change of state so far, oldest first.</summary>
+    public IReadOnlyList<TaskStep> Steps { get; init; } = [];
+
     public bool IsActive => State is TaskState.Running or TaskState.Waiting;
 }
 
@@ -14,6 +17,9 @@ public sealed record TaskItem(
 public sealed record TaskSnapshot(long Version, IReadOnlyList<TaskItem> Items)
 {
     public static TaskSnapshot Empty { get; } = new(0, []);
+
+    /// <summary>Null until something ended.</summary>
+    public TaskTotals? Totals { get; init; }
 
     /// <summary>A request for attention is obsolete once its task stops waiting. Outcomes stay true.</summary>
     public bool IsCurrent(TaskTransition transition) =>

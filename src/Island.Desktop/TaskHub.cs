@@ -45,6 +45,8 @@ internal sealed class TaskHub : IDisposable
 
     public DateTimeOffset Now => _clock.GetUtcNow();
 
+    public TimeZoneInfo Zone => _clock.LocalTimeZone;
+
     /// <summary>The source window must come from local observation, never from the report.</summary>
     public ReduceResult Report(TaskReport report, SourceWindow? source = null)
     {

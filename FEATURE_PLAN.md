@@ -111,6 +111,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 
 ### I-43 · Agent sessions (L)
 - **You see:** a timeline and usage for Claude Code sessions.
+- **Built:** when each task worked and waited, and totals since Island started. Usage would mean reading session files, so it is not built.
 - **Rule:** status stays read-only. Replying, stopping or approving from Island needs a new decision, because [SECURITY.md](SECURITY.md) forbids it today. Codex is not planned.
 
 ## M11 · Taskbar and wallpaper

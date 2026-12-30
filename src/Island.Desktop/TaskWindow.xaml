@@ -33,7 +33,8 @@
                                      VerticalContentAlignment="Center" Checked="OnFilter" />
                     </StackPanel>
                 </WrapPanel>
-                <local:TaskListView x:Name="Tasks" />
+                <local:TaskListView x:Name="Tasks" ShowsTimelines="True" />
+                <TextBlock x:Name="Totals" FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{DynamicResource Island.Secondary}" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
