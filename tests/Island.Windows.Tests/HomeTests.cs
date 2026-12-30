@@ -170,6 +170,41 @@ public class HomeTests
     });
 
     [Fact]
+    public void Task_song_and_time_take_turns_on_the_small_island() => Run(() =>
+    {
+        using Desk desk = WithPc(styled: true);
+        desk.Play(null);
+        CardPageTests.Report(desk.Tasks, "one", TaskState.Running);
+        IslandWindow window = desk.Open;
+        Until(() => Seen(window) != "secret-song"); // Work that goes on is published in small batches.
+        PixelRect bounds = OverlayWindow.GetVisibleBounds(desk.Details.Handle)!.Value;
+        string name = AutomationProperties.GetName(window);
+        Assert.Equal("1 running", Seen(window)); // New, so it comes at once.
+        Assert.Equal("secret-song", After(window, 8));
+        Assert.True(window.SongWave.IsVisible);
+        Assert.Equal("time", After(window, 8));
+        Assert.False(window.SongWave.IsVisible);
+        Assert.Equal("1 running", After(window, 4));
+        Assert.Equal((name, bounds), (AutomationProperties.GetName(window), OverlayWindow.GetVisibleBounds(desk.Details.Handle)!.Value));
+
+        // Where the song may not be named it has no turn.
+        Assert.Equal(["1 running", "time"], Enumerable.Range(0, 8).Select(_ => After(desk.Closed, 3)).Distinct().Order());
+
+        CardPageTests.Report(desk.Tasks, "two", TaskState.Waiting);
+        Assert.Equal("1 waiting", Seen(window));
+        Assert.Equal("1 waiting", After(window, 60)); // Until someone answers.
+
+        string After(IslandWindow island, double seconds)
+        {
+            desk.Clock.Now += TimeSpan.FromSeconds(seconds);
+            island.NextTurn();
+            return Seen(island);
+        }
+
+        static string Seen(IslandWindow island) => island.Glance.IsVisible ? "time" : island.Summary.Text;
+    });
+
+    [Fact]
     public void Small_island_is_wider_while_something_goes_on() => Run(() =>
     {
         using Desk desk = WithPc();

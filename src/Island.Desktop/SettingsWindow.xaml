@@ -308,6 +308,14 @@
                                     <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Opens their websites in a window under the island, without your browser. Music goes on after you close the window. You stay signed in on this PC until you clear it under Websites." />
                                 </StackPanel>
                             </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <CheckBox x:Name="BlockAdsBox" Content="Block ads in YouTube Music and on your websites" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnBlockAds" Unchecked="OnBlockAds" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Uses uBlock Origin Lite, a free ad blocker that can read and change the pages you open in Island. Island downloads it from GitHub and looks for a newer one every few days. YouTube's rules forbid ad blockers, so it may refuse to play until you turn this off. It rests while Spotify is open, because Spotify can close accounts for it." />
+                                    <TextBlock x:Name="BlockerNote" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -625,6 +633,13 @@
                                         </ComboBox>
                                     </local:SettingRow>
                                     <TextBlock Style="{DynamicResource Island.Note}" Margin="0,6,0,4" Text="Frosted takes soft colours from your wallpaper. It never captures the screen. Black looks like part of the screen's frame." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <CheckBox x:Name="TurnsBox" Content="Switch between tasks, timer, song and time" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnTurns" Unchecked="OnTurns" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="The small island shows each for a few seconds. A waiting task or something due always stays. Turned off, it shows only the most important one." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">

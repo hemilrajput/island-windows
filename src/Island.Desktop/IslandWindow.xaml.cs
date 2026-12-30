@@ -37,7 +37,11 @@ internal partial class IslandWindow : Window
     private CardPage _page = CardPage.Tasks;
     private Motion? _motion;
     private bool _attached;
-    private readonly Ticker _digits, _minute;
+    private readonly Ticker _digits, _minute, _turn;
+    private readonly IslandTurns _turns = new();
+    private readonly TranslateTransform _rise = new();
+    private bool _takesTurns = true;
+    private Summing? _summing; // What the small island draws from. Null on the strip.
     private TimeHub? _glancing; // Set while the small island shows the clock.
     private TimeHub? _counting; // Set while the small island shows the timer.
     private CardContent _content = new();
@@ -50,8 +54,12 @@ internal partial class IslandWindow : Window
     private Size _stage;
     private Func<Rgb, ImageSource?>? _backdrop;
 
+    private static readonly TimeSpan TurnTime = TimeSpan.FromMilliseconds(260);
+
     // Pure black, with a faint line around it only while it is larger than the small island.
     private static readonly object BlackAtRest = new(), BlackOpen = new();
+
+    private sealed record Summing(IslandFeeds Feeds, PrivacyLevel Privacy, string? Song);
 
     private sealed record Motion(Rect From, Rect To, UIElement Content, double Opacity);
 
@@ -61,6 +69,12 @@ internal partial class IslandWindow : Window
         SetResourceReference(SurfaceProperty, "Island.Surface");
         _digits = new Ticker(Compact, () => _counting?.Timer?.NextChangeAt(_counting.Now), ShowDigits);
         _minute = new Ticker(Compact, () => _glancing is null ? null : TimeText.UntilNextMinute(_glancing.Now), ShowClock);
+        _turn = new Ticker(Compact, () => _summing is { } from ? _turns.Remaining(from.Feeds.Time.Now) : null, NextTurn);
+        foreach (UIElement part in TurnParts)
+        {
+            part.RenderTransform = _rise;
+        }
+
         Home.PageRequested += page => PageRequested?.Invoke(page);
         Home.SettingsRequested += () => SettingsRequested?.Invoke();
         Clips.CaptureRequested += () => CaptureRequested?.Invoke(CaptureKind.Picture);
@@ -74,8 +88,9 @@ internal partial class IslandWindow : Window
     public event Action? RecordingRequested;
 
     /// <summary>What Settings say about moving things and about screenshots.</summary>
-    public void SetOptions(bool motion, bool capture, bool black = false)
+    public void SetOptions(bool motion, bool capture, bool black = false, bool takesTurns = true)
     {
+        _takesTurns = takesTurns;
         Media.AllowsMotion = motion;
         Clips.SetCapture(capture);
         Controls.SetCapture(capture);
@@ -103,8 +118,10 @@ internal partial class IslandWindow : Window
             AutomationProperties.SetName(ShortSummary, string.Empty);
             ShowCover(null);
             _counting = _glancing = null;
+            _summing = null;
             _digits.Restart();
             _minute.Restart();
+            _turn.Restart();
         }
 
         Strip.Visibility = Show(enabled);
@@ -282,16 +299,79 @@ internal partial class IslandWindow : Window
         }
     }
 
-    /// <summary>The small island has room for one thing. Personal words appear only with details.</summary>
+    /// <summary>
+    /// The small island has room for one thing at a time. The width and the spoken name are about all of them, so they
+    /// stay the same from one turn to the next.
+    /// </summary>
     private void SetSummary(IslandFeeds feeds, PrivacyLevel privacy, PrivacyLevel songPrivacy)
     {
         IslandStatus status = feeds.Tasks.Snapshot.Status;
         TimeHub time = feeds.Time;
         string? song = songPrivacy == PrivacyLevel.Details && feeds.Media.Current is { Playing: true } playing ? playing.Title : null;
-        IslandSignal signal = SmallIsland.Choose(
-            status, time.HasDue, time is { IsTimerOver: false, Timer.IsPaused: false }, song is not null);
+        IReadOnlyList<IslandSignal> all = SmallIsland.Choose(
+            status, time.HasDue, time is { IsTimerOver: false, Timer.IsPaused: false }, song is not null, feeds.Pc.IsEnabled);
+        _turns.Set(all, _takesTurns, time.Now);
+        _summing = new Summing(feeds, privacy, song);
+        ShowTurn(_summing);
+        _turn.Restart();
+        IsBusy = all[0] != IslandSignal.Idle || (feeds.Pc.IsEnabled && feeds.Media.Current?.Playing == true);
+        string spoken = all[0] switch
+        {
+            IslandSignal.Due => $"{DueText(time, privacy)}. {status.GenericText}",
+            IslandSignal.Countdown => $"Timer running. {status.GenericText}", // Without the digits, or it would change every second.
+            IslandSignal.Music => $"Playing {song}",
+            _ => status.GenericText,
+        };
+        AutomationProperties.SetName(this, $"Island. {spoken}. {status.Unread} unread.");
+        Unread.Text = status.Unread > 0 ? status.Unread.ToString() : string.Empty;
+        UnreadBadge.Visibility = Show(status.Unread > 0);
+    }
+
+    private static string DueText(TimeHub time, PrivacyLevel privacy)
+    {
+        Reminder? due = time.IsTimerOver ? null : time.Upcoming.First(r => r.IsDue).Reminder;
+        return new DueAlert(due, time.Now).Text(privacy);
+    }
+
+    private UIElement[] TurnParts => [CompactMark, MiniCover, SongWave, Glance, SummaryFit];
+
+    /// <summary>The turn is over, or the small island can be seen again.</summary>
+    internal void NextTurn()
+    {
+        if (_summing is not { } from)
+        {
+            return;
+        }
+
+        IslandSignal before = _turns.Current;
+        _turns.Advance(from.Feeds.Time.Now);
+        if (_turns.Current == before)
+        {
+            return;
+        }
+
+        ShowTurn(from);
+        if (Media.AllowsMotion && IslandHost.SystemAllowsMotion())
+        {
+            // Both end by themselves and leave the plain values behind.
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var appear = new DoubleAnimation(0, 1, TurnTime) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
+            foreach (UIElement part in TurnParts)
+            {
+                part.BeginAnimation(OpacityProperty, appear);
+            }
+
+            _rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(7, 0, TurnTime) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        }
+    }
+
+    private void ShowTurn(Summing from)
+    {
+        (IslandFeeds feeds, PrivacyLevel privacy, string? song) = from;
+        IslandStatus status = feeds.Tasks.Snapshot.Status;
+        TimeHub time = feeds.Time;
+        IslandSignal signal = _turns.Current;
         string text = status.GenericText; // Too narrow for project names, so always neutral.
-        string spoken = text;
         string? shorter = null;
         switch (signal)
         {
@@ -300,9 +380,7 @@ internal partial class IslandWindow : Window
                 ShowSign("\uE7BA", "Island.Waiting", "!");
                 break;
             case IslandSignal.Due:
-                Reminder? due = time.IsTimerOver ? null : time.Upcoming.First(r => r.IsDue).Reminder;
-                text = new DueAlert(due, time.Now).Text(privacy);
-                spoken = $"{text}. {spoken}";
+                text = DueText(time, privacy);
                 ShowSign("\uEA8F", "Island.Waiting", "!");
                 break;
             case IslandSignal.Running:
@@ -311,12 +389,10 @@ internal partial class IslandWindow : Window
                 break;
             case IslandSignal.Countdown:
                 text = time.Timer!.TextAt(time.Now);
-                spoken = $"Timer running. {spoken}"; // Without the digits, or it would change every second.
                 ShowSign("\uE916", "Island.Active");
                 break;
             case IslandSignal.Music:
                 text = song!;
-                spoken = $"Playing {song}";
                 ShowSign("\uE8D6", "Island.Active");
                 break;
             default:
@@ -330,14 +406,10 @@ internal partial class IslandWindow : Window
         SongWave.Visibility = Show(signal == IslandSignal.Music);
         SongWave.Update(true, Media.AllowsMotion ? feeds.Media.Meter : null);
         ShowGlance(signal == IslandSignal.Idle && feeds.Pc.IsEnabled ? feeds : null);
-        IsBusy = signal != IslandSignal.Idle || (feeds.Pc.IsEnabled && feeds.Media.Current?.Playing == true);
         Summary.Text = text;
         ShortSummary.Text = shorter ?? text; // Trimmed when it must be.
         AutomationProperties.SetName(ShortSummary, signal == IslandSignal.Countdown ? "Timer" : text);
-        AutomationProperties.SetName(this, $"Island. {spoken}. {status.Unread} unread.");
         System.Windows.Documents.Typography.SetNumeralAlignment(Summary, signal == IslandSignal.Countdown ? FontNumeralAlignment.Tabular : FontNumeralAlignment.Normal);
-        Unread.Text = status.Unread > 0 ? status.Unread.ToString() : string.Empty;
-        UnreadBadge.Visibility = Show(status.Unread > 0);
         _counting = signal == IslandSignal.Countdown ? time : null;
         _digits.Restart();
     }

@@ -103,6 +103,9 @@ internal partial class PlayerWindow : Window
     /// <summary>Follows the island when that is black in every theme.</summary>
     public void SetBlack(bool black) => Theme.SetBlack(this, black);
 
+    /// <summary>The ad blocker was switched on or off, or is here now.</summary>
+    public void Refit() => _browser?.RefitAsync();
+
     /// <summary>Ends the player and what it plays.</summary>
     public void Release()
     {

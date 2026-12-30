@@ -54,6 +54,9 @@ public sealed record IslandSettings
     /// <summary>The window with YouTube Music and Spotify.</summary>
     public bool MusicPlayer { get; init; }
 
+    /// <summary>Keeps advertisements out of YouTube Music and the user's websites, with a program that Island downloads.</summary>
+    public bool BlockAds { get; init; }
+
     public bool Microphone { get; init; }
 
     public bool SensorUse { get; init; }
@@ -78,6 +81,9 @@ public sealed record IslandSettings
     public bool PresentationHidden { get; init; }
 
     public MotionMode Motion { get; init; } = MotionMode.System;
+
+    /// <summary>The small island goes through what is going on, instead of showing only the most important.</summary>
+    public bool TakeTurns { get; init; } = true;
 
     public IslandTheme Theme { get; init; } = IslandTheme.System;
 

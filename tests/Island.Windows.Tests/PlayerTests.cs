@@ -247,6 +247,44 @@ public class PlayerTests
     });
 
     [Fact]
+    public void Ad_blocker_reaches_an_open_player_only() => Run(() =>
+    {
+        List<Browser> made = [];
+        PlayerWindow window = Make(made);
+        window.Refit();
+        Assert.Empty(made);
+        window.Open(PlayerSite.Of(PlayerKind.YouTubeMusic), Away);
+        window.Refit();
+        Assert.Equal("refit", made[0].Asked);
+        window.End();
+    });
+
+    [Fact]
+    public void Settings_switch_the_ad_blocker_and_the_turns() => Run(() =>
+    {
+        string folder = Directory.CreateTempSubdirectory("IslandTests-").FullName;
+        try
+        {
+            using var service = new SettingsService(new SettingsStore(folder), Dispatcher.CurrentDispatcher);
+            var window = new SettingsWindow(service);
+            window.Update(new Topology(1, []), null);
+            Assert.Equal((false, true), (window.BlockAdsBox.IsChecked, window.TurnsBox.IsChecked));
+            window.BlockAdsBox.IsChecked = true;
+            window.TurnsBox.IsChecked = false;
+            Assert.Equal((true, false), (service.Current.BlockAds, service.Current.TakeTurns));
+            window.ShowBlocker("Getting it");
+            Assert.Equal((Visibility.Visible, "Getting it"), (window.BlockerNote.Visibility, window.BlockerNote.Text));
+            window.ShowBlocker(string.Empty);
+            Assert.Equal(Visibility.Collapsed, window.BlockerNote.Visibility);
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
     public void Settings_add_and_remove_own_sites() => Run(() =>
     {
         string folder = Directory.CreateTempSubdirectory("IslandTests-").FullName;
@@ -323,6 +361,12 @@ public class PlayerTests
         public void Back() => Asked = $"{Asked} back".Trim();
 
         public void Reload() => Asked = $"{Asked} reload".Trim();
+
+        public Task RefitAsync()
+        {
+            Asked = $"{Asked} refit".Trim();
+            return Task.CompletedTask;
+        }
 
         public void Rest(bool resting) => Resting = resting;
 

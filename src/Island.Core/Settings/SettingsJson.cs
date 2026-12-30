@@ -70,7 +70,7 @@ public static class SettingsJson
             // Older versions reject keys they do not know, so write these only when used.
             foreach ((string key, bool on) in new[]
             {
-                ("nowPlaying", settings.NowPlaying), ("songsEverywhere", settings.SongsEverywhere), ("musicPlayer", settings.MusicPlayer), ("lyrics", settings.Lyrics), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
+                ("nowPlaying", settings.NowPlaying), ("songsEverywhere", settings.SongsEverywhere), ("musicPlayer", settings.MusicPlayer), ("blockAds", settings.BlockAds), ("lyrics", settings.Lyrics), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
                 ("quickControls", settings.QuickControls), ("shelf", settings.Shelf), ("clipboardHistory", settings.ClipboardHistory),
                 ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("notes", settings.Notes), ("capture", settings.Capture),
             })
@@ -84,6 +84,11 @@ public static class SettingsJson
             if (!settings.Home)
             {
                 w.WriteBoolean("home", false); // As above.
+            }
+
+            if (!settings.TakeTurns)
+            {
+                w.WriteBoolean("takeTurns", false); // As above.
             }
 
             w.WriteBoolean("presentationHidden", settings.PresentationHidden);
@@ -219,9 +224,11 @@ public static class SettingsJson
             SoundEnabled = o.Bool("soundEnabled") ?? false,
             LaunchAtSignIn = o.Bool("launchAtSignIn") ?? false,
             Home = o.Bool("home") ?? true,
+            TakeTurns = o.Bool("takeTurns") ?? true,
             NowPlaying = o.Bool("nowPlaying") ?? false,
             SongsEverywhere = o.Bool("songsEverywhere") ?? false,
             MusicPlayer = o.Bool("musicPlayer") ?? false,
+            BlockAds = o.Bool("blockAds") ?? false,
             Lyrics = o.Bool("lyrics") ?? false,
             Microphone = o.Bool("microphone") ?? false,
             SensorUse = o.Bool("sensorUse") ?? false,

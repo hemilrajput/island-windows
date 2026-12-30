@@ -18,6 +18,11 @@ public sealed record PlayerSite(PlayerKind? Kind, string Name, Uri Home, Dip Wid
 
     public static PlayerSite Of(PlayerKind kind) => All.Single(s => s.Kind == kind);
 
+    /// <summary>
+    /// Spotify forbids ad blockers in its rules and can close an account for one, so the blocker rests while it is open.
+    /// </summary>
+    public bool MayBlockAds => Kind != PlayerKind.Spotify && !Home.IdnHost.EndsWith("spotify.com", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>How many websites of their own someone can add.</summary>
     public const int MaximumOwn = 6;
 

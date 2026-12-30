@@ -56,6 +56,8 @@ internal sealed class WebDoor(Func<PlayerWindow> create, Func<Surface, PlayerSit
         _window?.SetBlack(black);
     }
 
+    public void Refit() => _window?.Refit();
+
     /// <summary>Takes the window away. Sound goes on, as it does in any player.</summary>
     public void Conceal() => _window?.Conceal();
 

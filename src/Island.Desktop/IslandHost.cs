@@ -453,7 +453,7 @@ internal sealed class IslandHost : IDisposable
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
-        _window.SetOptions(_motion, settings.Capture, settings.Surface == IslandSurface.Black);
+        _window.SetOptions(_motion, settings.Capture, settings.Surface == IslandSurface.Black, settings.TakeTurns);
         _window.SetOutline(_display.CornerRadius.Value, _display.Compact.Touches);
         RefreshPrivacy();
     }

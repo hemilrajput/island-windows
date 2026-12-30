@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Island.Core.Media;
@@ -34,19 +35,25 @@ internal interface IPlayerBrowser : IDisposable
 
     void Reload();
 
+    /// <summary>The ad blocker was switched on or off. Loads the page again when that changes it.</summary>
+    Task RefitAsync();
+
     /// <summary>Uses less memory while nobody can see it. Music goes on.</summary>
     void Rest(bool resting);
 }
 
 /// <summary>
 /// Microsoft Edge's engine, with its own cookies in Island's folder. The pages cannot use the microphone, camera, files
-/// or other apps, and Island neither reads nor changes them.
+/// or other apps. Island neither reads nor changes them. The ad blocker does, for users who switched it on.
 /// </summary>
-internal sealed class PlayerBrowser(string folder) : IPlayerBrowser
+internal sealed class PlayerBrowser(string folder, AdBlocker blocker) : IPlayerBrowser
 {
+    /// <summary>What a new copy needs to get ready. A page that opens earlier still has its ads.</summary>
+    private static readonly TimeSpan GetsReady = TimeSpan.FromSeconds(2.5);
+
     private readonly WebView2 _view = new() { DefaultBackgroundColor = System.Drawing.Color.Black };
     private PlayerSite? _site;
-    private bool _disposed;
+    private bool _disposed, _isFitted;
 
     public UIElement View => _view;
 
@@ -70,6 +77,7 @@ internal sealed class PlayerBrowser(string folder) : IPlayerBrowser
                 {
                     IsCustomCrashReportingEnabled = true, // Crash reports are not sent.
                     ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay, // Thin ones, because the window is small.
+                    AreBrowserExtensionsEnabled = true, // Always, because all windows on one folder must ask for the same.
                 });
             if (_disposed)
             {
@@ -83,9 +91,11 @@ internal sealed class PlayerBrowser(string folder) : IPlayerBrowser
             }
 
             SetUp(_view.CoreWebView2!);
+            blocker.Refresh();
         }
 
-        if (_site == site) // Another one may have been chosen meanwhile.
+        await FitAsync(site);
+        if (!_disposed && _site == site) // Another one may have been chosen meanwhile.
         {
             _view.ZoomFactor = site.Zoom;
             _view.CoreWebView2!.Navigate(site.Home.AbsoluteUri);
@@ -108,6 +118,14 @@ internal sealed class PlayerBrowser(string folder) : IPlayerBrowser
         }
     }
 
+    public async Task RefitAsync()
+    {
+        if (_site is { } site && await FitAsync(site) && _site == site)
+        {
+            Reload();
+        }
+    }
+
     public void Rest(bool resting)
     {
         if (!_disposed && _view.CoreWebView2 is { } core)
@@ -123,6 +141,60 @@ internal sealed class PlayerBrowser(string folder) : IPlayerBrowser
             _disposed = true;
             (_view.Parent as Panel)?.Children.Remove(_view);
             _view.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Gives the engine the ad blocker, or takes it away. True when that changed something. A window keeps the copy it
+    /// started with, so a newer one never interrupts the music.
+    /// </summary>
+    private async Task<bool> FitAsync(PlayerSite site)
+    {
+        if (_disposed || _view.CoreWebView2 is not { } core)
+        {
+            return false;
+        }
+
+        try
+        {
+            string note = Path.Combine(folder, "blocker.txt"); // Goes away together with what the engine stored.
+            string[] had = File.Exists(note) ? File.ReadAllLines(note) : []; // The version, and what the engine calls it.
+            IReadOnlyList<CoreWebView2BrowserExtension> all = await core.Profile.GetBrowserExtensionsAsync();
+            CoreWebView2BrowserExtension? present = had.Length == 2 ? all.FirstOrDefault(x => x.Id == had[1]) : null;
+            bool wanted = blocker.Folder is not null && site.MayBlockAds, changed = false;
+            if (present is not null && (blocker.Folder is null || (had[0] != blocker.Version && !_isFitted)))
+            {
+                await present.RemoveAsync();
+                File.Delete(note);
+                (present, changed) = (null, true);
+            }
+
+            if (present is null && wanted)
+            {
+                string version = blocker.Version!;
+                present = await core.Profile.AddBrowserExtensionAsync(blocker.Folder);
+                File.WriteAllLines(note, [version, present.Id]);
+                await Task.Delay(GetsReady);
+                changed = true;
+            }
+            else if (present is not null && present.IsEnabled != wanted)
+            {
+                await present.EnableAsync(wanted);
+                if (wanted)
+                {
+                    await Task.Delay(GetsReady);
+                }
+
+                changed = true;
+            }
+
+            _isFitted = true;
+            return changed && !_disposed;
+        }
+        catch (Exception) // A policy can forbid it, and each reason fails in its own way. Music without it is better than none.
+        {
+            blocker.Refuse();
+            return false;
         }
     }
 

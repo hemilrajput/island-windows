@@ -75,6 +75,8 @@ This example represents two displays after the laptop has been confirmed by the 
 | `songsEverywhere` | Boolean. Default false. Shows song titles, artwork and lyrics also on displays that hide project names. Mirrored and unverified displays stay generic. Written only when true, like `nowPlaying`. |
 | `lyrics` | Boolean. Default false. Shows synced lyrics on the Music page, wherever song titles may be shown. Needs `nowPlaying`. Sends the title, artist and length of the song to lrclib.net while the page is open. Written only when true. |
 | `musicPlayer` | Boolean. Default false. Offers YouTube Music and Spotify on the Music page, in a window of Island's own. Turning it off stops the player and keeps its sign-in. **Clear now** in Settings deletes that. Written only when true, like `nowPlaying`. |
+| `blockAds` | Boolean. Default false. Keeps ads out of YouTube Music and the user's websites with uBlock Origin Lite, which Island downloads from its project on GitHub into its own folder. It rests while Spotify is open. Turning it off deletes the copy. Written only when true. |
+| `takeTurns` | Boolean. Default true. The small island goes through running tasks, the timer, the song and the time. When false it shows only the most important. Written only when false. |
 | `microphone` | Boolean. Default false. Shows the mute button and turns on the `shortcuts.microphone` binding. Written only when true, like `nowPlaying`. |
 | `sensorUse` | Boolean. Default false. Shows when an app uses the microphone or camera. Written only when true, like `nowPlaying`. |
 | `quickControls` | Boolean. Default false. Adds the Controls page to the card. Written only when true, like `nowPlaying`. |

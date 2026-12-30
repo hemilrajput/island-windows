@@ -134,6 +134,8 @@ internal partial class SettingsWindow : Window
             Startup.IsChecked = settings.LaunchAtSignIn;
             NowPlaying.IsChecked = settings.NowPlaying;
             MusicPlayerBox.IsChecked = settings.MusicPlayer;
+            BlockAdsBox.IsChecked = settings.BlockAds;
+            TurnsBox.IsChecked = settings.TakeTurns;
             LyricsBox.IsChecked = settings.Lyrics;
             SongsBox.IsChecked = settings.SongsEverywhere;
             MicrophoneBox.IsChecked = settings.Microphone;
@@ -415,6 +417,31 @@ internal partial class SettingsWindow : Window
         {
             bool enabled = MusicPlayerBox.IsChecked == true;
             _service.Update(s => s with { MusicPlayer = enabled });
+        }
+    }
+
+    private void OnBlockAds(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = BlockAdsBox.IsChecked == true;
+            _service.Update(s => s with { BlockAds = enabled });
+        }
+    }
+
+    /// <summary>What the ad blocker is doing. Empty while it is off.</summary>
+    public void ShowBlocker(string text)
+    {
+        BlockerNote.Text = text;
+        BlockerNote.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnTurns(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = TurnsBox.IsChecked == true;
+            _service.Update(s => s with { TakeTurns = enabled }, prompt: true);
         }
     }
 

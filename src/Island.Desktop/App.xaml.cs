@@ -35,6 +35,7 @@ public partial class App : Application
     private IdentifyBadges? _badges;
     private SettingsWindow? _settingsWindow;
     private TaskWindow? _taskWindow;
+    private AdBlocker? _blocker;
     private WebDoor? _players, _sitesDoor; // Two, so that opening a website does not stop the music.
     private SitesHub? _sites;
     private ReminderWindow? _reminderWindow;
@@ -116,11 +117,12 @@ public partial class App : Application
         _notes = new NotesHub(Protected("notes.bin"));
         _weather = new WeatherHub(TimeProvider.System, Dispatcher);
         _sites = new SitesHub();
-        _players = new WebDoor(() => new PlayerWindow(() => new PlayerBrowser(PlayerFolder)), MakeRoom);
+        _blocker = new AdBlocker(Path.Combine(SettingsStore.DefaultDirectory, "blocker"), TimeProvider.System);
+        _players = new WebDoor(() => new PlayerWindow(() => new PlayerBrowser(PlayerFolder, _blocker)), MakeRoom);
         _sitesDoor = new WebDoor(
             () =>
             {
-                var window = new PlayerWindow(() => new PlayerBrowser(PlayerFolder));
+                var window = new PlayerWindow(() => new PlayerBrowser(PlayerFolder, _blocker));
                 window.Offer(_sites.Sites);
                 return window;
             },
@@ -153,6 +155,12 @@ public partial class App : Application
         _time.Changed += _windows.Refresh;
         _calendar.Changed += _windows.Refresh;
         _calendar.Changed += UpdateSettingsWindow;
+        _blocker.Changed += () =>
+        {
+            _players.Refit();
+            _sitesDoor.Refit();
+            UpdateSettingsWindow();
+        };
         _shelf.Changed += _windows.Refresh;
         _clips.Changed += _windows.Refresh;
         _microphone.Changed += () =>
@@ -295,6 +303,7 @@ public partial class App : Application
         _windowsMedia?.Dispose();
         _lyrics?.Dispose();
         _weather?.Dispose();
+        _blocker?.Dispose();
         _microphone?.Dispose();
         _sensors?.Dispose();
         _pc?.Dispose();
@@ -355,6 +364,7 @@ public partial class App : Application
             _players!.End();
         }
 
+        _blocker!.Apply(settings.BlockAds);
         _sites!.Apply(settings.Sites);
         _sitesDoor!.Offer(_sites.Sites);
         if (_sites.Sites.Count == 0)
@@ -891,6 +901,7 @@ public partial class App : Application
     {
         _settingsWindow?.ShowIntegrationStatus(_integrations!.BuildStatus, _integrations.ClaudeStatus);
         _settingsWindow?.ShowStorage(_time!.HasProblem, _clips!.HasProblem);
+        _settingsWindow?.ShowBlocker(_blocker!.Describe());
         _settingsWindow?.ShowCalendar(_calendar!.State, _calendar.Server, _calendar.HasProblem, _calendar.Skipped);
         string?[] notices =
         [

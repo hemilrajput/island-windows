@@ -47,12 +47,15 @@ public class CardPagesTests
     }
 
     [Theory]
-    [InlineData(1, 1, true, true, true, IslandSignal.Waiting)]
-    [InlineData(1, 0, true, true, true, IslandSignal.Due)]
-    [InlineData(1, 0, false, true, true, IslandSignal.Running)]
-    [InlineData(0, 0, false, true, true, IslandSignal.Countdown)]
-    [InlineData(0, 0, false, false, true, IslandSignal.Music)]
-    [InlineData(0, 0, false, false, false, IslandSignal.Idle)]
-    public void Small_island_says_the_most_urgent_thing(int active, int waiting, bool due, bool counting, bool playing, IslandSignal expected) =>
-        Assert.Equal(expected, SmallIsland.Choose(new IslandStatus(active, waiting, 0), due, counting, playing));
+    [InlineData(1, 1, true, true, true, true, IslandSignal.Waiting)]
+    [InlineData(1, 0, true, true, true, true, IslandSignal.Due)]
+    [InlineData(1, 0, false, true, true, true, IslandSignal.Running, IslandSignal.Countdown, IslandSignal.Music, IslandSignal.Idle)]
+    [InlineData(1, 0, false, false, true, false, IslandSignal.Running, IslandSignal.Music)]
+    [InlineData(0, 0, false, true, true, true, IslandSignal.Countdown, IslandSignal.Music, IslandSignal.Idle)]
+    [InlineData(0, 0, false, false, true, false, IslandSignal.Music)]
+    [InlineData(0, 0, false, false, false, false, IslandSignal.Idle)]
+    [InlineData(0, 0, false, false, false, true, IslandSignal.Idle)]
+    public void Small_island_says_the_most_urgent_thing_alone_and_the_rest_in_order(
+        int active, int waiting, bool due, bool counting, bool playing, bool showsTime, params IslandSignal[] expected) =>
+        Assert.Equal(expected, SmallIsland.Choose(new IslandStatus(active, waiting, 0), due, counting, playing, showsTime));
 }

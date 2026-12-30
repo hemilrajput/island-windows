@@ -93,13 +93,24 @@ An .ics link gives anyone who has it the whole calendar, so it is treated like a
 YouTube Music and Spotify run in Microsoft Edge WebView2, the engine that is part of Windows 11. It gets its own window, because websites are code from someone else.
 
 - Off by default. Only a click on the Music page or on an own website on Home opens one. Only this feature, lyrics, weather and the calendar link use the network.
-- Island does not read, change or script the pages. It sees the address, whether there is sound, and what any player tells Windows: title, artist, artwork and position.
+- Island itself does not read, change or script the pages. The ad blocker below does, for users who switch it on. Island sees the address, whether there is sound, and what any player tells Windows: title, artist, artwork and position.
 - Pages cannot use the microphone, camera, location, notifications, clipboard or files, cannot download and cannot open other apps. Passwords and form entries are never saved. Developer tools are off.
 - The window opens `https` addresses only. Signing in can lead through other companies' pages, so any host is allowed and the top bar names it. Links that ask for a new window go to the user's browser, only after a click.
 - The user signs in on the website itself. Island never sees a password. Cookies stay in Island's folder, apart from those of any browser. Other programs the same user runs could read them, as with any browser.
 - Websites the user adds follow the same rules in a second window, so opening one does not stop the music. Only displays with details show their buttons or open them. Both windows share one folder of cookies. Before a site is opened, Island never contacts it, not even for its icon.
 - **Clear now** in Settings stops both windows and deletes that folder. So does uninstalling with `-RemoveSettings`.
 - The websites and the engine follow their own privacy terms. The engine checks addresses with SmartScreen and can send Microsoft diagnostic data. Its crash reports are switched off.
+
+### Ad blocker decision
+
+Off by default. For users who switch it on, Island gives the engine uBlock Origin Lite, an open ad blocker (GPL 3) that many browsers offer in their stores.
+
+- Island does not contain or pass on the program. It downloads the published file from `github.com/uBlockOrigin/uBOL-home`, only over https, without cookies, an account or its own name.
+- The file is used only when its address, version, size and SHA-256 match what that project's release says. This catches a damaged or swapped file. It does not protect against someone who takes over the project, the same as with any browser extension that updates itself.
+- Island asks for a newer release when a web window opens, at most every three days. A window keeps the copy it started with.
+- The blocker can read and change every page in Island's web windows, also signed-in ones. It cannot reach the user's browsers, other programs or files.
+- YouTube's terms forbid ad blockers and YouTube can refuse to play. Spotify's rules forbid them too and it can close accounts, so the blocker rests while a Spotify page is the one Island opened. Settings says both. Anyone who passes Island on should look at these terms first.
+- Switching it off takes it out of the engine and deletes the copy.
 
 ## Sign-in startup decision
 
