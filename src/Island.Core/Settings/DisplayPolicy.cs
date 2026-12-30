@@ -6,7 +6,12 @@ namespace Island.Core.Settings;
 /// <summary>Settings resolved for one live surface. Runtime hiding is applied separately.</summary>
 public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyLevel Privacy, FullscreenMode Fullscreen)
 {
-    public PanelSpec Expanded => Compact with { Width = PanelSpec.Expanded.Width, Height = PanelSpec.Expanded.Height };
+    /// <summary>Counts need far less room than a task list.</summary>
+    public PanelSpec Expanded(PrivacyLevel shown) => Compact with
+    {
+        Width = PanelSpec.Expanded.Width,
+        Height = shown == PrivacyLevel.Details ? PanelSpec.Expanded.Height : PanelSpec.CountsHeight,
+    };
 
     public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64) };
 }

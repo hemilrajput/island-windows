@@ -14,4 +14,7 @@ public sealed record PanelSpec(Dip Width, Dip Height, PanelAnchor Anchor, Dip Of
         new(new Dip(168), new Dip(36), PanelAnchor.Center, new Dip(0), new Dip(8));
 
     public static PanelSpec Expanded { get; } = Compact with { Width = new Dip(380), Height = new Dip(320) };
+
+    /// <summary>Card height when it only shows counts and the settings button.</summary>
+    public static Dip CountsHeight { get; } = new(208);
 }

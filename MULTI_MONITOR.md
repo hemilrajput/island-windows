@@ -76,7 +76,7 @@ y = clamp(T + px(topGapDip), T + edge, B - edge - height)
 return [x, y, x + width, y + height)
 ```
 
-Use `topGapDip=8`, `compactWidthDip=168` and `compactHeightDip=36` by default. An expanded panel requests `380 × 320` DIPs. If its usable area is under `280 × 160` DIPs, keep the compact island and offer the normal accessible task window through the tray. For a smaller but usable expanded panel, wrap text and provide internal scrolling. NoRoom means suppress that surface until it has adequate space.
+Use `topGapDip=8`, `compactWidthDip=168` and `compactHeightDip=36` by default. An expanded panel requests `380 × 320` DIPs, or `380 × 208` when it only shows counts. If its usable area is under `280 × 160` DIPs, keep the compact island and offer the normal accessible task window through the tray. For a smaller but usable expanded panel, wrap text and provide internal scrolling. NoRoom means suppress that surface until it has adequate space.
 
 ### Worked examples
 

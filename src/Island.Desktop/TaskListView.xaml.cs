@@ -38,6 +38,9 @@ internal partial class TaskListView : UserControl
         IsVisibleChanged += (_, _) => ScheduleAges();
     }
 
+    /// <summary>The button only appears where a subscriber can open the settings.</summary>
+    public event Action? SettingsRequested;
+
     /// <summary>Row refreshes caused only by the passing of time.</summary>
     internal int Refreshes { get; private set; }
 
@@ -60,6 +63,7 @@ internal partial class TaskListView : UserControl
         IslandStatus status = snapshot.Status;
         Counts.Text = $"Active: {status.Active}\nWaiting for you: {status.Waiting}\nUnread: {status.Unread}\nDetails are hidden on this display.";
         Counts.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
+        ChooseButton.Visibility = details || SettingsRequested is null ? Visibility.Collapsed : Visibility.Visible;
         Empty.Visibility = details && snapshot.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!details)
         {
@@ -110,6 +114,8 @@ internal partial class TaskListView : UserControl
             _rows[i].Update(items[i], hub.Now, hub.CanOpen(items[i].Key));
         }
     }
+
+    private void OnChoose(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
     private void OnAction(object sender, RoutedEventArgs e)
     {

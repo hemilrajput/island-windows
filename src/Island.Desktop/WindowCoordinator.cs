@@ -23,6 +23,9 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
     /// <summary>A click could not open a card because the display is too small for one.</summary>
     public event Action<Surface>? TaskWindowRequested;
 
+    /// <summary>Someone wants to change what this display shows.</summary>
+    public event Action<SurfaceId>? SettingsRequested;
+
     /// <summary>
     /// An island that could present alerts no longer can. Raised only after every window is up to date.
     /// </summary>
@@ -186,6 +189,7 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
             host = new IslandHost(surface, DisplayPolicy.Resolve(surface, _settings), _settings, tasks);
             host.SetRedacted(_redacted);
             host.ExpandRequested += RequestExpand;
+            host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
             host.CollapseRequested += Collapse;
             _hosts.Add(surface.Id, host);
         }

@@ -30,9 +30,10 @@ internal sealed class IslandHost : IDisposable
     private TaskItem? _alert;
     private bool _redacted;
     private bool _requestedVisible;
+    private bool _motion;
     private bool _hasRoom;
     private bool _disposed;
-    private (long Width, long Height, int Dpi) _clip;
+    private (PixelRect Shape, int Dpi)? _clip; // Relative to the window.
 
     public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings, TaskHub tasks)
     {
@@ -49,6 +50,7 @@ internal sealed class IslandHost : IDisposable
         _window.MouseEnter += OnMouseEnter;
         _window.MouseLeave += OnMouseLeave;
         _window.MouseLeftButtonUp += OnClick;
+        _window.Tasks.SettingsRequested += OnSettings;
         try
         {
             OverlayWindow.MakePassive(Handle);
@@ -62,6 +64,8 @@ internal sealed class IslandHost : IDisposable
 
     /// <summary>The flag is true for a deliberate click and false for hover.</summary>
     public event Action<IslandHost, bool>? ExpandRequested;
+
+    public event Action<IslandHost>? SettingsRequested;
 
     public event Action<IslandHost>? CollapseRequested;
 
@@ -94,6 +98,7 @@ internal sealed class IslandHost : IDisposable
         {
             _redacted = redacted;
             RefreshPrivacy();
+            Place(); // The open card is shorter without details.
         }
     }
 
@@ -165,7 +170,9 @@ internal sealed class IslandHost : IDisposable
         _window.MouseEnter -= OnMouseEnter;
         _window.MouseLeave -= OnMouseLeave;
         _window.MouseLeftButtonUp -= OnClick;
+        _window.Tasks.SettingsRequested -= OnSettings;
         ExpandRequested = null;
+        SettingsRequested = null;
         CollapseRequested = null;
         _source.RemoveHook(OnMessage);
         _window.Close();
@@ -175,6 +182,7 @@ internal sealed class IslandHost : IDisposable
     {
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
+        _motion = settings.Motion == MotionMode.System;
         RefreshPrivacy();
     }
 
@@ -190,54 +198,100 @@ internal sealed class IslandHost : IDisposable
     private void SetView(IslandView view)
     {
         _hover.Stop();
+        bool changed = _view != view;
         _view = view;
         _window.SetView(view);
         RefreshTasks();
-        Place();
+        if (changed || !_window.IsMoving)
+        {
+            Place(changed);
+        }
     }
 
-    private void Place()
+    /// <summary>Replaced in tests, because the answer depends on the Windows animation setting.</summary>
+    internal static Func<bool> SystemAllowsMotion { get; set; } = () => SystemParameters.ClientAreaAnimation;
+
+    internal bool IsMoving => _window.IsMoving;
+
+    /// <summary>Only a change of view is animated. Everything else ends any motion and applies at once.</summary>
+    private void Place(bool animate = false)
     {
-        PanelSpec panel = _view switch
-        {
-            IslandView.Expanded => _display.Expanded,
-            IslandView.Banner => _display.Banner,
-            _ => _display.Compact,
-        };
-        PixelRect? target = PlacementPolicy.CalculateBounds(_surface.Work, _surface.Dpi, panel);
-        _hasRoom = target is not null;
-        if (target is null)
-        {
-            return;
-        }
+        _hasRoom = Bounds(_surface.Dpi) is not null;
 
         // Resizing a transparent window that was never shown leaks GDI objects, so wait until it is needed.
-        if (!_requestedVisible)
+        if (!_hasRoom || !_requestedVisible)
         {
+            _window.StopMotion();
             return;
         }
 
         // The first move puts the HWND on its monitor. Its own DPI then decides the final rectangle.
-        MoveIfNeeded(target.Value);
+        // Skip it when the window is already there, or a display with another DPI would resize it twice.
         int dpi = OverlayWindow.GetDpi(Handle);
+        if (dpi != 0 && OverlayWindow.GetBounds(Handle) != Stage(dpi) && Stage(_surface.Dpi) is { } first)
+        {
+            MoveIfNeeded(first);
+            dpi = OverlayWindow.GetDpi(Handle);
+        }
+
         if (dpi == 0)
         {
             throw new InvalidOperationException("The overlay handle is no longer valid.");
         }
 
-        target = PlacementPolicy.CalculateBounds(_surface.Work, dpi, panel);
-        _hasRoom = target is not null;
-        if (target is not { } bounds)
+        _hasRoom = Bounds(dpi) is not null;
+        if (Bounds(dpi) is not { } bounds || Stage(dpi) is not { } stage)
         {
+            _window.StopMotion();
             return;
         }
 
-        MoveIfNeeded(bounds);
-        if (_clip != (bounds.Width, bounds.Height, dpi))
+        MoveIfNeeded(stage);
+        double scale = dpi / 96.0;
+        PixelRect target = Within(bounds, stage);
+        var shape = new Rect(target.Left / scale, target.Top / scale, target.Width / scale, target.Height / scale);
+        if (animate && _motion && _window.IsVisible && _clip is { } clip && clip.Dpi == dpi && SystemAllowsMotion())
         {
-            OverlayWindow.ClipToRoundedShape(
-                Handle, (int)bounds.Width, (int)bounds.Height, (int)CornerRadius.ToPixels(dpi));
-            _clip = (bounds.Width, bounds.Height, dpi);
+            bool grows = shape.Width * shape.Height > _window.ShapeBounds.Width * _window.ShapeBounds.Height;
+            Clip(Union(clip.Shape, target), dpi); // Transparent pixels take no clicks meanwhile.
+            _window.StartMotion(shape, TimeSpan.FromMilliseconds(grows ? 240 : 180), () => Clip(target, dpi));
+            return;
+        }
+
+        _window.SetShape(shape);
+        Clip(target, dpi);
+    }
+
+    private PixelRect? Bounds(int dpi) => Bounds(_view, dpi);
+
+    private PixelRect? Bounds(IslandView view, int dpi) => PlacementPolicy.CalculateBounds(_surface.Work, dpi, view switch
+    {
+        IslandView.Expanded => _display.Expanded(Privacy),
+        IslandView.Banner => _display.Banner,
+        _ => _display.Compact,
+    });
+
+    /// <summary>
+    /// The window has room for every view, and only its region and drawn shape change between them.
+    /// Resizing it would show the old picture in the wrong place for one frame.
+    /// </summary>
+    private PixelRect? Stage(int dpi) =>
+        Bounds(IslandView.Compact, dpi) is { } compact && Bounds(IslandView.Banner, dpi) is { } banner
+        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Expanded(PrivacyLevel.Details)) is { } card
+            ? Union(Union(compact, banner), card) : null;
+
+    private static PixelRect Union(PixelRect a, PixelRect b) => new(
+        Math.Min(a.Left, b.Left), Math.Min(a.Top, b.Top), Math.Max(a.Right, b.Right), Math.Max(a.Bottom, b.Bottom));
+
+    private static PixelRect Within(PixelRect r, PixelRect stage) =>
+        new(r.Left - stage.Left, r.Top - stage.Top, r.Right - stage.Left, r.Bottom - stage.Top);
+
+    private void Clip(PixelRect shape, int dpi)
+    {
+        if (_clip != (shape, dpi))
+        {
+            OverlayWindow.ClipToRoundedShape(Handle, shape, (int)CornerRadius.ToPixels(dpi));
+            _clip = (shape, dpi);
         }
     }
 
@@ -300,6 +354,8 @@ internal sealed class IslandHost : IDisposable
             ExpandRequested?.Invoke(this, false);
         }
     }
+
+    private void OnSettings() => SettingsRequested?.Invoke(this);
 
     private void OnClick(object sender, MouseButtonEventArgs e) => ExpandRequested?.Invoke(this, true);
 

@@ -358,6 +358,127 @@ public class DesktopLifecycleTests
         hub.Dispose();
     });
 
+    [Theory]
+    [InlineData(true, MotionMode.System, true)]
+    [InlineData(false, MotionMode.System, false)] // Windows animation effects are off.
+    [InlineData(true, MotionMode.Off, false)]
+    public void Card_opens_and_closes_smoothly_only_where_motion_is_allowed(
+        bool system, MotionMode mode, bool expected) => OnDispatcher(() =>
+    {
+        Func<bool> original = IslandHost.SystemAllowsMotion;
+        IslandHost.SystemAllowsMotion = () => system;
+        try
+        {
+            using var windows = new WindowCoordinator(Hub());
+            windows.SetReliable(true);
+            windows.Apply(new Topology(1, [A]), IslandSettings.Default with { Motion = mode });
+            IslandHost host = windows.Hosts.Single();
+            PixelRect compact = OverlayWindow.GetVisibleBounds(host.Handle)!.Value;
+            PixelRect stage = OverlayWindow.GetBounds(host.Handle)!.Value;
+            var window = (IslandWindow)HwndSource.FromHwnd(host.Handle).RootVisual;
+
+            host.TrySetExpanded(true);
+            PixelRect card = OverlayWindow.GetVisibleBounds(host.Handle)!.Value; // All of it may be drawn on.
+            Assert.Equal(expected, host.IsMoving);
+            List<double> widths = Play();
+            Assert.Equal(card, OverlayWindow.GetVisibleBounds(host.Handle));
+            Assert.Equal(widths.Order(), widths); // Never jumps back.
+            Assert.Equal(expected, widths.Count > 2);
+
+            host.TrySetExpanded(false);
+            Assert.Equal(0, window.Tasks.RowCount); // Rows go at once, not at the end of the motion.
+            Assert.Equal(expected, host.IsMoving);
+            Play();
+            Assert.Equal(compact, OverlayWindow.GetVisibleBounds(host.Handle));
+            Assert.Equal(stage, OverlayWindow.GetBounds(host.Handle)); // Resizing the window would flash.
+            Assert.False(window.HasAnimatedProperties); // Nothing keeps rendering at rest.
+
+            if (expected)
+            {
+                host.TrySetExpanded(true);
+                while (host.IsMoving && window.ShapeBounds.Width < 200)
+                {
+                    PumpOnce();
+                }
+
+                double reached = window.ShapeBounds.Width;
+                host.TrySetExpanded(false); // The pointer left halfway: turn back from here.
+                Assert.InRange(window.ShapeBounds.Width, reached - 1, reached + 1);
+                host.SetVisible(false);
+                Assert.False(host.IsMoving);
+            }
+
+            List<double> Play()
+            {
+                var widths = new List<double>();
+                long started = Environment.TickCount64;
+                while (host.IsMoving && Environment.TickCount64 - started < 5000)
+                {
+                    widths.Add(window.ShapeBounds.Width);
+                    PumpOnce();
+                }
+
+                Assert.False(host.IsMoving);
+                return widths;
+            }
+
+            static void PumpOnce()
+            {
+                Thread.Sleep(2);
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+        }
+        finally
+        {
+            IslandHost.SystemAllowsMotion = original;
+        }
+    });
+
+    [Fact]
+    public void Counts_card_is_short_and_leads_to_settings_for_its_display() => OnDispatcher(() =>
+    {
+        Surface saved = A with { Identity = new DisplayIdentity("f", "m") };
+        var id = new ProfileId(Guid.NewGuid());
+        IslandSettings settings = SettingsEditor.UpdateProfile(
+            SettingsEditor.AddProfile(IslandSettings.Default, saved.Identity!, id, "Laptop"), id,
+            p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } });
+        using var windows = new WindowCoordinator(Hub());
+        SurfaceId? requested = null;
+        windows.SettingsRequested += surface => requested = surface;
+        windows.SetReliable(true);
+        windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, B]), settings), settings);
+
+        IslandHost details = windows.Hosts.Single(h => h.SurfaceId == saved.Id), counts = windows.Hosts.Single(h => h.SurfaceId == B.Id);
+        Assert.True(details.TrySetExpanded(true));
+        Assert.True(counts.TrySetExpanded(true));
+        Assert.Equal(320, Height(details));
+        Assert.Equal(208, Height(counts));
+        Assert.Null(Button(details));
+
+        Button button = Button(counts)!;
+        Assert.True(button.TransformToAncestor(Root(counts)).Transform(new Point(0, button.ActualHeight)).Y <= 208 - 16);
+        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(B.Id, requested);
+
+        windows.SetRedacted(true); // Details are withheld, so this card shrinks too.
+        Assert.Equal(208, Height(details));
+        windows.SetRedacted(false);
+        Assert.Equal(320, Height(details));
+
+        // Each window converts with the DPI of the real monitor it is on.
+        static long Height(IslandHost h) =>
+            (long)Math.Round(OverlayWindow.GetVisibleBounds(h.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(h.Handle));
+
+        static Visual Root(IslandHost h) => System.Windows.Interop.HwndSource.FromHwnd(h.Handle).RootVisual;
+
+        static Button? Button(IslandHost h)
+        {
+            var window = (IslandWindow)Root(h);
+            window.UpdateLayout();
+            return window.Tasks.ChooseButton.IsVisible ? window.Tasks.ChooseButton : null;
+        }
+    });
+
     [Fact]
     public void Incomplete_scan_is_used_and_retried_a_limited_number_of_times() => OnDispatcher(() =>
     {

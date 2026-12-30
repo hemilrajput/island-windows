@@ -48,6 +48,12 @@ internal partial class SettingsWindow : Window
     public static IReadOnlyList<Surface> Order(Topology topology) =>
         [.. topology.Screens.OrderBy(s => s.Bounds.Left).ThenBy(s => s.Bounds.Top).ThenBy(s => s.Id.Value)];
 
+    public void Select(SurfaceId surface)
+    {
+        _selected = surface;
+        Update(_topology, Notice.Text.Length == 0 ? null : Notice.Text);
+    }
+
     public void Update(Topology topology, string? notice)
     {
         _topology = topology;

@@ -36,7 +36,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 197 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 47 passed. None skipped.
+- `Island.Core.Tests`: 197 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 51 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -73,6 +73,14 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 | Alert, send to pixels changed, 100 events | under 250 ms p95 | 96 counted: median 36 ms, p95 56 ms, slowest 1150 ms. None on the wrong display. Two had no detected pixel change and two found the island busy |
 | One hook process, separate from Island | - | median 67 ms |
 
+## Motion
+
+- The island opens in 240 ms and closes in 180 ms. The window keeps one size; only its region and drawn shape change. Follows the Windows animation setting and `motion`.
+- Frame timing without a recorder, 20 changes per run on each display (120 and 96 DPI, 60 Hz): median 17 ms between frames.
+- Screen recordings on both displays: resizing the window showed the old picture in the wrong place for a frame, which is why it no longer resizes. In five of the last six recordings the shape never moved the wrong way, with one off-centre frame in two of them. In the sixth the island was missing from the picture partway through, probably covered by another window. An earlier laptop recording also had few frames and was not explained.
+- Alerts with motion, 8 events: all on the expected display, median 124 ms, slowest 159 ms. The script watches a point near the banner's edge, which the growing shape reaches later. The 100-event result above is from before motion.
+- Not run: idle use with motion, reduced motion switched in Windows by hand, hover by hand, 165 Hz.
+
 ## Tested adapters
 
 | Adapter | Windows | Tool version | Tested events | Enabled |
@@ -101,7 +109,7 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - With a background subagent, Claude Code ends the main turn and later starts another, so Island can report a response before the subagent's result is in. Whether the second turn was announced was not confirmed.
 - Codex hook details came from a summary of its documentation and must be checked again before I-20.
 - M1 lists H06 and H08, but they rely on M2 features. Run them together with the M2 checks.
-- Island has no animations yet, so the `motion` setting is stored but has nothing to change.
+- Text is revealed while the card opens, so its left edge is cut off for a few frames.
 - `launchAtSignIn` and `integrations.codex` are validated and stored but unused.
 - Shortcuts can only be changed by editing settings.json while Island is closed.
 - A same-model replacement on the same port cannot be told apart from the original display.

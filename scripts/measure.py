@@ -15,7 +15,7 @@ u, k, g, ps, a = C.windll.user32, C.windll.kernel32, C.windll.gdi32, C.windll.ps
 u.SetProcessDpiAwarenessContext.argtypes = [C.c_void_p]; u.SetProcessDpiAwarenessContext(-4)
 u.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 u.GetDC.restype = W.HDC; g.GetPixel.argtypes = [W.HDC, C.c_int, C.c_int]; u.ReleaseDC.argtypes = [W.HWND, W.HDC]
-u.GetDpiForWindow.argtypes = [W.HWND]; u.GetWindowRect.argtypes = [W.HWND, C.c_void_p]
+u.GetDpiForWindow.argtypes = [W.HWND]; u.GetWindowRect.argtypes = u.GetWindowRgnBox.argtypes = [W.HWND, C.c_void_p]
 k.CreateFileW.restype = W.HANDLE
 k.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
 k.WriteFile.argtypes = k.ReadFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.POINTER(W.DWORD), C.c_void_p]
@@ -40,14 +40,19 @@ class Memory(C.Structure):  # PROCESS_MEMORY_COUNTERS_EX2
 def px(dip, dpi): return (2 * dip * dpi + 96) // 192
 
 
+def bounds(h):  # Island's window has room for every view, so its region is what can be seen.
+    r, box = W.RECT(), W.RECT(); u.GetWindowRect(h, C.byref(r))
+    if u.GetWindowRgnBox(h, C.byref(box)): return r.left + box.left, r.top + box.top, r.left + box.right, r.top + box.bottom
+    return r.left, r.top, r.right, r.bottom
+
+
 def windows(pid):
     found = []
     def visit(h, _):
         owner = W.DWORD(); u.GetWindowThreadProcessId(h, C.byref(owner))
         if owner.value == pid:
             title = C.create_unicode_buffer(64); u.GetWindowTextW(h, title, 64)
-            r = W.RECT(); u.GetWindowRect(h, C.byref(r))
-            found.append((h, title.value, bool(u.IsWindowVisible(h)), (r.left, r.top, r.right, r.bottom)))
+            found.append((h, title.value, bool(u.IsWindowVisible(h)), bounds(h)))
         return True
     u.EnumWindows(PROC(visit), 0)
     return found
@@ -126,8 +131,7 @@ def wait_change(rest, dx, dy, limit):
     try:
         while clock() - t < limit:
             for h, resting in rest.items():
-                r = W.RECT(); u.GetWindowRect(h, C.byref(r))
-                if (r.left, r.top, r.right, r.bottom) == resting: continue
+                if bounds(h) == resting: continue
                 moved.setdefault(h, clock())
                 if g.GetPixel(dc, *spot[h]) != base[h]: return t, moved[h], clock(), h
             time.sleep(.001)
@@ -214,7 +218,7 @@ def hands_off(exe, _):
         settle(p, rest, 3)
         if moved_by_user(): print('Stopped early because the mouse was used.'); break
         h = order[i % len(order)]; expected = point(h, rest[h], 0, 18); u.SetCursorPos(*expected)
-        t, _, seen, _ = wait_change({h: rest[h]}, 0, 200, delay / 1000 + 1)
+        t, _, seen, _ = wait_change({h: rest[h]}, 0, 120, delay / 1000 + 1)
         if moved_by_user(): print('Stopped early because the mouse was used.'); break
         if seen: times.append((seen - t) * 1000 - delay)
         else: missed += 1

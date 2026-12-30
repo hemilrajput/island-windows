@@ -37,10 +37,11 @@ public static unsafe partial class OverlayWindow
             hwnd, 0, bounds.Left, bounds.Top, (int)bounds.Width, (int)bounds.Height, SwpNoZOrder | SwpNoActivate));
 
     /// <summary>Limits painting and hit testing to a rounded shape so corners never take clicks.</summary>
-    public static void ClipToRoundedShape(nint hwnd, int width, int height, int radius)
+    public static void ClipToRoundedShape(nint hwnd, PixelRect shape, int radius)
     {
         // CreateRoundRectRgn excludes its right and bottom edge pixels.
-        nint region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
+        nint region = CreateRoundRectRgn(
+            shape.Left, shape.Top, shape.Right + 1, shape.Bottom + 1, radius * 2, radius * 2);
         if (region == 0)
         {
             throw new InvalidOperationException("Could not create the overlay region.");
@@ -102,6 +103,16 @@ public static unsafe partial class OverlayWindow
         return GetWindowRect(hwnd, &rect) ? rect : null;
     }
 
+    /// <summary>Screen bounds of the clipped shape, or of the whole window when it is not clipped.</summary>
+    public static PixelRect? GetVisibleBounds(nint hwnd)
+    {
+        PixelRect box;
+        return GetBounds(hwnd) is not { } window ? null
+            : GetWindowRgnBox(hwnd, &box) == 0 ? window
+            : new PixelRect(
+                window.Left + box.Left, window.Top + box.Top, window.Left + box.Right, window.Top + box.Bottom);
+    }
+
     private static void Check(bool success)
     {
         if (!success)
@@ -126,6 +137,9 @@ public static unsafe partial class OverlayWindow
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetWindowRect(nint hwnd, PixelRect* rect);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetWindowRgnBox(nint hwnd, PixelRect* box);
 
     [LibraryImport("user32.dll")]
     private static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);

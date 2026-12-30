@@ -5,6 +5,8 @@
     <StackPanel>
         <TextBlock x:Name="Empty" Text="No tasks yet" />
         <TextBlock x:Name="Counts" TextWrapping="Wrap" LineHeight="24" />
+        <Button x:Name="ChooseButton" Content="Choose what to show" HorizontalAlignment="Left" Visibility="Collapsed"
+                MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnChoose" />
         <ItemsControl x:Name="List" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

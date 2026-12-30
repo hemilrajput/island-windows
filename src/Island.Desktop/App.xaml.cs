@@ -75,6 +75,12 @@ public partial class App : Application
 
         _settings.Changed += ApplySettings;
         _windows.TaskWindowRequested += OpenTasks;
+        _windows.SettingsRequested += surface =>
+        {
+            _windows.CollapseAll();
+            ShowSettings();
+            _settingsWindow!.Select(surface);
+        };
         _displays.Unreliable += () => _windows.SetReliable(false);
         _displays.Updated += () =>
         {

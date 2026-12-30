@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Media.Animation;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
@@ -13,7 +14,14 @@ internal enum IslandView { Compact, Banner, Expanded }
 /// <summary>View only. Size, position and lifetime belong to <see cref="IslandHost"/>.</summary>
 internal partial class IslandWindow : Window
 {
+    private static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(
+        "Progress", typeof(double), typeof(IslandWindow),
+        new PropertyMetadata(1.0, (d, e) => ((IslandWindow)d).DrawMotion((double)e.NewValue)));
+
     private IslandView _view = IslandView.Compact;
+    private Motion? _motion;
+
+    private sealed record Motion(Rect From, Rect To);
 
     public IslandWindow() => InitializeComponent();
 
@@ -48,6 +56,80 @@ internal partial class IslandWindow : Window
         Compact.Visibility = Show(view == IslandView.Compact);
         Banner.Visibility = Show(view == IslandView.Banner);
         Card.Visibility = Show(view == IslandView.Expanded);
+    }
+
+    public bool IsMoving => _motion is not null;
+
+    /// <summary>The drawn shape inside the window, in DIPs.</summary>
+    public Rect ShapeBounds { get; private set; }
+
+    /// <summary>
+    /// Morphs the drawn shape from where it is now. The content is laid out once at its final size,
+    /// so no frame needs a window resize or new text layout.
+    /// </summary>
+    public void StartMotion(Rect to, TimeSpan duration, Action completed)
+    {
+        var motion = _motion = new Motion(ShapeBounds, to);
+        LayOutBody(to);
+        var animation = new DoubleAnimation(0, 1, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        animation.Completed += (_, _) =>
+        {
+            if (_motion == motion)
+            {
+                StopMotion();
+                completed();
+            }
+        };
+        BeginAnimation(ProgressProperty, animation);
+        DrawMotion(0);
+    }
+
+    /// <summary>Finishes at the target and leaves no clock running.</summary>
+    public void StopMotion()
+    {
+        if (_motion is { } motion)
+        {
+            SetShape(motion.To);
+        }
+    }
+
+    public void SetShape(Rect shape)
+    {
+        _motion = null;
+        BeginAnimation(ProgressProperty, null);
+        LayOutBody(shape);
+        Draw(shape, 1);
+    }
+
+    private void LayOutBody(Rect shape)
+    {
+        Body.Width = Math.Max(0, shape.Width - 2); // Inside the one DIP border.
+        Body.Height = Math.Max(0, shape.Height - 2);
+    }
+
+    private void DrawMotion(double progress)
+    {
+        if (_motion is { } motion)
+        {
+            double At(double from, double to) => from + (to - from) * progress;
+            Draw(
+                new Rect(
+                    At(motion.From.X, motion.To.X), At(motion.From.Y, motion.To.Y),
+                    At(motion.From.Width, motion.To.Width), At(motion.From.Height, motion.To.Height)),
+                progress);
+        }
+    }
+
+    private void Draw(Rect shape, double opacity)
+    {
+        ShapeBounds = shape;
+        Shape.Margin = new Thickness(shape.X, shape.Y, 0, 0);
+        Shape.Width = shape.Width;
+        Shape.Height = shape.Height;
+        Body.Opacity = opacity;
     }
 
     public void SetAlert(TaskItem? task, PrivacyLevel privacy, bool inline)

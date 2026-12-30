@@ -10,7 +10,7 @@ A compact panel should be readable at a glance and quiet while nothing changes. 
 |---|---|---|
 | Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. |
 | Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
-| Expanded card | 380 × 320 preferred | Filterable list of current and recent tasks with explicit actions. Scroll inside. |
+| Expanded card | 380 × 320 preferred, 380 × 208 with counts only | Filterable list of current and recent tasks with explicit actions. Scroll inside. With counts only, a button opens Settings for that display. |
 | Task window | 560 × 440 preferred | Normal focusable WPF window for keyboard access and small-screen fallback. |
 | Settings | 820 × 620 preferred | Resizable conventional window, constrained to the chosen work area. |
 | Tray menu | Native menu | Tasks, Settings, Identify displays, Hide all / Show islands, Refresh displays, Exit. |
@@ -89,7 +89,7 @@ Project aliases are user-configured and still treated as private. No logs, promp
 | Waiting / failure | `#FFD185` / `#FF9E92` with distinct text and icons |
 | Typography | Segoe UI Variable or Segoe UI. Body 14 DIPs, metadata 12 DIPs, headings 16 DIPs. |
 | Spacing | 4 DIP base, 12 DIP inner gap, at least 32 DIP action targets. |
-| Motion | Expand 160 ms, collapse 120 ms. Stop animations at rest. Respect Windows animation preferences. |
+| Motion | Expand 240 ms, collapse 180 ms. Ease out. The window keeps one size with room for every view. Only the drawn shape and the clickable region change. Turn back from the current shape when interrupted. Private rows disappear at once, not at the end. Stop animations at rest. Respect Windows animation preferences and `motion`. |
 | Corners | Half the height for compact state, 18 DIPs for expanded state. |
 
 Support dark, light and Windows high contrast. Provide UI Automation names, keyboard focus indicators, text alternatives for colour and icons, and a single announcement for each alert. Test large text, right-to-left labels, long project aliases and mixed 60/165 Hz displays. No required background blur, acrylic or desktop capture.

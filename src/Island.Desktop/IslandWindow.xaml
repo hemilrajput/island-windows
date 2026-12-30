@@ -7,9 +7,9 @@
         Background="Transparent" ShowActivated="False" ShowInTaskbar="False" Focusable="False"
         WindowStartupLocation="Manual" UseLayoutRounding="True"
         FontFamily="Segoe UI Variable, Segoe UI" FontSize="14" Foreground="{DynamicResource Island.Text}">
-    <Border Background="{DynamicResource Island.Surface}" BorderBrush="{DynamicResource Island.Border}"
+    <Border x:Name="Shape" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{DynamicResource Island.Surface}" BorderBrush="{DynamicResource Island.Border}"
             BorderThickness="1" CornerRadius="18">
-        <Grid>
+        <Grid x:Name="Body" HorizontalAlignment="Center" VerticalAlignment="Top">
             <DockPanel x:Name="Compact" Margin="12,0">
                 <!-- Shape as well as colour distinguishes waiting (!) from active and idle. -->
                 <Grid Width="14" Margin="0,0,6,0" DockPanel.Dock="Left">
