@@ -71,6 +71,8 @@ internal sealed class IslandHost : IDisposable
         _window.Time.ReminderRequested += OnReminder;
         _window.Media.PlayerRequested += OnPlayer;
         _window.Time.Grown += Grow;
+        _window.Notes.Grown += Grow;
+        _window.Notes.WriteRequested += OnWrite;
         _window.Tasks.SettingsRequested += OnSettings;
         _window.Tasks.PersonalRequested += OnPersonal;
         _window.Tasks.TestRequested += OnTest;
@@ -102,6 +104,9 @@ internal sealed class IslandHost : IDisposable
 
     /// <summary>Someone wants to write a reminder, which needs a window that can take the keyboard.</summary>
     public event Action<Surface>? ReminderRequested;
+
+    /// <summary>Someone wants to write in the notes.</summary>
+    public event Action<Surface>? NotesRequested;
 
     /// <summary>Someone wants a music website, which needs a window of its own.</summary>
     public event Action<Surface, PlayerKind>? PlayerRequested;
@@ -388,6 +393,8 @@ internal sealed class IslandHost : IDisposable
         _window.Time.ReminderRequested -= OnReminder;
         _window.Media.PlayerRequested -= OnPlayer;
         _window.Time.Grown -= Grow;
+        _window.Notes.Grown -= Grow;
+        _window.Notes.WriteRequested -= OnWrite;
         _window.Tasks.SettingsRequested -= OnSettings;
         _window.Tasks.PersonalRequested -= OnPersonal;
         _window.Tasks.TestRequested -= OnTest;
@@ -399,6 +406,7 @@ internal sealed class IslandHost : IDisposable
         RecordingRequested = null;
         PersonalRequested = null;
         ReminderRequested = null;
+        NotesRequested = null;
         PlayerRequested = null;
         TestRequested = null;
         IntegrationsRequested = null;
@@ -641,6 +649,8 @@ internal sealed class IslandHost : IDisposable
     }
 
     private void OnReminder() => ReminderRequested?.Invoke(_surface);
+
+    private void OnWrite() => NotesRequested?.Invoke(_surface);
 
     private void OnPlayer(PlayerKind kind) => PlayerRequested?.Invoke(_surface, kind);
 

@@ -34,7 +34,7 @@ foreach ($part in 'app', 'previous', 'incoming', 'install.ps1', 'uninstall.ps1')
 }
 if (-not (Get-ChildItem $Destination -Force)) { Remove-Item $Destination }
 if ($RemoveSettings) {
-    foreach ($part in 'settings.json', 'settings.previous.json', 'reminders.bin', 'clips.bin', 'calendar.bin', 'player') {
+    foreach ($part in 'settings.json', 'settings.previous.json', 'reminders.bin', 'notes.bin', 'clips.bin', 'calendar.bin', 'player') {
         if (Test-Path "$Settings\$part") { Remove-Item "$Settings\$part" -Recurse }
     }
 }

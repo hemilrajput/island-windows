@@ -92,11 +92,11 @@ public class CardPageTests
         desk.Windows.ShowAlert(desk.Counts.SurfaceId, Alert(task), true, () => { });
         desk.Windows.ShowAlert(desk.Details.SurfaceId, Alert(task), true, () => { });
         Dictionary<CardPage, string> seen = [];
-        Assert.False(desk.Closed.ClipboardButton.IsVisible); // Everything copied is personal, so there is no such page.
+        Assert.False(desk.Closed.ClipboardButton.IsVisible || desk.Closed.NotesButton.IsVisible); // Everything in them is personal, so there are no such pages.
         foreach (CardPage page in Enum.GetValues<CardPage>())
         {
             Click(Tab(desk.Open, page));
-            CardPage closed = page == CardPage.Clipboard ? CardPage.Tasks : page;
+            CardPage closed = page is CardPage.Clipboard or CardPage.Notes ? CardPage.Tasks : page;
             Click(Tab(desk.Closed, closed));
             Settle(desk);
             Assert.Equal(page, desk.Details.Page);
@@ -117,6 +117,8 @@ public class CardPageTests
         Assert.Contains("secret-song", seen[CardPage.Music]);
         Assert.Contains("secret-reminder", seen[CardPage.Time]);
         Assert.Contains("secret-event", seen[CardPage.Time]);
+        Assert.Contains("secret-thing", seen[CardPage.Notes]);
+        Assert.Contains("secret-note", seen[CardPage.Notes]);
         Assert.Contains("secret-file", seen[CardPage.Shelf]);
         Assert.Contains("secret-copy", seen[CardPage.Clipboard]);
         Assert.All(seen.Values, words => Assert.Contains("secret-app", words));
@@ -287,7 +289,7 @@ public class CardPageTests
 
     internal static GlyphButton Tab(IslandWindow window, CardPage page) => page switch
     {
-        CardPage.Home => window.HomeButton, CardPage.Music => window.MusicButton, CardPage.Time => window.TimeButton, CardPage.Shelf => window.ShelfButton,
+        CardPage.Home => window.HomeButton, CardPage.Music => window.MusicButton, CardPage.Time => window.TimeButton, CardPage.Notes => window.NotesButton, CardPage.Shelf => window.ShelfButton,
         CardPage.Clipboard => window.ClipboardButton, CardPage.Controls => window.ControlsButton, _ => window.TasksButton,
     };
 
@@ -393,7 +395,8 @@ public class CardPageTests
             Pc = new PcHub(new PcSources(() => Computer, () => new Sampler(this)), dispatcher);
             Windows = new WindowCoordinator(IslandFeeds.Create(
                 Tasks, Media, sensors: sensors, controls: Controls, time: Time, shelf: Shelf, clips: Clips, calendar: Calendar, pc: Pc,
-                recording: Recording = new RecordingHub(new RecordingTests.Recorder(), Path.Combine(_folder, "videos"), RecordingClock, dispatcher), lyrics: lyrics, weather: weather));
+                recording: Recording = new RecordingHub(new RecordingTests.Recorder(), Path.Combine(_folder, "videos"), RecordingClock, dispatcher), lyrics: lyrics, weather: weather, notes: Notes = new NotesHub(new ProtectedFile(Path.Combine(_folder, "notes.bin")))));
+            Notes.Changed += Windows.Refresh;
             Recording.Changed += Windows.RefreshRecording;
             Pc.Changed += Windows.Refresh;
             Time.Changed += Windows.Refresh;
@@ -461,6 +464,8 @@ public class CardPageTests
         public bool ClipboardIsFree { get; set; } = true;
 
         public CalendarHub Calendar { get; }
+
+        public NotesHub Notes { get; }
 
         /// <summary>Off until a test switches it on.</summary>
         public PcHub Pc { get; }
@@ -546,6 +551,9 @@ public class CardPageTests
             Clips.Apply(true);
             Copy(new ClipboardContent(Text: "secret-copy"));
             Pc.Apply(true);
+            Notes.Apply(true);
+            Assert.True(Notes.Add("secret-thing"));
+            Notes.Write("secret-note");
         }
 
         public static void Finish(Task task)

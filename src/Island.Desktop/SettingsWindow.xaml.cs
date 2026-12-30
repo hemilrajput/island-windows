@@ -138,6 +138,7 @@ internal partial class SettingsWindow : Window
             ShowClocks(settings.WorldClocks);
             WeatherStatus.Text = settings.Weather is { } place ? $"Weather for {place.Name}" : "Off. Search for a city to turn it on.";
             RemoveWeather.Visibility = settings.Weather is null ? Visibility.Collapsed : Visibility.Visible;
+            NotesBox.IsChecked = settings.Notes;
             ShelfBox.IsChecked = settings.Shelf;
             ClipsBox.IsChecked = settings.ClipboardHistory;
             ClearClips.IsEnabled = settings.ClipboardHistory;
@@ -522,6 +523,15 @@ internal partial class SettingsWindow : Window
     {
         ClearClipsRequested?.Invoke();
         ClearedNote.Text = "Cleared. Pinned items are still there.";
+    }
+
+    private void OnNotes(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = NotesBox.IsChecked == true;
+            _service.Update(s => s with { Notes = enabled });
+        }
     }
 
     private void ShowClocks(IReadOnlyList<string> zones)

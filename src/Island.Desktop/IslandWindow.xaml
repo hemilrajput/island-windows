@@ -117,6 +117,7 @@
                             <local:GlyphButton x:Name="TasksButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE9D5;" Content="Tasks" Click="OnTab" />
                             <local:GlyphButton x:Name="MusicButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE8D6;" Content="Music" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="TimeButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE916;" Content="Time" Visibility="Collapsed" Click="OnTab" />
+                            <local:GlyphButton x:Name="NotesButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE70B;" Content="Notes" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="ShelfButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE8F1;" Content="Shelf" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="ClipboardButton" Style="{DynamicResource Island.Tab}" Glyph="&#xF0E3;" Content="Clipboard" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="ControlsButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE9E9;" Content="Controls" Visibility="Collapsed" Click="OnTab" />
@@ -177,6 +178,7 @@
                             <local:HomeView x:Name="Home" Visibility="Collapsed" />
                             <local:NowPlayingView x:Name="Media" Visibility="Collapsed" />
                             <local:TimeView x:Name="Time" Visibility="Collapsed" />
+                            <local:NotesView x:Name="Notes" Visibility="Collapsed" />
                             <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
                         </Grid>
                     </ScrollViewer>

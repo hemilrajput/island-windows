@@ -56,6 +56,8 @@ public partial class App : Application
     private RecordingHub? _recording;
     private LyricsHub? _lyrics;
     private WeatherHub? _weather;
+    private NotesHub? _notes;
+    private NotesWindow? _notesWindow;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<Alert> _held = [];
@@ -111,12 +113,14 @@ public partial class App : Application
         _wallpaper = new WallpaperHub();
         _pc = new PcHub(new PcSources(() => new PcWatcher(), () => new PcSampler()), Dispatcher);
         _lyrics = new LyricsHub(TimeProvider.System);
+        _notes = new NotesHub(Protected("notes.bin"));
         _weather = new WeatherHub(TimeProvider.System, Dispatcher);
         _recording = new RecordingHub(
             new WindowsRecorder(), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Island"),
             TimeProvider.System, Dispatcher);
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather, _notes));
+        _notes.Changed += _windows.Refresh;
         _weather.Changed += _windows.Refresh;
         _lyrics.Changed += _windows.Refresh;
         _recording.Changed += _windows.RefreshRecording;
@@ -158,6 +162,7 @@ public partial class App : Application
             ShowSettingsFor(surface);
         };
         _windows.ReminderRequested += OpenReminder;
+        _windows.NotesRequested += OpenNotes;
         _windows.PlayerRequested += OpenPlayer;
         _windows.TestRequested += SendTest;
         _windows.CaptureRequested += (surface, kind) =>
@@ -182,6 +187,11 @@ public partial class App : Application
             _windows.SetReliable(true);
             UpdateTaskWindow();
             CheckPlayer();
+            if (_topology.Screens.Any(s => s.IsClone))
+            {
+                _notesWindow?.Close(); // Others may be watching. What was written is saved.
+            }
+
             ReleaseHeldAlerts();
             _ = _wallpaper.RefreshAsync(); // Each display can have its own picture.
         };
@@ -292,6 +302,7 @@ public partial class App : Application
         _windows?.Dispose();
         _taskWindow?.Close();
         _reminderWindow?.Close();
+        _notesWindow?.Close();
         _playerWindow?.End();
         _settingsWindow?.Close();
         _shell?.Dispose();
@@ -315,6 +326,7 @@ public partial class App : Application
         {
             _taskWindow?.Close();
             _reminderWindow?.Close();
+            _notesWindow?.Close();
             _playerWindow?.Conceal();
             ClearAlerts();
         }
@@ -333,6 +345,12 @@ public partial class App : Application
         _pc!.Apply(settings.Home && settings.Shape != IslandShape.TaskStrip); // The strip only counts tasks.
         _controls!.Apply(settings.QuickControls);
         _time!.Apply(settings.Reminders);
+        if (!settings.Notes)
+        {
+            _notesWindow?.Close(); // Before the notes are switched off, so the last words are saved.
+        }
+
+        _notes!.Apply(settings.Notes);
         _shelf!.Apply(settings.Shelf);
         _clips!.Apply(settings.ClipboardHistory);
         _clipboardFailed = !_shell!.WatchClipboard(settings.ClipboardHistory);
@@ -566,6 +584,7 @@ public partial class App : Application
             _recording!.Stop();
             _taskWindow?.Close();
             _reminderWindow?.Close();
+            _notesWindow?.Close();
             _playerWindow?.Conceal(); // Music goes on, as it does in any player.
             ClearAlerts();
         }
@@ -735,6 +754,19 @@ public partial class App : Application
         }
 
         _reminderWindow.Open(screen);
+    }
+
+    private void OpenNotes(Surface screen)
+    {
+        _windows!.CollapseAll();
+        if (_notesWindow is null)
+        {
+            _notesWindow = new NotesWindow(_notes!);
+            Theme.FollowTitleBar(_notesWindow);
+            _notesWindow.Closed += (_, _) => _notesWindow = null;
+        }
+
+        _notesWindow.Open(screen);
     }
 
     private void OpenPlayer(Surface screen, PlayerKind kind)

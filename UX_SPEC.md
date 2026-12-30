@@ -162,6 +162,15 @@ Timer and reminders are one switch in Settings, the calendar another. Both are o
 - **World clocks.** Up to four cities, each with its time and how far it is from here, such as "Tomorrow, +9 h". They need none of the other two and show on every display, because they say nothing about the user's plans.
 - With counts only, the timer stays, reminders become a number and the calendar is left out.
 
+## Notes
+
+Off until turned on in Settings, and only on displays with details, because everything in it is private.
+
+- **To do.** Open things first, in the order they were written. The circle marks one as done, which moves it below the others and strikes it through. **Clear done** removes those. The first four show, the rest on demand.
+- **Note.** One free text. The card shows its first lines.
+- **Add**, **Write** and **Edit** open one ordinary window with both fields, because an island never takes the keyboard. Enter adds and is ready for the next. The note is saved while typing. Session lock, Hide all and mirroring close the window, and nothing is lost.
+- With all eight pages on the narrowest card the microphone button leaves the header, so the other targets stay at least 24 DIPs wide. Its shortcut and the muted sign remain.
+
 ## Shelf
 
 Off until turned on in Settings. Hold files over an island and the card opens on this page. Drop them to keep them at hand, then drag them out as a copy or a link, never as a move. Closing Island empties the shelf. With counts only, the page gives the number of files and folders.
@@ -190,7 +199,7 @@ Off until turned on in Settings. Each has its own shortcut and a tile on the Con
 
 ## Settings experience
 
-One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Capture, Home, Quick controls, Time, Weather, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
+One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Capture, Home, Quick controls, Time, Weather, Notes, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
 
 - **Displays** shows the arrangement scaled from virtual desktop coordinates. Translate by the minimum X and Y for the diagram only. Preserve aspect ratio, primary indicator and negative offsets. Show each display’s resolution and scaling.
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.

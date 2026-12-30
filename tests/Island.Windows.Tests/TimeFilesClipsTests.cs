@@ -61,19 +61,21 @@ public class TimeFilesClipsTests
         }
 
         desk.Pc.Apply(false);
+        desk.Notes.Apply(false);
         Assert.Equal(width == 1920 && shape == IslandShape.Floating, Tab(desk.Open, CardPage.Clipboard).ShowsName);
         desk.Pc.Apply(true);
+        desk.Notes.Apply(true);
         foreach (CardPage page in Enum.GetValues<CardPage>())
         {
             Click(Tab(desk.Open, page));
             Settle(desk);
-            Assert.Equal(width == 1920, desk.Open.BoardButton.IsVisible); // Seven tabs leave no room for it on the narrowest card.
+            Assert.Equal(width == 1920, desk.Open.BoardButton.IsVisible); // Eight tabs leave no room for it on the narrowest card.
             Button[] tools = width == 1920 ? [desk.Open.BoardButton, desk.Open.SettingsButton] : [desk.Open.SettingsButton];
             Rect[] targets = [.. Enum.GetValues<CardPage>().Select(p => (Button)Tab(desk.Open, p)).Concat(tools).Select(b => Bounds(b, desk.Open))];
-            Assert.All(targets, t => Assert.True(t.Width >= 28 && t.Height >= 28, $"{t} on {page} at {width}"));
+            Assert.All(targets, t => Assert.True(t.Width >= (width == 1920 ? 28 : 24) && t.Height >= 28, $"{t} on {page} at {width}"));
             Assert.All(targets.Zip(targets.Skip(1)), pair => Assert.True(pair.First.Right <= pair.Second.Left + 0.5, $"{pair} on {page} at {width}"));
             Assert.True(targets[^1].Right <= desk.Open.ShapeBounds.Width);
-            Assert.False(Tab(desk.Open, page).ShowsName); // No room for a name beside seven tabs.
+            Assert.False(Tab(desk.Open, page).ShowsName); // No room for a name beside eight tabs.
         }
 
         void FitAll()

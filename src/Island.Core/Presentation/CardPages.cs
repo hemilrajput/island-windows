@@ -14,6 +14,8 @@ public sealed record CardContent
 
     public bool Time { get; init; }
 
+    public bool Notes { get; init; }
+
     public bool Shelf { get; init; }
 
     public bool Clipboard { get; init; }
@@ -25,6 +27,7 @@ public sealed record CardContent
         CardPage.Home => Home,
         CardPage.Music => Music,
         CardPage.Time => Time,
+        CardPage.Notes => Notes,
         CardPage.Shelf => Shelf,
         CardPage.Clipboard => Clipboard,
         CardPage.Controls => Controls,

@@ -58,6 +58,7 @@
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE9E9;" Content="Quick controls" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE916;" Content="Time" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE706;" Content="Weather" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE70B;" Content="Notes" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8F1;" Content="Files" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xF0E3;" Content="Clipboard history" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE790;" Content="Appearance and startup" />
@@ -452,6 +453,19 @@
                                 </WrapPanel>
                                 <TextBlock x:Name="PlaceNote" Style="{DynamicResource Island.Note}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
                                 <StackPanel x:Name="PlaceList" />
+                            </StackPanel>
+                        </Border>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Notes" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <Border Style="{DynamicResource Island.FirstRow}">
+                            <StackPanel>
+                                <CheckBox x:Name="NotesBox" Content="To-do list and a note" MinHeight="32"
+                                          VerticalContentAlignment="Center" Checked="OnNotes" Unchecked="OnNotes" />
+                                <TextBlock Style="{DynamicResource Island.Note}" Margin="0,0,56,4" Text="Stored encrypted on this PC. They appear only on displays set to Show project names." />
                             </StackPanel>
                         </Border>
                     </Border>

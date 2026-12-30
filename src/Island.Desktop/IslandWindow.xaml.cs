@@ -42,6 +42,7 @@ internal partial class IslandWindow : Window
     private TimeHub? _counting; // Set while the small island shows the timer.
     private CardContent _content = new();
     private MicrophoneHub? _microphone;
+    private bool _isTight;
     private ImageSource? _cover;
     private object? _look; // A CoverLook, the picture of the frosted look, one of the black looks, or null for the plain surface.
     private bool _black;
@@ -182,6 +183,15 @@ internal partial class IslandWindow : Window
         else
         {
             Time.Clear();
+        }
+
+        if (IsOpen(CardPage.Notes) && privacy == PrivacyLevel.Details)
+        {
+            Notes.Update(feeds.Notes!);
+        }
+        else
+        {
+            Notes.Clear();
         }
 
         if (IsOpen(CardPage.Shelf))
@@ -428,7 +438,7 @@ internal partial class IslandWindow : Window
         IsBusy |= microphone.IsMuted || SensorIcons.Text.Length > 0;
         _microphone = microphone;
         MutedButton.Visibility = Show(microphone.IsMuted);
-        MicrophoneButton.Visibility = Show(microphone.IsAvailable);
+        MicrophoneButton.Visibility = Show(microphone.IsAvailable && !_isTight);
         MicrophoneButton.Content = microphone.IsMuted ? "\uF781" : "\uE720";
         MicrophoneButton.SetResourceReference(ForegroundProperty, microphone.IsMuted ? "Island.Waiting" : "Island.Secondary");
         string action = microphone.IsMuted ? "Unmute microphone" : "Mute microphone";
@@ -449,11 +459,12 @@ internal partial class IslandWindow : Window
         TasksPage.Visibility = Show(page == CardPage.Tasks);
         Shelf.Visibility = Show(page == CardPage.Shelf);
         Clips.Visibility = Show(page == CardPage.Clipboard);
-        OtherPages.Visibility = Show(page is CardPage.Home or CardPage.Music or CardPage.Time or CardPage.Controls);
+        OtherPages.Visibility = Show(page is CardPage.Home or CardPage.Music or CardPage.Time or CardPage.Notes or CardPage.Controls);
         OtherPages.ScrollToTop();
         Home.Visibility = Show(page == CardPage.Home);
         Media.Visibility = Show(page == CardPage.Music);
         Time.Visibility = Show(page == CardPage.Time);
+        Notes.Visibility = Show(page == CardPage.Notes);
         Controls.Visibility = Show(page == CardPage.Controls);
         ShowTabs();
         ShowLook();
@@ -488,7 +499,7 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private GlyphButton[] TabButtons => [HomeButton, TasksButton, MusicButton, TimeButton, ShelfButton, ClipboardButton, ControlsButton];
+    private GlyphButton[] TabButtons => [HomeButton, TasksButton, MusicButton, TimeButton, NotesButton, ShelfButton, ClipboardButton, ControlsButton];
 
     /// <summary>
     /// Takes out what a display does not offer. Windows tells assistive technology about hidden parts too, so hiding
@@ -513,10 +524,22 @@ internal partial class IslandWindow : Window
     /// </summary>
     private void FitTabs(double room, double target)
     {
-        const double Around = 48, Strip = 6, Gap = 24; // Around a name, around a group, and for the sign between the strips.
+        const double Around = 48, Strip = 6, Gap = 24, Smallest = 24; // Around a name, around a group, and for the sign between the strips.
         GlyphButton[] tabs = [.. TabButtons.Where(t => t.Visibility == Visibility.Visible)];
-        int tools = MicrophoneButton.Visibility == Visibility.Visible ? 2 : 1;
-        target = Math.Min(target, Math.Floor((room - 2 * Strip - Gap + 8) / (tabs.Length + tools))); // Seven tabs on the narrowest card.
+        // With every page on the narrowest card the microphone button makes room, so the others stay easy to hit. Its
+        // shortcut and the sign on the small island do the same.
+        bool microphone = _microphone?.IsAvailable == true;
+        double most = Fit(microphone ? 2 : 1);
+        if (microphone && most < Smallest)
+        {
+            (microphone, most) = (false, Fit(1));
+        }
+
+        _isTight = !microphone;
+
+        MicrophoneButton.Visibility = Show(microphone);
+        target = Math.Min(target, most);
+        double Fit(int tools) => Math.Floor((room - 2 * Strip - Gap + 8) / (tabs.Length + tools));
         MicrophoneButton.Width = SettingsButton.Width = BoardButton.Width = target;
         SensorSign.Margin = new Thickness(target > 28 ? (Gap - 16) / 2 : 0, 0, target > 28 ? (Gap - 16) / 2 : 0, 0);
         // The tabs and the signs come first. The tray and the shortcut open the same window.

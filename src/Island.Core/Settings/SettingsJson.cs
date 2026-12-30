@@ -71,7 +71,7 @@ public static class SettingsJson
             {
                 ("nowPlaying", settings.NowPlaying), ("musicPlayer", settings.MusicPlayer), ("lyrics", settings.Lyrics), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
                 ("quickControls", settings.QuickControls), ("shelf", settings.Shelf), ("clipboardHistory", settings.ClipboardHistory),
-                ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("capture", settings.Capture),
+                ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("notes", settings.Notes), ("capture", settings.Capture),
             })
             {
                 if (on)
@@ -207,6 +207,7 @@ public static class SettingsJson
             ClipboardHistory = o.Bool("clipboardHistory") ?? false,
             Reminders = o.Bool("reminders") ?? false,
             Calendar = o.Bool("calendar") ?? false,
+            Notes = o.Bool("notes") ?? false,
             Capture = o.Bool("capture") ?? false,
             PresentationHidden = o.Bool("presentationHidden") ?? false,
             Motion = o.Enum<MotionMode>("motion") ?? d.Motion,

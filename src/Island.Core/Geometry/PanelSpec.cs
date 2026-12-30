@@ -13,7 +13,7 @@ public enum PanelAnchor
 public enum ScreenEdge { None, Top, Left, Right }
 
 /// <summary>What the open card shows. One page at a time. The tabs have this order.</summary>
-public enum CardPage { Home, Tasks, Music, Time, Shelf, Clipboard, Controls }
+public enum CardPage { Home, Tasks, Music, Time, Notes, Shelf, Clipboard, Controls }
 
 /// <summary>
 /// Requested panel layout. All lengths are DIPs. The gap is measured from the edge the panel sits on. The offset

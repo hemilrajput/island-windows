@@ -66,6 +66,9 @@ public sealed record IslandSettings
 
     public bool Calendar { get; init; }
 
+    /// <summary>The list of things to do and the note.</summary>
+    public bool Notes { get; init; }
+
     /// <summary>Screenshots, recordings and the colour picker.</summary>
     public bool Capture { get; init; }
 

@@ -1,11 +1,9 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Time;
-using Island.Windows.Windowing;
 
 namespace Island.Desktop;
 
@@ -29,23 +27,7 @@ internal partial class ReminderWindow : Window
     private DateOnly Today => TimeText.Day(_time.Now, _time.Zone);
 
     /// <summary>Shows and activates the window, centred in the chosen work area.</summary>
-    public void Open(Surface screen)
-    {
-        if (!IsVisible)
-        {
-            long width = Math.Min(PreferredWidth.ToPixels(screen.Dpi), screen.Work.Width);
-            long height = Math.Min(PreferredHeight.ToPixels(screen.Dpi), screen.Work.Height);
-            int left = (int)(screen.Work.Left + (screen.Work.Width - width) / 2);
-            int top = (int)(screen.Work.Top + (screen.Work.Height - height) / 2);
-            var bounds = new PixelRect(left, top, (int)(left + width), (int)(top + height));
-            nint handle = new WindowInteropHelper(this).EnsureHandle();
-            OverlayWindow.Move(handle, bounds);
-            OverlayWindow.Move(handle, bounds); // Undo any resize suggested while crossing DPI boundaries.
-            Show();
-        }
-
-        Activate(); // Asked for twice: keep what is written.
-    }
+    public void Open(Surface screen) => CentredWindow.Open(this, screen, PreferredWidth, PreferredHeight);
 
     /// <summary>Saves and returns null, or says why not.</summary>
     internal string? Save()

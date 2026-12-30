@@ -55,6 +55,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Recordings | Off with the same switch. One display as a video without sound, saved to the Island folder in Videos, where backup software may upload it. Everything on that display is in it, except the islands. It never starts by itself, and every island shows it with a way to stop it. |
 | Wallpaper | Only with the frosted surface: a 640 pixel wide copy in memory. The path is used to open the file and is never saved, shown or logged. |
 | Weather | Off until the user picks a city. Island never asks Windows where the PC is. The typed city goes to open-meteo.com once, then its position to about a kilometre at most every half hour, and only while a Home page is open. No account, cookies, app name or redirects. As with any website, it sees the address of the PC. The city is in the settings file, readable like the rest of it. |
+| Notes | The list and the note in one file, encrypted for this Windows account and saved after each change. Never in the log or the settings file. Turning the feature off keeps the file. |
 | Calendar | The .ics link in one file, encrypted for this Windows account. Events stay in memory. See below. |
 | Clipboard history | Off unless the user turns it on. See below. |
 | Diagnostic logs | Rotate at 1 MiB. Keep at most three files and remove records older than seven days. Include counters, error categories and timings only. |

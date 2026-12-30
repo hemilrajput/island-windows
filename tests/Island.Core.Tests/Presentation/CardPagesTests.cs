@@ -35,7 +35,7 @@ public class CardPagesTests
     public void Page_falls_back_to_tasks_when_its_content_is_gone()
     {
         Assert.Equal(CardPage.Home, CardPages.Keep(CardPage.Music, new CardContent { Home = true }));
-        var all = new CardContent { Home = true, Music = true, Time = true, Shelf = true, Clipboard = true, Controls = true };
+        var all = new CardContent { Home = true, Music = true, Time = true, Notes = true, Shelf = true, Clipboard = true, Controls = true };
         foreach (CardPage page in Enum.GetValues<CardPage>())
         {
             Assert.Equal(page, CardPages.Keep(page, all));
