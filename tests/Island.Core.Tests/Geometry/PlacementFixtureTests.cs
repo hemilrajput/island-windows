@@ -3,7 +3,7 @@ using Island.Core.Geometry;
 
 namespace Island.Core.Tests.Geometry;
 
-/// <summary>G01-G12, copied verbatim from TEST_PLAN.md section 1.</summary>
+/// <summary>G01-G17, copied verbatim from TEST_PLAN.md section 1.</summary>
 public class PlacementFixtureTests
 {
     private sealed record Fixture(
@@ -14,8 +14,8 @@ public class PlacementFixtureTests
     public static TheoryData<string> Ids => [.. Fixtures.Keys];
 
     [Fact]
-    public void All_twelve_fixtures_are_present() =>
-        Assert.Equal(Enumerable.Range(1, 12).Select(i => $"G{i:00}"), Fixtures.Keys.Order());
+    public void All_fixtures_are_present() =>
+        Assert.Equal(Enumerable.Range(1, 17).Select(i => $"G{i:00}"), Fixtures.Keys.Order());
 
     [Theory]
     [MemberData(nameof(Ids))]

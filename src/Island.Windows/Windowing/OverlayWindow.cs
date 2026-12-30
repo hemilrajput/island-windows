@@ -38,17 +38,20 @@ public static unsafe partial class OverlayWindow
             hwnd, 0, bounds.Left, bounds.Top, (int)bounds.Width, (int)bounds.Height, SwpNoZOrder | SwpNoActivate));
 
     /// <summary>Limits painting and hit testing to a rounded shape so corners never take clicks.</summary>
-    /// <param name="squareTop">The top corners meet the edge of the screen, so only the bottom ones are round.</param>
-    public static void ClipToRoundedShape(nint hwnd, PixelRect shape, int radius, bool squareTop = false)
+    /// <param name="square">The corners on this edge meet the edge of the screen, so only the others are round.</param>
+    public static void ClipToRoundedShape(nint hwnd, PixelRect shape, int radius, ScreenEdge square = ScreenEdge.None)
     {
         // CreateRoundRectRgn excludes its right and bottom edge pixels.
         nint region = CreateRoundRectRgn(
             shape.Left, shape.Top, shape.Right + 1, shape.Bottom + 1, radius * 2, radius * 2);
-        if (region != 0 && squareTop)
+        if (region != 0 && square != ScreenEdge.None)
         {
-            nint top = CreateRectRgn(shape.Left, shape.Top, shape.Right, Math.Min(shape.Bottom, shape.Top + radius));
-            bool joined = top != 0 && CombineRgn(region, region, top, RegionUnion) != 0;
-            _ = DeleteObject(top);
+            nint strip = CreateRectRgn(
+                square == ScreenEdge.Right ? Math.Max(shape.Left, shape.Right - radius) : shape.Left, shape.Top,
+                square == ScreenEdge.Left ? Math.Min(shape.Right, shape.Left + radius) : shape.Right,
+                square == ScreenEdge.Top ? Math.Min(shape.Bottom, shape.Top + radius) : shape.Bottom);
+            bool joined = strip != 0 && CombineRgn(region, region, strip, RegionUnion) != 0;
+            _ = DeleteObject(strip);
             if (!joined)
             {
                 _ = DeleteObject(region);

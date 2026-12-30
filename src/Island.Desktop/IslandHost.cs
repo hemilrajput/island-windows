@@ -18,7 +18,6 @@ namespace Island.Desktop;
 /// </summary>
 internal sealed class IslandHost : IDisposable
 {
-    private static readonly Dip CornerRadius = new(18);
 
     private readonly IslandWindow _window = new();
     private readonly HwndSource _source;
@@ -39,7 +38,7 @@ internal sealed class IslandHost : IDisposable
     private int _cardHeight; // In DIPs. Only grows while a page is open, so it never shrinks away from the pointer.
     private int _controlsHeight; // From last time, because some controls answer late.
     private bool _disposed;
-    private (PixelRect Shape, int Dpi, bool Attached)? _clip; // Relative to the window.
+    private (PixelRect Shape, int Dpi, int Radius, ScreenEdge Touches)? _clip; // Relative to the window.
 
     public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings, IslandFeeds feeds)
     {
@@ -355,7 +354,7 @@ internal sealed class IslandHost : IDisposable
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
-        _window.SetAttached(_display.Compact.Attached);
+        _window.SetOutline(_display.CornerRadius.Value, _display.Compact.Touches);
         RefreshPrivacy();
     }
 
@@ -471,11 +470,11 @@ internal sealed class IslandHost : IDisposable
 
     private void Clip(PixelRect shape, int dpi)
     {
-        bool attached = _display.Compact.Attached;
-        if (_clip != (shape, dpi, attached))
+        var clip = (shape, dpi, (int)_display.CornerRadius.ToPixels(dpi), _display.Compact.Touches);
+        if (_clip != clip)
         {
-            OverlayWindow.ClipToRoundedShape(Handle, shape, (int)CornerRadius.ToPixels(dpi), attached);
-            _clip = (shape, dpi, attached);
+            OverlayWindow.ClipToRoundedShape(Handle, shape, clip.Item3, clip.Touches);
+            _clip = clip;
         }
     }
 

@@ -91,6 +91,11 @@ public static class SettingsJson
                 w.WriteString("surface", Name(settings.Surface)); // As above.
             }
 
+            if (settings.CornerRadiusDip != IslandSettings.RoundestCorner)
+            {
+                w.WriteNumber("cornerRadiusDip", settings.CornerRadiusDip); // As above.
+            }
+
             w.WriteNumber("hoverOpenMs", settings.HoverOpenMs);
             w.WriteNumber("hoverCloseMs", settings.HoverCloseMs);
 
@@ -173,6 +178,7 @@ public static class SettingsJson
             Theme = o.Enum<IslandTheme>("theme") ?? d.Theme,
             Shape = o.Enum<IslandShape>("shape") ?? d.Shape,
             Surface = o.Enum<IslandSurface>("surface") ?? d.Surface,
+            CornerRadiusDip = o.Int("cornerRadiusDip", 0, IslandSettings.RoundestCorner) ?? d.CornerRadiusDip,
             HoverOpenMs = o.Int("hoverOpenMs", 100, 1500) ?? d.HoverOpenMs,
             HoverCloseMs = o.Int("hoverCloseMs", 100, 2000) ?? d.HoverCloseMs,
             Shortcuts = o.Object("shortcuts") is { } s ? ReadShortcuts(s) : d.Shortcuts,

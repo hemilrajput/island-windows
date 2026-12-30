@@ -64,6 +64,11 @@ public sealed record IslandSettings
 
     public IslandSurface Surface { get; init; } = IslandSurface.Solid;
 
+    /// <summary>Half the default height, which makes the small island a pill.</summary>
+    public const int RoundestCorner = 18;
+
+    public int CornerRadiusDip { get; init; } = RoundestCorner;
+
     public int HoverOpenMs { get; init; } = 220;
 
     public int HoverCloseMs { get; init; } = 350;

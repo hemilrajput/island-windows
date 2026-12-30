@@ -52,6 +52,11 @@ public sealed class PlacementPolicy : IPlacementPolicy
         long height = Math.Min(panel.Height.ToPixels(dpi), availableHeight);
         long minX = work.Left + edge;
         long maxX = work.Right - edge - width;
+        if (panel.OnSide)
+        {
+            return OnSide();
+        }
+
         long anchorX = panel.Anchor switch
         {
             PanelAnchor.Left => minX,
@@ -65,6 +70,23 @@ public sealed class PlacementPolicy : IPlacementPolicy
         long y = panel.Attached ? work.Top : Math.Clamp(
             work.Top + panel.TopGap.ToPixels(dpi), work.Top + edge, work.Bottom - edge - height);
         return new PixelRect((int)x, (int)y, (int)(x + width), (int)(y + height));
+
+        PixelRect OnSide()
+        {
+            bool left = panel.Anchor == PanelAnchor.LeftSide;
+            long gap = panel.Attached ? 0 : panel.TopGap.ToPixels(dpi);
+            long sideX = left ? work.Left + gap : work.Right - gap - width;
+            if (!panel.Attached)
+            {
+                sideX = Math.Clamp(sideX, minX, maxX);
+            }
+
+            long rest = Math.Min((panel.RestHeight ?? panel.Height).ToPixels(dpi), availableHeight);
+            long room = Math.Clamp((panel.RoomHeight ?? panel.Height).ToPixels(dpi), height, availableHeight);
+            long sideY = Math.Clamp(
+                work.Top + (work.Height - rest) / 2 + panel.OffsetX.ToPixels(dpi), work.Top + edge, work.Bottom - edge - room);
+            return new PixelRect((int)sideX, (int)sideY, (int)(sideX + width), (int)(sideY + height));
+        }
     }
 
     /// <summary>True when the usable area is at least 280 x 160 DIPs.</summary>

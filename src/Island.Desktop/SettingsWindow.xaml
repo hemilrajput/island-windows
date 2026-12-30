@@ -130,11 +130,13 @@
                                     </Border>
                                     <Border Style="{DynamicResource Island.Row}">
                                         <local:SettingRow>
-                                            <Label Content="Position on the _top edge" Target="{Binding ElementName=Anchor}" />
+                                            <Label Content="_Position" Target="{Binding ElementName=Anchor}" />
                                             <ComboBox x:Name="Anchor" MinWidth="200" MinHeight="32" SelectionChanged="OnLayout">
-                                                <ComboBoxItem Content="Left" />
-                                                <ComboBoxItem Content="Centre" />
-                                                <ComboBoxItem Content="Right" />
+                                                <ComboBoxItem Content="Top left" />
+                                                <ComboBoxItem Content="Top centre" />
+                                                <ComboBoxItem Content="Top right" />
+                                                <ComboBoxItem Content="Left side" />
+                                                <ComboBoxItem Content="Right side" />
                                             </ComboBox>
                                         </local:SettingRow>
                                     </Border>

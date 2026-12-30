@@ -57,11 +57,13 @@ internal partial class IslandWindow : Window
 
     protected override AutomationPeer OnCreateAutomationPeer() => new IslandPeer(this);
 
-    /// <summary>Grows out of the top edge of the screen instead of floating below it.</summary>
-    public void SetAttached(bool attached)
+    /// <summary>Square and without a border where it grows out of the edge of the screen.</summary>
+    public void SetOutline(double radius, ScreenEdge touches)
     {
-        Shape.CornerRadius = attached ? new CornerRadius(0, 0, 18, 18) : new CornerRadius(18);
-        Shape.BorderThickness = attached ? new Thickness(1, 0, 1, 1) : new Thickness(1);
+        bool top = touches == ScreenEdge.Top, left = touches == ScreenEdge.Left, right = touches == ScreenEdge.Right;
+        Shape.CornerRadius = new CornerRadius(
+            top || left ? 0 : radius, top || right ? 0 : radius, right ? 0 : radius, left ? 0 : radius);
+        Shape.BorderThickness = new Thickness(left ? 0 : 1, top ? 0 : 1, right ? 0 : 1, 1);
     }
 
     /// <summary>Someone chose another page. The owner decides, because the card's size changes too.</summary>

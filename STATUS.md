@@ -34,7 +34,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-27 Now playing | Implemented and unit-tested. The open card has not been checked in the real app with a player. |
 | I-28 Quick controls | Volume, brightness, power plan and Windows page buttons implemented. Wi-Fi and Bluetooth switches were never pressed for real. Choosing an output device is not built: the Sound button opens Windows' page. |
 | I-29 Microphone | Mute button, shortcut and in-use sign implemented. The in-use sign has not been checked with a real app. |
-| I-30 Shortcuts and position | Shortcuts can be changed in Settings. Recording one by keyboard was not tried by hand. Hover delay, roundness and side position have no controls yet. |
+| I-30 Shortcuts and position | Shortcuts can be changed in Settings. Recording one by keyboard was not tried by hand. Side positions can be chosen in Settings for a saved display. They were tested and inspected as pictures, not in the running app. Hover delay and roundness can be set only in the settings file so far. |
 | I-31 Looks | Redesigned card, Tasks window and Settings, music colours from the cover, top-edge shape and frosted surface. The last two can be set only in the settings file so far. |
 | I-32 Shelf | Parts only. The list and its rules are tested. The app has no page or switch for it and accepts no drops yet. |
 | I-33 Clipboard history | Parts only. History, pins, expiry, encrypted saving and the reader are tested, but the app has no page or switch for them yet. |
@@ -46,7 +46,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 401 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 109 passed. None skipped.
+- `Island.Core.Tests`: 415 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 113 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.

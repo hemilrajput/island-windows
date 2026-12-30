@@ -194,11 +194,13 @@ internal partial class SettingsWindow : Window
         Gap.Value = display.Compact.TopGap.Value;
         Offset.Value = display.Compact.OffsetX.Value;
         IslandWidth.Value = display.Compact.Width.Value;
-        GapLabel.Content = $"Gap from the top: {display.Compact.TopGap.Value}";
-        OffsetLabel.Content = $"Move left or right: {display.Compact.OffsetX.Value}";
+        string gapName = display.Compact.OnSide ? "Gap from the side" : "Gap from the top";
+        string offsetName = display.Compact.OnSide ? "Move up or down" : "Move left or right";
+        GapLabel.Content = $"{gapName}: {display.Compact.TopGap.Value}";
+        OffsetLabel.Content = $"{offsetName}: {display.Compact.OffsetX.Value}";
         WidthLabel.Content = $"Width: {display.Compact.Width.Value}";
-        AutomationProperties.SetName(Gap, "Gap from the top");
-        AutomationProperties.SetName(Offset, "Move left or right");
+        AutomationProperties.SetName(Gap, gapName);
+        AutomationProperties.SetName(Offset, offsetName);
         AutomationProperties.SetName(IslandWidth, "Width");
     }
 

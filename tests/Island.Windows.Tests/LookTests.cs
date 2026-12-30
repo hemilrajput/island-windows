@@ -79,6 +79,29 @@ public sealed class LookTests : IDisposable
         Assert.Equal(new CornerRadius(18), window.Shape.CornerRadius);
     });
 
+    [Theory]
+    [InlineData(PanelAnchor.LeftSide)]
+    [InlineData(PanelAnchor.RightSide)]
+    public void Island_on_a_side_grows_out_of_that_side_and_opens_downward(PanelAnchor side) => Run(() =>
+    {
+        IslandSettings settings = IslandSettings.Default with
+        {
+            Shape = IslandShape.Attached, CornerRadiusDip = 10,
+            Defaults = IslandSettings.Default.Defaults with { Anchor = side },
+        };
+        using WindowCoordinator windows = Show(settings, new WallpaperHub(), out IslandHost host);
+        IslandWindow window = CardPageTests.Window(host);
+        PixelRect small = OverlayWindow.GetVisibleBounds(host.Handle)!.Value;
+        Assert.True(host.TrySetExpanded(true));
+        PixelRect card = OverlayWindow.GetVisibleBounds(host.Handle)!.Value;
+        bool left = side == PanelAnchor.LeftSide;
+        PixelRect work = Screen().Work;
+        Assert.All(new[] { small, card }, r => Assert.Equal(left ? work.Left : work.Right, left ? r.Left : r.Right));
+        Assert.True(card.Width > small.Width);
+        Assert.True(card.Top <= small.Top && card.Bottom > small.Bottom);
+        Assert.Equal(left ? new CornerRadius(0, 10, 10, 0) : new CornerRadius(10, 0, 0, 10), window.Shape.CornerRadius);
+    });
+
     [Fact]
     public void Frosted_surface_follows_the_wallpaper_and_the_switch() => Run(() =>
     {

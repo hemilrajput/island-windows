@@ -15,9 +15,16 @@ public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyRe
     public PanelSpec Expanded(Dip height) => Largest with { Height = new Dip(Math.Min(height.Value, Largest.Height.Value)) };
 
     /// <summary>Room for every page, so the window never changes size between them.</summary>
-    public PanelSpec Largest => Compact with { Width = PanelSpec.Expanded.Width, Height = PanelSpec.Expanded.Height };
+    public PanelSpec Largest => Compact with
+    {
+        Width = PanelSpec.Expanded.Width, Height = PanelSpec.Expanded.Height,
+        RestHeight = Compact.Height, RoomHeight = PanelSpec.Expanded.Height,
+    };
 
-    public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64) };
+    public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64), RestHeight = Compact.Height };
+
+    /// <summary>How round the drawn shape is.</summary>
+    public Dip CornerRadius { get; init; } = new(IslandSettings.RoundestCorner);
 }
 
 public static class DisplayPolicy
@@ -77,7 +84,10 @@ public static class DisplayPolicy
                     ? o.Privacy == PrivacyLevel.Details ? PrivacyReason.None : PrivacyReason.CountsOnly
                 : surface.Profile is null && surface.CanConfirm ? PrivacyReason.Unsaved
                 : PrivacyReason.Unverified,
-            o.Fullscreen ?? d.Fullscreen);
+            o.Fullscreen ?? d.Fullscreen)
+        {
+            CornerRadius = new Dip(settings.CornerRadiusDip),
+        };
     }
 }
 

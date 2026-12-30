@@ -55,11 +55,11 @@ Use WPF device-independent pixels (DIPs) for configuration and layout. Keep nati
 1. Construct the new HWND hidden and non-activating. Place it inside the intended monitor before first presentation using a small provisional rectangle. Read `GetDpiForWindow` on that target HWND. A zero result means an invalid handle, so discard that operation.
 2. Let WPF process DPI changes. Observe `WM_DPICHANGED`, allow the framework to apply the suggested rectangle, then schedule one position correction on the dispatcher after the change. Do not apply the suggested rectangle twice. Use the new HWND DPI and current work area.
 3. Compute the final physical rectangle below. Use `SetWindowPos` with `SWP_NOACTIVATE`. Set topmost policy only at initialisation or a policy change. Preserve z-order during normal movement. Flexible WPF content fills the final client bounds. Avoid a second writer that also sets WPF `Left` and `Top`.
-4. During expansion keep the top anchor stable and grow downward. Animate internal content instead of resizing the native window every frame. Restrict the hit region to visible controls.
+4. During expansion keep the top of the small island stable and grow downward, also on a side unless the card would leave the work area. Animate internal content instead of resizing the native window every frame. Restrict the hit region to visible controls.
 
 ### Normative formula
 
-The input work area is `[L,T,R,B)`. Convert every configured length with `px(d) = roundAwayFromZero(d × dpi / 96)`. Use the DPI obtained for the current HWND. The horizontal offset is signed. Positive means right for all anchors. All arithmetic uses a wide signed intermediate type.
+The input work area is `[L,T,R,B)`. Convert every configured length with `px(d) = roundAwayFromZero(d × dpi / 96)`. Use the DPI obtained for the current HWND. The offset is signed. Positive means right on the top edge and down on a side. All arithmetic uses a wide signed intermediate type.
 
 ```text
 edge = px(8)
@@ -75,6 +75,14 @@ x = clamp(anchorX + px(offsetXDip), L + edge, R - edge - width)
 y = clamp(T + px(topGapDip), T + edge, B - edge - height)
 if shape is attached:
     y = T
+if anchor is leftSide or rightSide:
+    gap  = 0 if shape is attached else px(topGapDip)
+    x    = choose(left = L + gap, right = R - gap - width)
+    if shape is floating:
+        x = clamp(x, L + edge, R - edge - width)
+    rest = min(px(small island height), availableHeight)
+    room = clamp(px(tallest card height), height, availableHeight)   # height itself for the small island and banner
+    y    = clamp(T + floor(((B - T) - rest) / 2) + px(offsetXDip), T + edge, B - edge - room)
 return [x, y, x + width, y + height)
 ```
 

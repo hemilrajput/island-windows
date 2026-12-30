@@ -96,7 +96,7 @@ public class PlacementPropertyTests
         int top = random.Next(-20_000, 20_001);
         var work = new PixelRect(left, top, left + random.Next(1, 8_000), top + random.Next(1, 8_000));
         var panel = new PanelSpec(
-            new Dip(random.Next(120, 401)), new Dip(random.Next(32, 321)), (PanelAnchor)random.Next(3),
+            new Dip(random.Next(120, 401)), new Dip(random.Next(32, 321)), (PanelAnchor)random.Next(5),
             new Dip(random.Next(-4096, 4097)), new Dip(random.Next(8, 241)));
         return (work, random.Next(96, 481), panel);
     }

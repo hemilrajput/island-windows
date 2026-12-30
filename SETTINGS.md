@@ -78,12 +78,13 @@ This example represents two displays after the laptop has been confirmed by the 
 | `shelf`, `clipboardHistory`, `reminders`, `calendar` | Booleans. Default false. Each turns on one feature. Written only when true, like `nowPlaying`. Their content is never in this file. The rules are in [SECURITY.md](SECURITY.md). |
 | `motion` | `system` or `off`. System follows Windows reduced-motion settings. |
 | `theme` | `system`, `dark` or `light`. High contrast overrides the chosen palette. |
-| `shape` | `floating` or `attached`. Default floating. Attached touches the top edge of the work area, so `topGapDip` does not apply. Written only when not the default, like `nowPlaying`. |
+| `shape` | `floating` or `attached`. Default floating. Attached touches its edge of the work area, so `topGapDip` does not apply. Written only when not the default, like `nowPlaying`. |
 | `surface` | `solid` or `frosted`. Default solid. Frosted draws soft colours from the wallpaper behind the island. High contrast always uses solid. Written only when not the default, like `nowPlaying`. |
+| `cornerRadiusDip` | Integer 0-18. Default 18, which makes the small island a pill. Written only when not the default, like `nowPlaying`. |
 | `hoverOpenMs` / `hoverCloseMs` | Integer milliseconds in 100-1500 / 100-2000. |
 | `shortcuts` | Distinct, validated chords. Written as `Ctrl+Alt+I`: two or more of Ctrl, Alt, Shift and Win, then A-Z, 0-9 or F1-F24. Allow disabling a binding with null. `microphone` defaults to `Ctrl+Alt+M`, or to off when an older file already uses that for something else. A registration conflict disables that binding in this session and offers a tray alternative. |
-| `anchor` | `left`, `center` or `right`, always on the top edge of the work area. |
-| `topGapDip` / `offsetXDip` | Integers 8-240 / -4096 to 4096. Clamp the final rectangle after applying scale. |
+| `anchor` | `left`, `center` or `right` on the top edge of the work area, or `leftSide` or `rightSide` halfway down a side. Builds from before the side positions reject a file that uses them. |
+| `topGapDip` / `offsetXDip` | Integers 8-240 / -4096 to 4096. On a side, the gap is from that side and a positive offset moves down. Clamp the final rectangle after applying scale. |
 | `compactWidthDip` / `compactHeightDip` | Integers 120-400 / 32-64. Default 168 × 36 DIPs. |
 | `privacy` | `generic` or `details`. Global default must remain generic. Details require explicit opt-in on a confirmed individual profile. |
 | `fullscreen` | `hide` or `show`. The override never takes precedence over lock or presentation mode. |

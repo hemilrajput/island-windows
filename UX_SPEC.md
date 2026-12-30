@@ -125,7 +125,9 @@ One long page of rows, each with its text on the left and its control on the rig
 | Accent: activity, success, switches | `#76DCC4` | `#08735C` |
 | Waiting / failure | `#FFC978` / `#FF9E92` | `#8A5A00` / `#B3261E` |
 
-**Shape.** Floating is the default. Attached touches the top edge, with square corners there and round ones below.
+**Position.** On the top edge at the left, centre or right, or halfway down the left or right side. On a side the card opens inward and downward from the small island. It starts higher only when its tallest page would not fit, so changing pages never moves the header.
+
+**Shape.** Floating is the default. Attached touches its edge of the screen, with square corners there and round ones elsewhere. Corner roundness goes from 0 to 18 DIPs.
 
 **Surface.** Solid is the default. Frosted takes the wallpaper behind the island, removes all detail and dims it until every text colour keeps 4.5:1. The colours belong to the screen, so they stay in place while the island opens. Blocks and controls become see-through. Island reads the wallpaper once and again only when it or the displays change. It never captures the screen, so other windows do not show through. This is a drawn picture, so it also works with Windows' transparency effects switched off.
 
