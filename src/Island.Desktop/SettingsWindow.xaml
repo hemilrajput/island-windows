@@ -346,6 +346,20 @@
                                           VerticalContentAlignment="Center" Checked="OnStartup" Unchecked="OnStartup" />
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <local:SettingRow>
+                                        <Label Content="Island _style" Target="{Binding ElementName=ShapeChoice}" />
+                                        <ComboBox x:Name="ShapeChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnGlobal">
+                                            <ComboBoxItem Content="Floating island" />
+                                            <ComboBoxItem Content="Attached notch" />
+                                            <ComboBoxItem Content="Fixed task strip" />
+                                        </ComboBox>
+                                    </local:SettingRow>
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Text="Float or attach the island to open its pages on hover. The fixed strip shows task counts only. Select Tasks to open the shared window." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
                                 <local:SettingRow>
                                     <Label Content="_Theme" Target="{Binding ElementName=ThemeChoice}" />
                                     <ComboBox x:Name="ThemeChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnGlobal">

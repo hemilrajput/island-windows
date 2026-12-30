@@ -27,6 +27,20 @@ public class TaskReducerTests
             TaskGroups.Arrange(items).Select(i => i.Project));
         Assert.Equal(2, items.Count(i => TaskGroups.Of(i) == TaskGroup.NeedsReview));
         Assert.Equal(1, items.Count(i => TaskGroups.Of(i) == TaskGroup.Running));
+        var snapshot = new TaskSnapshot(1, items);
+        Assert.Equal((1, 2, 2), (snapshot.Status.Active, snapshot.ReviewCount, snapshot.Status.Unread));
+        TaskSnapshot updated = new(2, [items[0] with { Unread = true }, items[4] with { Unread = false }, items[2]]);
+        Assert.Equal((0, 1, 1), (updated.Status.Active, updated.ReviewCount, updated.Status.Unread));
+    }
+
+    [Fact]
+    public void Two_unread_successes_do_not_ask_for_review()
+    {
+        TaskItem Task(TaskState state, bool unread) =>
+            new(new(TaskSource.Synthetic, Guid.NewGuid()), "sample", TaskActivity.Build, state, null, unread, false, default);
+        var snapshot = new TaskSnapshot(1,
+            [Task(TaskState.Running, false), Task(TaskState.Succeeded, true), Task(TaskState.Succeeded, true)]);
+        Assert.Equal((1, 0, 2), (snapshot.Status.Active, snapshot.ReviewCount, snapshot.Status.Unread));
     }
 
     [Fact]

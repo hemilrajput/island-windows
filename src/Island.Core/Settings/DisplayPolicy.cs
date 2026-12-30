@@ -71,9 +71,14 @@ public static class DisplayPolicy
             DisplayMode.Primary => surface.Primary,
             _ => profile is not null,
         };
+        // The strip gets its own starting position. Explicit profile choices and customised defaults win.
+        bool strip = settings.Shape == IslandShape.TaskStrip;
+        bool startAtRight = strip && o.Anchor is null && o.OffsetXDip is null
+            && d is { Anchor: PanelAnchor.Center, OffsetXDip: 0 };
         var compact = new PanelSpec(
             new Dip(o.CompactWidthDip ?? d.CompactWidthDip), new Dip(o.CompactHeightDip ?? d.CompactHeightDip),
-            o.Anchor ?? d.Anchor, new Dip(o.OffsetXDip ?? d.OffsetXDip), new Dip(o.TopGapDip ?? d.TopGapDip))
+            startAtRight ? PanelAnchor.Right : o.Anchor ?? d.Anchor,
+            new Dip(startAtRight ? -160 : o.OffsetXDip ?? d.OffsetXDip), new Dip(o.TopGapDip ?? d.TopGapDip))
         {
             Attached = settings.Shape == IslandShape.Attached,
         };
@@ -86,7 +91,7 @@ public static class DisplayPolicy
                 : PrivacyReason.Unverified,
             o.Fullscreen ?? d.Fullscreen)
         {
-            CornerRadius = new Dip(settings.CornerRadiusDip),
+            CornerRadius = new Dip(strip ? 6 : settings.CornerRadiusDip),
         };
     }
 }

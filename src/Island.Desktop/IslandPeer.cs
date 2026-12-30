@@ -15,7 +15,7 @@ internal sealed class IslandPeer(IslandWindow owner) : WindowAutomationPeer(owne
     public void Collapse() => owner.AskForCard(false);
 
     public override object GetPattern(PatternInterface patternInterface) =>
-        patternInterface == PatternInterface.ExpandCollapse ? this : base.GetPattern(patternInterface);
+        patternInterface == PatternInterface.ExpandCollapse && !owner.IsStrip ? this : base.GetPattern(patternInterface);
 
     public void Report(bool expanded) => RaisePropertyChangedEvent(
         ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty,

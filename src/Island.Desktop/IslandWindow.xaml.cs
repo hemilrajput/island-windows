@@ -33,6 +33,7 @@ internal partial class IslandWindow : Window
     private IslandView _view = IslandView.Compact;
     private CardPage _page = CardPage.Tasks;
     private Motion? _motion;
+    private bool _attached;
     private MicrophoneHub? _microphone;
     private ImageSource? _cover;
     private object? _look; // A CoverLook, the picture of the frosted look, or null for the plain surface.
@@ -51,6 +52,23 @@ internal partial class IslandWindow : Window
     /// <summary>Assistive technology asks to open (true) or close the card.</summary>
     public event Action<bool>? CardRequested;
 
+    public bool IsStrip { get; private set; }
+
+    public void SetStrip(bool enabled)
+    {
+        IsStrip = enabled;
+        if (enabled)
+        {
+            Summary.Text = ShortSummary.Text = string.Empty;
+            AutomationProperties.SetName(ShortSummary, string.Empty);
+        }
+
+        Strip.Visibility = Show(enabled);
+        Compact.Visibility = Show(!enabled && _view == IslandView.Compact);
+    }
+
+    private void OnOpenBoard(object sender, RoutedEventArgs e) => BoardRequested?.Invoke();
+
     public bool IsExpanded => _view == IslandView.Expanded;
 
     public void AskForCard(bool open) => Dispatcher.BeginInvoke(() => CardRequested?.Invoke(open));
@@ -61,6 +79,20 @@ internal partial class IslandWindow : Window
     public void SetOutline(double radius, ScreenEdge touches)
     {
         bool top = touches == ScreenEdge.Top, left = touches == ScreenEdge.Left, right = touches == ScreenEdge.Right;
+        bool attached = top || left || right;
+        if (_attached != attached)
+        {
+            _attached = attached;
+            Header.HorizontalAlignment = attached ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            string tools = attached ? "Island.NotchTools" : "Island.Strip";
+            Tabs.SetResourceReference(StyleProperty, tools);
+            Tools.SetResourceReference(StyleProperty, tools);
+            foreach (GlyphButton button in new[] { TasksButton, MusicButton, ControlsButton })
+            {
+                button.SetResourceReference(StyleProperty, attached ? "Island.NotchTab" : "Island.Tab");
+            }
+        }
+
         Shape.CornerRadius = new CornerRadius(
             top || left ? 0 : radius, top || right ? 0 : radius, right ? 0 : radius, left ? 0 : radius);
         Shape.BorderThickness = new Thickness(left ? 0 : 1, top ? 0 : 1, right ? 0 : 1, 1);
@@ -71,9 +103,28 @@ internal partial class IslandWindow : Window
 
     public event Action? SettingsRequested;
 
+    public event Action? BoardRequested;
+
+    private void OnBoardButton(object sender, RoutedEventArgs e) => BoardRequested?.Invoke();
+
     public void SetTasks(TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false)
     {
         IslandStatus status = snapshot.Status;
+        if (IsStrip)
+        {
+            ActiveLabel.Text = $"Active {status.Active}";
+            ReviewLabel.Text = $"Review {snapshot.ReviewCount}";
+            ActiveNumber.Text = ActiveShort.Text = status.Active.ToString();
+            ReviewNumber.Text = ReviewShort.Text = snapshot.ReviewCount.ToString();
+            StripUnread.Text = status.Unread.ToString();
+            AutomationProperties.SetName(ActiveCell, ActiveLabel.Text);
+            AutomationProperties.SetName(ReviewCell, ReviewLabel.Text);
+            AutomationProperties.SetName(OpenBoard, $"Tasks, {status.Unread} unread");
+            AutomationProperties.SetName(this, $"Island. {ActiveLabel.Text}. {ReviewLabel.Text}. {status.Unread} unread.");
+            Tasks.Clear();
+            return;
+        }
+
         string text = status.GenericText; // Too narrow for project names, so always neutral.
         bool waiting = status.Waiting > 0, active = status.Active > 0;
         Summary.Text = waiting ? $"{status.Waiting} waiting" : active ? $"{status.Active} running" : text;
@@ -118,6 +169,10 @@ internal partial class IslandWindow : Window
         _cover = details ? hub.Artwork : null; // Its colours would reveal what is playing.
         ShowLook();
         bool title = details && hub.Current is { Playing: true } && status is { Active: 0, Waiting: 0 };
+        // Share the existing decoded image. Never keep a private cover on the compact surface after a move.
+        MiniCover.Background = _attached && title ? Media.Cover.Background : null;
+        MiniCover.Visibility = Show(MiniCover.Background is not null);
+        CompactMark.Visibility = Show(MiniCover.Background is null);
         Note.Visibility = Show(title);
         if (title)
         {
@@ -180,8 +235,9 @@ internal partial class IslandWindow : Window
     {
         var room = new Size(width - 2, double.PositiveInfinity);
         bool narrow = width < 360;
+        Media.SetWideNotch(_attached && width >= 420);
         TasksButton.MinWidth = MusicButton.MinWidth = ControlsButton.MinWidth = narrow ? 30 : 34;
-        MicrophoneButton.Width = SettingsButton.Width = narrow ? 30 : 34;
+        MicrophoneButton.Width = SettingsButton.Width = BoardButton.Width = narrow ? 30 : 34;
         Body.Width = room.Width;
         UpdateLayout(); // A change deep inside reaches the card only through layout. The width is final, so the text is set once.
         TasksScroll.MaxHeight = Tasks.MeasureTop(narrow ? PanelSpec.VisibleRows - 1 : PanelSpec.VisibleRows, room.Width - Card.Margin.Left - Card.Margin.Right);
@@ -211,7 +267,7 @@ internal partial class IslandWindow : Window
             bool open = PageOf(tab) == _page;
             string name = (string)tab.Content;
             tab.IsOn = open;
-            tab.ToolTip = open ? null : name;
+            tab.ToolTip = open && !_attached ? null : name;
             AutomationProperties.SetName(tab, open ? name : $"Show {name.ToLowerInvariant()}");
             AutomationProperties.SetItemStatus(tab, open ? "Selected" : string.Empty);
         }
@@ -229,7 +285,7 @@ internal partial class IslandWindow : Window
 
     public void RefreshBackdrop() => ShowLook();
 
-    /// <summary>On the Music page the whole card takes the colours of the cover. Otherwise it is frosted or plain.</summary>
+    /// <summary>Only floating Music takes the cover colours. An attached notch keeps its own surface.</summary>
     private void ShowLook()
     {
         Color surface = (GetValue(SurfaceProperty) as SolidColorBrush)?.Color ?? Theme.Dark.Surface;
@@ -238,7 +294,7 @@ internal partial class IslandWindow : Window
         ImageSource? frost = null;
         if (!SystemParameters.HighContrast)
         {
-            cover = _view == IslandView.Expanded && _page == CardPage.Music ? CoverLook.For(_cover, surface) : null;
+            cover = !_attached && _view == IslandView.Expanded && _page == CardPage.Music ? CoverLook.For(_cover, surface) : null;
             frost = cover is null ? _backdrop?.Invoke(tone) : null;
         }
 
@@ -299,7 +355,7 @@ internal partial class IslandWindow : Window
             peer.Report(IsExpanded);
         }
 
-        Compact.Visibility = Show(view == IslandView.Compact);
+        Compact.Visibility = Show(!IsStrip && view == IslandView.Compact);
         Banner.Visibility = Show(view == IslandView.Banner);
         Card.Visibility = Show(view == IslandView.Expanded);
         ShowLook();
@@ -388,6 +444,19 @@ internal partial class IslandWindow : Window
 
     public void SetAlert(Alert? alert, PrivacyLevel privacy, bool inline)
     {
+        StripAlert.Text = IsStrip ? alert?.Text(PrivacyLevel.Generic) ?? string.Empty : string.Empty;
+        StripAlert.Visibility = Show(IsStrip && alert is not null);
+        StripCounts.Visibility = Show(StripAlert.Visibility != Visibility.Visible);
+        if (IsStrip)
+        {
+            if (alert is not null)
+            {
+                Announce(StripAlert);
+            }
+
+            return;
+        }
+
         string text = alert?.Text(privacy) ?? string.Empty;
         TaskItem? task = privacy == PrivacyLevel.Details ? (alert as TaskAlert)?.Transition.Task : null;
         bool done = alert is NoticeAlert { Succeeded: true };

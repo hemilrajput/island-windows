@@ -152,7 +152,10 @@ public partial class App : Application
         _observerThrottle.Tick += (_, _) =>
         {
             _observerThrottle.Stop();
-            UpdateOccupied();
+            if (UpdateOccupied())
+            {
+                UpdateTaskWindow();
+            }
         };
         _alerts = new AlertCoordinator(TimeProvider.System, ReadRoutingSnapshot, IsCurrent);
         _alertTimer = new DispatcherTimer();
@@ -326,7 +329,7 @@ public partial class App : Application
         UpdateSettingsWindow();
     }
 
-    private void UpdateOccupied() =>
+    private bool UpdateOccupied() =>
         _windows!.SetOccupied(FullscreenPolicy.FindOccupied(DesktopObserver.ReadWindows(), _topology.Screens));
 
     /// <summary>Withholds task window details at once, because a pending scan makes every display unsettled.</summary>
@@ -343,9 +346,10 @@ public partial class App : Application
             PrivacyReason reason = window.NativeBounds is { } bounds && !_displays!.IsPending
                 ? WindowPrivacy.Explain(bounds, _topology, _settings!.Current) : PrivacyReason.Unverified;
             SurfaceId? on = TaskWindowSurface();
+            int number = _displays!.IsPending ? 0 : SettingsWindow.Order(_topology).ToList().FindIndex(s => s.Id == on) + 1;
             window.Refresh(
                 reason, reason != PrivacyReason.None && FindPersonal(on) is not null,
-                _topology.Screens.FirstOrDefault(s => s.Id == on)?.Bounds);
+                _topology.Screens.FirstOrDefault(s => s.Id == on)?.Bounds, number);
         }
     }
 
@@ -358,7 +362,7 @@ public partial class App : Application
             && s.Bounds.Top <= b.Top + b.Height / 2 && b.Top + b.Height / 2 < s.Bounds.Bottom)?.Id;
 
     private Surface? FindPersonal(SurfaceId? asking) => _displays!.IsPending || !_windows!.IsVisible
-        ? null : WindowPrivacy.FindPersonal(_topology, _settings!.Current, asking);
+        ? null : _windows.FindPersonal(asking);
 
     /// <summary>The display may have gone since it was offered, so look again and otherwise reveal nothing.</summary>
     private void OpenTasksOnPersonal(SurfaceId? asking, Action<string> explain)
@@ -619,7 +623,9 @@ public partial class App : Application
             _taskWindow.Refresh(PrivacyReason.Unverified); // Until its display is known.
         }
 
-        _taskWindow.Open(screen);
+        bool allowDetails = !_displays!.IsPending
+            && DisplayPolicy.Resolve(screen, _settings!.Current).Privacy == PrivacyLevel.Details;
+        _taskWindow.Open(screen, allowDetails);
         UpdateTaskWindow();
     }
 

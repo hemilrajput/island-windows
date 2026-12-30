@@ -10,9 +10,54 @@
     <Border x:Name="Shape" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{DynamicResource Island.Surface}" BorderBrush="{DynamicResource Island.Border}"
             BorderThickness="1" CornerRadius="18">
         <Grid x:Name="Body" HorizontalAlignment="Center" VerticalAlignment="Top">
+            <!-- A fixed-width action column keeps Tasks still while the counts change or an alert arrives. -->
+            <Grid x:Name="Strip" Visibility="Collapsed" Margin="2,0" TextElement.FontSize="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="0.78*" MinWidth="46" MaxWidth="76" />
+                </Grid.ColumnDefinitions>
+                <Grid x:Name="StripCounts">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Grid x:Name="ActiveCell" VerticalAlignment="Center" ToolTip="Active">
+                        <local:FirstFit HorizontalAlignment="Center">
+                            <TextBlock x:Name="ActiveLabel" />
+                            <TextBlock><Run Text="▶ " Foreground="{DynamicResource Island.Active}" /><Run x:Name="ActiveNumber" /></TextBlock>
+                            <TextBlock x:Name="ActiveShort" Foreground="{DynamicResource Island.Active}" />
+                        </local:FirstFit>
+                    </Grid>
+                    <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Island.Edge}" Margin="0,6" />
+                    <Grid x:Name="ReviewCell" Grid.Column="1" VerticalAlignment="Center" ToolTip="Needs review">
+                        <local:FirstFit HorizontalAlignment="Center">
+                            <TextBlock x:Name="ReviewLabel" />
+                            <TextBlock><Run Text="! " Foreground="{DynamicResource Island.Waiting}" FontWeight="Bold" /><Run x:Name="ReviewNumber" /></TextBlock>
+                            <TextBlock x:Name="ReviewShort" Foreground="{DynamicResource Island.Waiting}" />
+                        </local:FirstFit>
+                    </Grid>
+                </Grid>
+                <TextBlock x:Name="StripAlert" Margin="4,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Island.Edge}" Margin="0,6" />
+                <Button x:Name="OpenBoard" Grid.Column="1" Style="{DynamicResource Island.QuietButton}" Padding="0" Margin="1,0,0,0"
+                        HorizontalContentAlignment="Stretch" MinHeight="0" FontSize="12" ToolTip="Open Tasks" Click="OnOpenBoard">
+                    <DockPanel Margin="2,0">
+                        <Border Background="{DynamicResource Island.Fill}" CornerRadius="8" Padding="3,0" DockPanel.Dock="Right">
+                            <TextBlock x:Name="StripUnread" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" />
+                        </Border>
+                        <local:FirstFit VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="Tasks" FontWeight="SemiBold" />
+                            <TextBlock Text="&#xE9D5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                        </local:FirstFit>
+                    </DockPanel>
+                </Button>
+            </Grid>
             <DockPanel x:Name="Compact" Margin="11,0,9,0">
                 <!-- Shape as well as colour: a triangle waits, a full dot runs, a ring is idle. -->
-                <Grid Width="16" Margin="0,0,6,0" DockPanel.Dock="Left">
+                <Border x:Name="MiniCover" DockPanel.Dock="Left" Visibility="Collapsed" CornerRadius="5" Width="22" Height="22"
+                        Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Grid x:Name="CompactMark" Width="16" Margin="0,0,6,0" DockPanel.Dock="Left">
                     <Ellipse x:Name="Dot" Width="8" Height="8" StrokeThickness="1.5" />
                     <ContentControl x:Name="Note" Content="&#xE8D6;" Style="{DynamicResource Island.Glyph}" FontSize="14"
                                     Visibility="Collapsed" Foreground="{DynamicResource Island.Active}" />
@@ -51,8 +96,10 @@
                     </Border>
                     <TextBlock x:Name="Heading" DockPanel.Dock="Left" Text="Tasks" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
                                AutomationProperties.HeadingLevel="Level1" />
-                    <Border DockPanel.Dock="Right" Style="{DynamicResource Island.Strip}">
+                    <Border x:Name="Tools" DockPanel.Dock="Right" Style="{DynamicResource Island.Strip}">
                         <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BoardButton" Style="{DynamicResource Island.StripButton}" Content="&#xE8A7;"
+                                    AutomationProperties.Name="Open Tasks window" ToolTip="Open Tasks window" Click="OnBoardButton" />
                             <Button x:Name="MicrophoneButton" Style="{DynamicResource Island.StripButton}" Visibility="Collapsed" Click="OnMicrophone" />
                             <Button x:Name="SettingsButton" Style="{DynamicResource Island.StripButton}" Content="&#xE713;" AutomationProperties.Name="Settings" ToolTip="Settings" Click="OnSettings" />
                         </StackPanel>

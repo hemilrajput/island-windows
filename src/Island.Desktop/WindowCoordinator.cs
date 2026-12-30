@@ -21,7 +21,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 
     public int HostCount => _hosts.Count;
 
-    /// <summary>A click could not open a card because the display is too small for one.</summary>
+    /// <summary>The strip or a small display needs the shared task window.</summary>
     public event Action<Surface>? TaskWindowRequested;
 
     /// <summary>Someone wants to change what this display shows.</summary>
@@ -49,6 +49,11 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     /// <summary>Reconciles windows with a snapshot whose profiles were matched against these settings.</summary>
     public void Apply(Topology topology, IslandSettings settings)
     {
+        if (settings.Shape != _settings.Shape)
+        {
+            CollapseAll(); // Release an open page and its subscriptions before switching interaction modes.
+        }
+
         // Only enabled surfaces get a window, so disabling one behaves like removing it.
         Topology enabled = topology with
         {
@@ -85,24 +90,30 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             Create(surface);
         }
 
-        foreach (IslandHost host in _hosts.Values.ToArray())
-        {
-            bool available = WindowPrivacy.FindPersonal(enabled, settings, host.SurfaceId) is not null;
-            Guard(host, () => host.SetPersonalAvailable(available));
-        }
-
         RefreshVisibility();
     }
 
     /// <summary>Surfaces currently covered by another application's fullscreen window.</summary>
-    public void SetOccupied(IReadOnlySet<SurfaceId> occupied)
+    public bool SetOccupied(IReadOnlySet<SurfaceId> occupied)
     {
         if (!_occupied.SetEquals(occupied))
         {
             _occupied = occupied;
             RefreshVisibility();
+            return true;
         }
+
+        return false;
     }
+
+    /// <summary>Re-evaluate against the hosts that can actually show work, including fullscreen policy.</summary>
+    public Surface? FindPersonal(SurfaceId? asking) =>
+        !IsVisible || _redacted ? null : WindowPrivacy.FindPersonal(VisibleTopology(), _settings, asking);
+
+    private Topology VisibleTopology() => _topology with
+    {
+        Screens = [.. _hosts.Values.Where(h => h.IsShown).Select(h => h.Surface)],
+    };
 
     public void SetReliable(bool reliable)
     {
@@ -257,6 +268,14 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             host = new IslandHost(surface, DisplayPolicy.Resolve(surface, _settings), _settings, feeds);
             host.SetRedacted(_redacted);
             host.ExpandRequested += RequestExpand;
+            host.BoardRequested += h =>
+            {
+                if (IsShown(h))
+                {
+                    CollapseAll();
+                    TaskWindowRequested?.Invoke(h.Surface);
+                }
+            };
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
             host.PersonalRequested += h => PersonalRequested?.Invoke(h.SurfaceId);
             host.TestRequested += () => TestRequested?.Invoke();
@@ -310,6 +329,13 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         foreach (IslandHost host in _hosts.Values.ToArray())
         {
             Guard(host, () => host.SetVisible(IsShown(host)));
+        }
+
+        Topology visible = VisibleTopology();
+        foreach (IslandHost host in _hosts.Values.ToArray())
+        {
+            bool available = WindowPrivacy.FindPersonal(visible, _settings, host.SurfaceId) is not null;
+            Guard(host, () => host.SetPersonalAvailable(available));
         }
 
         SurfaceId[] lost = [.. _shown.Where(id => !_hosts.TryGetValue(id, out IslandHost? h) || !h.IsShown)];

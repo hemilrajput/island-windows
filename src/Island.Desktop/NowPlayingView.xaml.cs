@@ -16,6 +16,7 @@ internal partial class NowPlayingView : UserControl
     private MediaHub? _hub;
     private bool _updating;
     private bool _dragging;
+    private bool _wideNotch;
 
     public NowPlayingView()
     {
@@ -56,15 +57,26 @@ internal partial class NowPlayingView : UserControl
         RunTimer();
     }
 
-    /// <summary>With a song the buttons sit under its name. Without one, everything fits on a single line.</summary>
+    /// <summary>Use a single row when the title and all three buttons can share the space.</summary>
+    public void SetWideNotch(bool wide)
+    {
+        if (_wideNotch != wide)
+        {
+            _wideNotch = wide;
+            ArrangeFor(Cover.Visibility == Visibility.Visible);
+        }
+    }
+
     private void ArrangeFor(bool details)
     {
-        Grid.SetColumn(Transport, details ? 1 : 2);
-        Transport.VerticalAlignment = details ? VerticalAlignment.Bottom : VerticalAlignment.Center;
-        Transport.Margin = new Thickness(details ? -10 : 8, 0, 0, 0); // Lines the first symbol up with the text.
-        Words.VerticalAlignment = details ? VerticalAlignment.Top : VerticalAlignment.Center;
+        bool stacked = details && !_wideNotch;
+        Grid.SetColumn(Transport, stacked ? 1 : 2);
+        Transport.VerticalAlignment = stacked ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        Transport.Margin = new Thickness(stacked ? -10 : 8, 0, 0, 0);
+        Words.VerticalAlignment = stacked ? VerticalAlignment.Top : VerticalAlignment.Center;
         TitleText.FontSize = details ? 18 : 16;
-        Block.Height = details ? 96 : 64;
+        Cover.Width = Cover.Height = stacked ? 96 : 76;
+        Block.Height = details ? Cover.Height : 64;
         Block.Padding = new Thickness(details ? 0 : 12, 0, details ? 0 : 12, 0);
         Block.BorderThickness = new Thickness(details ? 0 : 1);
         if (details)

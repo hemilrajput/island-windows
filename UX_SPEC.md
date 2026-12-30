@@ -4,6 +4,21 @@
 
 A compact panel should be readable at a glance and quiet while nothing changes. It should never take focus away from a terminal, cover an entire strip of browser tabs with an invisible hit target, or animate continuously on an idle monitor.
 
+## Choose the island style
+
+Open **Settings → Appearance and startup → Island style**. Floating island keeps the current layout. Attached notch joins the edge of the work area. Choose **Top centre** and **Dark** for a black notch at the top. In either style, hover previews the card and the window icon opens the shared, keyboard-accessible Tasks window. The tray command and Tasks shortcut reach that same window.
+
+**Fixed task strip** is an optional alternative for focused work. It replaces the expanding surface on every enabled display. It has no hover timer, media, device controls or sensor indicators. Those services keep their own opt-in settings. Switch back to an expanding style to use their pages.
+
+| Strip area | Behaviour |
+|---|---|
+| Active | Count running jobs with current status. |
+| Review | Count current waiting jobs plus unread failures. The same grouping rule drives the list. |
+| Tasks | Keep the button still and show the independent unread total. A success may be unread without needing review. A click opens the shared window even at zero. |
+| Incoming notice | Replace the first two cells briefly with neutral text. Keep the Tasks button and hit region in place. Hover only highlights the button. |
+
+The strip starts at 168 × 36 DIPs with 6 DIP corners, 8 DIPs down and 160 DIPs inward from the right anchor. Explicit display positions take priority. Narrow cells shorten to symbols and numbers with full accessible names. Both expanded styles retain the interactions below.
+
 ## Surfaces
 
 | Surface | Default size in DIPs | Behaviour |
@@ -11,7 +26,7 @@ A compact panel should be readable at a glance and quiet while nothing changes. 
 | Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. |
 | Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
 | Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Tasks, Music or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
-| Task window | 560 × 440 preferred | Normal focusable WPF window for keyboard access and small-screen fallback. |
+| Task window | 560 × 440 preferred, 480 × 308 protected | Centre within the work area. Wrap counters and filters on narrow screens. One session display number, one unread chip. Escape closes the focused board. Leaving the window keeps it open. |
 | Settings | 880 × 660 preferred | Resizable conventional window, constrained to the chosen work area. |
 | Tray menu | Native menu | Tasks, Settings, Identify displays, Hide all / Show islands, Refresh displays, Exit. |
 
@@ -64,7 +79,8 @@ Project aliases are user-configured and still treated as private. No logs, promp
 
 ## Pages of the card
 
-- Tabs at the top left switch pages. A page without content has no tab, and a single page has a plain heading. The microphone and settings buttons stay at the top right.
+- Floating tabs show the selected name. An attached notch centres the icons and underlines the current page. Keep the board, microphone when available, and Settings actions together. Only show pages with content. A single page uses a heading.
+- On a protected display offer the relevant setup action and, if available, a personal display. Recheck display identity and visibility before moving. Never choose a hidden fullscreen surface. Do not show project actions on a restricted screen.
 - The card opens on Tasks. It opens on Music only while a player is open and no task is active, waiting or unread. When the song or the controls behind the open page go away, the card returns to Tasks.
 - The page decides the height. An open card may grow, and never shrinks away from the pointer until it closes, changes page or loses permission to show details.
 - An alert appears below the page, so nothing moves under the pointer.
@@ -79,7 +95,7 @@ Project aliases are user-configured and still treated as private. No logs, promp
 
 ## Now playing
 
-Off until turned on in Settings. The Music page has the artwork, title, artist, previous, play/pause, next and a seek bar. The whole card takes soft colours from the cover, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
+Off until turned on in Settings. The Music page has the artwork, title, artist, previous, play/pause, next and a seek bar. The attached notch keeps its neutral background. It can reuse the current artwork as a small thumbnail on trusted displays. At 420 DIPs or wider it places playback buttons alongside the title. A floating card takes soft colours from the cover, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
 
 On a display that shows counts only, the page says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. The page goes away when the player closes.
 
@@ -87,7 +103,7 @@ On a display that shows counts only, the page says **Media playing** with the th
 
 Both parts are off until turned on in Settings.
 
-**Mute.** One press of the shortcut or the button mutes every connected microphone in Windows. The muted sign sits on every small island and unmutes with one click. It appears only when Windows confirms that every connected microphone is muted, because a false sign is worse than none. A microphone connected while muted from Island is muted too. Unmuting one in Windows ends that. Turning the control off or exiting never unmutes anyone.
+**Mute.** One press of the shortcut or the button mutes every connected microphone in Windows. In the floating and attached styles the muted sign sits on each small island and unmutes with one click. It appears only when Windows confirms that every connected microphone is muted, because a false sign is worse than none. A microphone connected while muted from Island is muted too. Unmuting one in Windows ends that. Turning the control off or exiting never unmutes anyone.
 
 **In use.** A microphone or camera symbol appears while an app uses one. The card says which app only on a display that allows details. While muted, the muted sign replaces the microphone symbol.
 

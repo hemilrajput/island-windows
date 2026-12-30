@@ -556,12 +556,66 @@ public class DesktopLifecycleTests
     });
 
     [Fact]
+    public void A_strip_never_expands_and_its_button_stays_in_place_during_a_result() => OnDispatcher(() =>
+    {
+        using TaskHub hub = Hub();
+        using var windows = new WindowCoordinator(IslandFeeds.Create(hub));
+        List<SurfaceId> requests = [];
+        windows.TaskWindowRequested += screen => requests.Add(screen.Id);
+        var topology = new Topology(1, [A, B]);
+        windows.SetReliable(true);
+        windows.Apply(topology, IslandSettings.Default with { Shape = IslandShape.TaskStrip });
+        Assert.Equal(2, windows.HostCount);
+        IslandHost host = windows.Hosts.Single(h => h.SurfaceId == B.Id);
+        var window = (IslandWindow)HwndSource.FromHwnd(host.Handle).RootVisual;
+        window.UpdateLayout();
+        Assert.True(window.Strip.IsVisible);
+        Assert.False(window.Compact.IsVisible);
+        Assert.False(host.TrySetExpanded(true));
+        Assert.Empty(requests);
+        Assert.Equal("Tasks, 0 unread", AutomationProperties.GetName(window.OpenBoard));
+        window.OpenBoard.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal([B.Id], requests);
+
+        Point position = window.OpenBoard.TranslatePoint(default, window);
+        Rect shape = window.ShapeBounds;
+        hub.SendTest(null);
+        windows.RefreshTasks();
+        host.ShowAlert(CardPageTests.Alert(hub.Snapshot.Items.Single()), false, () => { });
+        window.UpdateLayout();
+        Assert.Equal(shape, window.ShapeBounds);
+        Assert.Equal(position, window.OpenBoard.TranslatePoint(default, window));
+        Assert.True(window.StripAlert.IsVisible);
+        Assert.False(window.Banner.IsVisible);
+        Assert.Equal("1", window.StripUnread.Text);
+        Assert.Equal("Review 1", window.ReviewLabel.Text);
+        Assert.DoesNotContain("example", window.StripAlert.Text);
+        Assert.False(window.Tasks.HasTimer);
+        Assert.Equal(0, window.Tasks.RowCount);
+        Assert.Equal(1, hub.Snapshot.Status.Unread);
+        host.HideAlert();
+        Assert.True(window.StripCounts.IsVisible);
+
+        windows.Apply(topology, IslandSettings.Default with { Shape = IslandShape.Attached, Motion = MotionMode.Off });
+        Assert.False(window.Strip.IsVisible);
+        Assert.True(host.TrySetExpanded(true));
+        Assert.True(window.BoardButton.IsVisible);
+        window.BoardButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal([B.Id, B.Id], requests);
+        Assert.Equal(1, hub.Snapshot.Status.Unread);
+    });
+
+    [Fact]
     public void Restricted_task_window_offers_no_way_to_act_on_tasks() => OnDispatcher(() =>
     {
         using TaskHub hub = Hub();
         hub.SendTest(null);
         var window = new TaskWindow(hub);
-        window.Refresh(PrivacyReason.CountsOnly, offersPersonal: true);
+        window.Refresh(PrivacyReason.CountsOnly, offersPersonal: true, displayNumber: 2);
+        Assert.Equal("Tasks · Display 2", window.Summary.Text);
+        Assert.Equal("1 unread", window.Chips.OtherText.Text);
+        Assert.Equal(Visibility.Visible, window.Tasks.ChooseButton.Visibility);
+        Assert.Equal(Visibility.Collapsed, window.SettingsButton.Visibility);
         Assert.Equal(Visibility.Collapsed, window.ReadAllButton.Visibility);
         Assert.Equal(0, window.Tasks.RowCount);
         Assert.Equal(PrivacyText.Message(PrivacyReason.CountsOnly), window.Tasks.Reason.Text);
@@ -607,6 +661,12 @@ public class DesktopLifecycleTests
         Assert.False(((IslandWindow)Root(details)).Tasks.PersonalButton.IsVisible);
         card.Tasks.PersonalButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(B.Id, asked);
+
+        windows.SetOccupied(new HashSet<SurfaceId> { saved.Id });
+        Assert.Null(windows.FindPersonal(B.Id));
+        Assert.False(card.Tasks.PersonalButton.IsVisible);
+        windows.SetOccupied(new HashSet<SurfaceId>());
+        Assert.Equal(saved.Id, windows.FindPersonal(B.Id)?.Id);
 
         windows.SetRedacted(true); // Details are withheld, so this card shrinks too.
         CardPageTests.Fits(details);

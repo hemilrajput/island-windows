@@ -29,6 +29,29 @@ public class DisplayPolicyTests
     };
 
     [Fact]
+    public void Fixed_strip_uses_its_own_defaults_without_rewriting_the_notch_or_saved_placements()
+    {
+        IslandSettings strip = Saved with { Shape = IslandShape.TaskStrip };
+        IslandSettings loaded = SettingsJson.Read(SettingsJson.Write(strip)).Settings!;
+        Assert.Equal(IslandShape.TaskStrip, loaded.Shape);
+        Topology matched = Match(loaded, Laptop, Desk);
+        EffectiveDisplay first = DisplayPolicy.Resolve(matched.Screens[0], loaded);
+        Assert.Equal(new Dip(6), first.CornerRadius);
+        Assert.Equal(PanelSpec.Compact with { Anchor = PanelAnchor.Right, OffsetX = new Dip(-160) }, first.Compact);
+        Assert.Equal(new PixelRect(1584, 8, 1752, 44),
+            PlacementPolicy.CalculateBounds(new PixelRect(0, 0, 1920, 1080), 96, first.Compact));
+        Assert.Equal(new PixelRect(-504, 12, -252, 66),
+            PlacementPolicy.CalculateBounds(new PixelRect(-2560, 0, 0, 1440), 144, first.Compact));
+        Assert.Equal(DisplayPolicy.Resolve(matched.Screens[1], Saved).Compact,
+            DisplayPolicy.Resolve(matched.Screens[1], loaded).Compact);
+        Assert.Equal(PanelSpec.Compact with { Attached = true },
+            DisplayPolicy.Resolve(matched.Screens[0], loaded with { Shape = IslandShape.Attached }).Compact);
+        IslandSettings custom = strip with { Defaults = new() { Anchor = PanelAnchor.Left, OffsetXDip = 24 } };
+        Assert.Equal(PanelSpec.Compact with { Anchor = PanelAnchor.Left, OffsetX = new Dip(24) },
+            DisplayPolicy.Resolve(matched.Screens[0], custom).Compact);
+    }
+
+    [Fact]
     public void Matched_profiles_apply_and_reproduce_the_documented_position()
     {
         Topology matched = Match(Saved, Laptop, Desk);

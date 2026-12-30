@@ -20,6 +20,9 @@ public sealed record TaskSnapshot(long Version, IReadOnlyList<TaskItem> Items)
         transition.Task.State != TaskState.Waiting
         || Items.Any(i => i.Key == transition.Task.Key && i.State == TaskState.Waiting && !i.Stale);
 
+    /// <summary>The strip and the list agree, including after a failure is read or a request goes stale.</summary>
+    public int ReviewCount { get; } = Items.Count(i => TaskGroups.Of(i) == TaskGroup.NeedsReview);
+
     public IslandStatus Status { get; } = new(
         Items.Count(i => i.State == TaskState.Running && !i.Stale),
         Items.Count(i => i.State == TaskState.Waiting && !i.Stale),
