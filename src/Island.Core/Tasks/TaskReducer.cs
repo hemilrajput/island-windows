@@ -96,6 +96,22 @@ public sealed class TaskReducer(TimeProvider clock)
         return ReduceResult.Accepted;
     }
 
+    /// <summary>Time until the next silent run becomes stale, or null when nothing is active.</summary>
+    public TimeSpan? NextStale
+    {
+        get
+        {
+            TimeSpan? next = null;
+            foreach (ActiveRun run in _active.Values.Where(r => !r.Item.Stale))
+            {
+                TimeSpan left = StaleAfter - clock.GetElapsedTime(run.Received);
+                next = next is null || left < next ? left : next;
+            }
+
+            return next < TimeSpan.Zero ? TimeSpan.Zero : next;
+        }
+    }
+
     /// <summary>Marks silent runs as stale. Returns true when the snapshot changed.</summary>
     public bool MarkStale()
     {

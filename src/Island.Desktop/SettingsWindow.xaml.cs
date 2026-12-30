@@ -87,7 +87,7 @@ internal partial class SettingsWindow : Window
     {
         Surface? screen = Selected;
         DisplayProfile? profile = SelectedProfile;
-        bool canSave = screen is { IsClone: false, Identity: not null };
+        bool canSave = _topology.Complete && screen is { IsClone: false, Identity: not null };
         UnsavedPanel.Visibility = profile is null && canSave ? Visibility.Visible : Visibility.Collapsed;
         ProfilePanel.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
         if (screen is null)
@@ -102,6 +102,7 @@ internal partial class SettingsWindow : Window
         DisplayInfo.Text =
             $"{screen.Bounds.Width} x {screen.Bounds.Height} at {screen.Dpi * 100 / 96}%{(screen.Primary ? ", primary" : "")}. "
             + (screen.IsClone ? "This display is duplicated, so it only shows counts."
+                : !_topology.Complete ? "Windows did not identify every output, so all displays only show counts."
                 : screen.Identity is null ? "Windows did not identify this display, so it only shows counts."
                 : profile is null ? "Not saved yet. It only shows counts."
                 : !screen.IdentityConfirmed ? "It cannot be told apart from a similar display, so it only shows counts."

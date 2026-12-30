@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Threading;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -19,11 +20,38 @@ internal partial class TaskListView : UserControl
     private readonly ObservableCollection<TaskRow> _rows = [];
     private TaskHub? _hub;
 
+    // Keeps "5 min ago" correct while someone can read it.
+    private readonly DispatcherTimer _ages = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
+
     public TaskListView()
     {
         InitializeComponent();
         List.ItemsSource = _rows;
+        _ages.Tick += (_, _) =>
+        {
+            if (_hub is { } hub && Window.GetWindow(this)?.WindowState != WindowState.Minimized)
+            {
+                Refreshes++;
+                Update(hub, hub.Snapshot, PrivacyLevel.Details);
+            }
+        };
+        IsVisibleChanged += (_, _) => ScheduleAges();
     }
+
+    /// <summary>Row refreshes caused only by the passing of time.</summary>
+    internal int Refreshes { get; private set; }
+
+    internal int RowCount => _rows.Count;
+
+    internal bool HasTimer => _ages.IsEnabled;
+
+    public void Clear()
+    {
+        _rows.Clear();
+        ScheduleAges();
+    }
+
+    private void ScheduleAges() => _ages.IsEnabled = IsVisible && _rows.Count > 0;
 
     public void Update(TaskHub hub, TaskSnapshot snapshot, PrivacyLevel privacy)
     {
@@ -35,13 +63,14 @@ internal partial class TaskListView : UserControl
         Empty.Visibility = details && snapshot.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!details)
         {
-            _rows.Clear();
+            Clear();
             return;
         }
 
         (TaskKey Key, object Action)? focus = Keyboard.FocusedElement is Button { DataContext: TaskRow row } button
             && IsAncestorOf(button) ? (row.Key, button.Tag) : null;
         Synchronise(hub, snapshot.Items);
+        ScheduleAges();
         if (focus is { } f && Keyboard.FocusedElement is not Button { DataContext: TaskRow })
         {
             UpdateLayout(); // A moved row gets a new container; return focus to the same action.

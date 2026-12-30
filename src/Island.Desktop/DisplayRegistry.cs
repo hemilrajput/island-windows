@@ -106,15 +106,23 @@ internal sealed class DisplayRegistry : IDisposable
         else if (snapshot is null)
         {
             Unreliable?.Invoke();
-            if (_failures < RetryDelays.Length)
-            {
-                Schedule(RetryDelays[_failures++]);
-            }
+            Retry();
         }
         else if (_tracker.TryAccept(snapshot, out _))
         {
-            _failures = 0;
             Updated?.Invoke();
+            if (!snapshot.Complete && generation == _tracker.RequestedGeneration)
+            {
+                Retry(); // Usable, but no display may show details until every output is identified.
+            }
+        }
+    }
+
+    private void Retry()
+    {
+        if (!_disposed && _failures < RetryDelays.Length)
+        {
+            Schedule(RetryDelays[_failures++]);
         }
     }
 }

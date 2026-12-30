@@ -192,6 +192,7 @@ internal sealed class IslandHost : IDisposable
         _hover.Stop();
         _view = view;
         _window.SetView(view);
+        RefreshTasks();
         Place();
     }
 

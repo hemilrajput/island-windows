@@ -15,6 +15,11 @@ public sealed record TaskSnapshot(long Version, IReadOnlyList<TaskItem> Items)
 {
     public static TaskSnapshot Empty { get; } = new(0, []);
 
+    /// <summary>A request for attention is obsolete once its task stops waiting. Outcomes stay true.</summary>
+    public bool IsCurrent(TaskTransition transition) =>
+        transition.Task.State != TaskState.Waiting
+        || Items.Any(i => i.Key == transition.Task.Key && i.State == TaskState.Waiting && !i.Stale);
+
     public IslandStatus Status { get; } = new(
         Items.Count(i => i.State == TaskState.Running && !i.Stale),
         Items.Count(i => i.State == TaskState.Waiting && !i.Stale),

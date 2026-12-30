@@ -31,7 +31,7 @@ public static class DisplayPolicy
                 || topology.Screens.Count(s => s.Identity?.Fingerprint == identity.Fingerprint) != 1
                     ? null
                     : settings.Profiles.FirstOrDefault(p => p.Fingerprint == identity.Fingerprint);
-            bool confirmed = profile is not null && identity!.Model is not null
+            bool confirmed = topology.Complete && profile is not null && identity!.Model is not null
                 && topology.Screens.Count(s => s.Identity?.Model == identity.Model) == 1;
             return surface with { Profile = profile?.Id, IdentityConfirmed = confirmed };
         }

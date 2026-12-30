@@ -31,14 +31,15 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
 
         try
         {
-            List<RawMonitor> monitors = ReadMonitors(ReadTargets());
+            TargetMap map = TargetMap.Create(ReadPaths());
+            List<RawMonitor> monitors = ReadMonitors(map.Targets);
             token.ThrowIfCancellationRequested();
             if (monitors.Count == 0)
             {
                 throw new InvalidOperationException("No usable display was enumerated.");
             }
 
-            return new Topology(generation, _identities.Assign(monitors));
+            return new Topology(generation, _identities.Assign(monitors)) { Complete = map.Complete };
         }
         finally
         {
@@ -120,12 +121,12 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
         }
     }
 
-    /// <summary>Maps each GDI source name to its active target paths. Empty when lookup is unsupported.</summary>
-    private static ILookup<string, RawTarget> ReadTargets()
+    /// <summary>Reads every active path. Empty when lookup is unsupported.</summary>
+    private static List<RawPath> ReadPaths()
     {
         // Remote sessions must never match or overwrite local display profiles.
         bool remote = GetSystemMetrics(SmRemoteSession) != 0;
-        var pairs = new List<(string Source, RawTarget Target)>();
+        var paths = new List<RawPath>();
         foreach (PathInfo path in QueryActivePaths())
         {
             SourceDeviceName source = default;
@@ -134,10 +135,7 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
                 Type = GetSourceName, Size = (uint)sizeof(SourceDeviceName),
                 Adapter = path.Source.Adapter, Id = path.Source.Id,
             };
-            if (DisplayConfigGetDeviceInfo(&source.Header) != ErrorSuccess)
-            {
-                continue;
-            }
+            string? name = DisplayConfigGetDeviceInfo(&source.Header) == ErrorSuccess ? Text(source.GdiName, 32) : null;
 
             TargetDeviceName target = default;
             target.Header = new DeviceInfoHeader
@@ -151,12 +149,13 @@ public sealed unsafe class DisplayProbe : IDisplayProbe
 
             // An unnamed target must still count towards clone detection.
             string fallback = $"target:{path.Target.Adapter.High:x}:{path.Target.Adapter.Low:x}:{path.Target.Id:x}";
-            pairs.Add((Text(source.GdiName, 32), targetPath.Length == 0
+            ulong adapter = ((ulong)(uint)path.Source.Adapter.High << 32) | (uint)path.Source.Adapter.Low;
+            paths.Add(new RawPath(adapter, path.Source.Id, name, targetPath.Length == 0
                 ? new RawTarget(fallback, null)
                 : new RawTarget(targetPath, remote ? null : Identify(targetPath, target))));
         }
 
-        return pairs.ToLookup(p => p.Source, p => p.Target, StringComparer.OrdinalIgnoreCase);
+        return paths;
     }
 
     /// <summary>Hashes the path so no raw device identifier reaches settings or diagnostics.</summary>

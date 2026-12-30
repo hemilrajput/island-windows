@@ -260,6 +260,139 @@ public class DesktopLifecycleTests
         Assert.True(other.Register(1, chord));
     });
 
+    /// <summary>Details are allowed left of x = 900 only. Checks every position the window really takes.</summary>
+    [Fact]
+    public void Task_window_never_reaches_a_protected_area_with_details() => OnDispatcher(() =>
+    {
+        TaskHub hub = Hub();
+        hub.SendTest(null);
+        static PrivacyLevel Allowed(PixelRect b) => b.Right <= 900 ? PrivacyLevel.Details : PrivacyLevel.Generic;
+        var window = new TaskWindow(hub) { ResolvePrivacy = Allowed, ShowActivated = false, ShowInTaskbar = false };
+        nint handle = new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+        int leaks = 0, moves = 0;
+        System.Windows.Interop.HwndSource.FromHwnd(handle).AddHook((nint h, int message, nint w, nint l, ref bool handled) =>
+        {
+            if (message == 0x47) // WM_WINDOWPOSCHANGED, sent as soon as the new position is real.
+            {
+                moves++;
+                leaks += window.Tasks.RowCount > 0 && Allowed(OverlayWindow.GetBounds(handle)!.Value) == PrivacyLevel.Generic ? 1 : 0;
+            }
+
+            return 0;
+        });
+        window.Moved += () => window.Refresh(Allowed(window.NativeBounds!.Value));
+        try
+        {
+            var home = new PixelRect(100, 100, 700, 500);
+            OverlayWindow.Move(handle, home);
+            window.Show();
+            Wait(200);
+            window.Refresh(PrivacyLevel.Details);
+            Assert.Equal(1, window.Tasks.RowCount);
+
+            foreach (PixelRect target in new PixelRect[]
+            {
+                new(500, 100, 1100, 500), // Straddles the boundary.
+                new(1000, 100, 1600, 500), // Entirely on the protected side.
+                new(100, 100, 1000, 500), // Grows into it.
+            })
+            {
+                OverlayWindow.Move(handle, target);
+                Assert.Equal(0, window.Tasks.RowCount); // Accessible names are gone at once.
+                Assert.Equal(home, OverlayWindow.GetBounds(handle)); // And the window has not moved yet.
+                Wait(400);
+                Assert.Equal(target, OverlayWindow.GetBounds(handle));
+                Assert.Equal(0, window.Tasks.RowCount);
+                OverlayWindow.Move(handle, home);
+                Wait(100);
+                Assert.Equal(1, window.Tasks.RowCount); // Details return once fully back.
+            }
+
+            // A drag asks again and again. The last position wins, even if it is a safe one.
+            OverlayWindow.Move(handle, new PixelRect(500, 100, 1100, 500));
+            OverlayWindow.Move(handle, new PixelRect(200, 100, 800, 500));
+            Wait(400);
+            Assert.Equal(new PixelRect(200, 100, 800, 500), OverlayWindow.GetBounds(handle));
+            Assert.Equal(1, window.Tasks.RowCount);
+            Assert.Equal(0, leaks);
+            Assert.True(moves > 6);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void Finished_history_costs_nothing_while_no_list_is_open() => OnDispatcher(() =>
+    {
+        TaskHub hub = Hub();
+        for (int i = 0; i < 50; i++)
+        {
+            hub.SendTest(null);
+        }
+
+        Assert.False(hub.HasTimer); // Nothing active, so nothing can become stale.
+        var window = new IslandWindow { ShowActivated = false, Left = 0, Top = 0, Width = 380, Height = 320 };
+        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Details);
+        window.Show();
+        Assert.Equal(0, window.Tasks.RowCount);
+        Assert.False(window.Tasks.HasTimer);
+
+        window.SetView(IslandView.Expanded);
+        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Details);
+        Wait(50);
+        Assert.Equal(50, window.Tasks.RowCount);
+        Assert.True(window.Tasks.HasTimer); // Someone can see the ages now.
+
+        window.SetView(IslandView.Compact);
+        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Details);
+        Assert.Equal(0, window.Tasks.RowCount);
+        Assert.False(window.Tasks.HasTimer);
+        window.Close();
+
+        hub.Report(new TaskReport(
+            Guid.NewGuid(), Guid.NewGuid(), 1, TaskSource.Synthetic, "example", TaskActivity.Build,
+            TaskState.Running, hub.Now));
+        Assert.True(hub.HasTimer);
+        hub.Dispose();
+    });
+
+    [Fact]
+    public void Incomplete_scan_is_used_and_retried_a_limited_number_of_times() => OnDispatcher(() =>
+    {
+        foreach ((int incomplete, int reads) in new[] { (2, 3), (99, 4) })
+        {
+            var probe = new IncompleteProbe(incomplete);
+            using var registry = new DisplayRegistry(probe, Dispatcher.CurrentDispatcher, TimeProvider.System);
+            int updates = 0;
+            registry.Updated += () => updates++;
+            registry.Invalidate();
+            Wait(2600);
+            Assert.Equal((reads, reads), (probe.Reads, updates));
+            Assert.Equal(incomplete == 2, registry.Current.Complete);
+            Assert.False(registry.IsPending);
+        }
+    });
+
+    private sealed class IncompleteProbe(int incomplete) : IDisplayProbe
+    {
+        public int Reads { get; private set; }
+
+        public ValueTask<Topology> ReadAsync(long generation, CancellationToken token) =>
+            ValueTask.FromResult(new Topology(generation, [A]) { Complete = ++Reads > incomplete });
+    }
+
+    private static void Wait(int milliseconds)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
+        timer.Tick += (_, _) => frame.Continue = false;
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+        timer.Stop();
+    }
+
     [Fact]
     public void Claude_status_reflects_received_signals_only_while_enabled() => OnDispatcher(() =>
     {
@@ -276,12 +409,24 @@ public class DesktopLifecycleTests
         Assert.Equal(StatusResult.Disabled, Send(TaskSource.Codex));
         Assert.Contains("nothing received", service.ClaudeStatus);
         Assert.Equal(StatusResult.Accepted, Send(TaskSource.ClaudeCode));
-        Assert.Contains("connected", service.ClaudeStatus);
+        Assert.Contains("Last status received", service.ClaudeStatus);
         Assert.Equal(1, raised);
         Assert.Single(hub.Snapshot.Items);
 
         service.Apply(new Island.Core.Settings.IntegrationSettings());
         Assert.Contains("off", service.ClaudeStatus);
+
+        // An earlier period must not make this one look connected.
+        service.Apply(new Island.Core.Settings.IntegrationSettings { ClaudeCode = true });
+        Assert.Contains("nothing received", service.ClaudeStatus);
+        Assert.Equal(StatusResult.Accepted, Send(TaskSource.ClaudeCode));
+        Assert.Contains("Last status received", service.ClaudeStatus);
+
+        // A receiver whose name is taken must not look connected either.
+        using LocalReceiver taken = LocalReceiver.TryStart(prefix + "XAgent", (p, _, _) => Task.FromResult(p.ToArray()))!;
+        using var blocked = new IntegrationService(hub, Dispatcher.CurrentDispatcher, prefix + "X");
+        blocked.Apply(new Island.Core.Settings.IntegrationSettings { ClaudeCode = true });
+        Assert.Contains("not available", blocked.ClaudeStatus);
 
         StatusResult? Send(TaskSource provider)
         {

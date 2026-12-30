@@ -97,6 +97,56 @@ public class AgentTests
         Assert.Equal(TaskReducer.MaximumActive, States.Count(s => s == TaskState.Running));
     }
 
+    [Fact]
+    public void Late_stop_cannot_reopen_a_turn_cancelled_by_session_end()
+    {
+        Send(AgentEvent.Started, "s", "t");
+        Send(AgentEvent.Started, "s", "u");
+        Send(AgentEvent.SessionEnded, "s", null);
+        Send(AgentEvent.Finished, "s", "t");
+        Send(AgentEvent.Finished, "s", "u");
+        Assert.Equal([TaskState.Cancelled, TaskState.Cancelled], States);
+        Assert.Equal(0, _alerts);
+        Assert.Equal(0, _reducer.Snapshot.Status.Unread);
+    }
+
+    [Fact]
+    public void Keyed_replay_after_unkeyed_stop_alerts_once()
+    {
+        Send(AgentEvent.Started, "s", "t");
+        Send(AgentEvent.Finished, "s", null);
+        Send(AgentEvent.Finished, "s", "t");
+        Assert.Equal([TaskState.Finished], States);
+        Assert.Equal(1, _alerts);
+        Assert.Equal(1, _reducer.Snapshot.Status.Unread);
+    }
+
+    [Fact]
+    public void Same_turn_key_in_another_session_is_unaffected()
+    {
+        Send(AgentEvent.Started, "a", "t");
+        Send(AgentEvent.Started, "b", "t");
+        Send(AgentEvent.Finished, "a", "t");
+        Assert.Equal([TaskState.Running, TaskState.Finished], States);
+        Assert.Equal(1, _alerts);
+    }
+
+    [Fact]
+    public void Turn_of_a_forgotten_session_becomes_uncertain_and_is_not_duplicated()
+    {
+        Send(AgentEvent.Started, "first", "t");
+        for (int i = 0; i < AgentCorrelator.MaximumSessions; i++)
+        {
+            _clock.Advance(TimeSpan.FromMilliseconds(1));
+            Send(AgentEvent.Started, $"s{i}", "t");
+        }
+
+        int rows = States.Length;
+        Send(AgentEvent.Finished, "first", "t");
+        Assert.Equal(rows, States.Length);
+        Assert.Equal(0, _alerts);
+    }
+
     [Theory]
     [InlineData(Claude, "\"hook_event_name\":\"UserPromptSubmit\"", AgentEvent.Started)]
     [InlineData(Claude, "\"hook_event_name\":\"Notification\",\"notification_type\":\"permission_prompt\"", AgentEvent.Waiting)]

@@ -16,6 +16,7 @@ public sealed class AgentCorrelator(TimeProvider clock)
 {
     public const int MaximumSessions = 64;
     public const int MaximumTurns = 8;
+    public const int MaximumEnded = 2048;
 
     private sealed class Run
     {
@@ -44,6 +45,7 @@ public sealed class AgentCorrelator(TimeProvider clock)
         ArgumentNullException.ThrowIfNull(signal);
         _ended.RemoveExpired();
         var id = (signal.Provider, signal.Session);
+        IReadOnlyList<TaskKey> evicted = [];
         if (!_sessions.TryGetValue(id, out Session? session))
         {
             if (signal.Event is AgentEvent.SessionEnded or AgentEvent.Resumed or AgentEvent.Cancelled)
@@ -53,22 +55,30 @@ public sealed class AgentCorrelator(TimeProvider clock)
 
             if (_sessions.Count >= MaximumSessions)
             {
-                _sessions.Remove(_sessions.MinBy(s => s.Value.Used).Key);
+                evicted = Evict();
             }
 
             _sessions.Add(id, session = new Session());
         }
 
         session.Used = clock.GetTimestamp();
-        AgentUpdate update = signal.Event == AgentEvent.SessionEnded
-            ? new AgentUpdate([.. session.Turns.Values.Select(r => Report(r, TaskState.Cancelled))], [])
-            : ApplyTurn(session);
+        AgentUpdate update;
+        if (signal.Event == AgentEvent.SessionEnded)
+        {
+            RememberEnded(id, session.Turns.Keys);
+            update = new AgentUpdate([.. session.Turns.Values.Select(r => Report(r, TaskState.Cancelled))], []);
+        }
+        else
+        {
+            update = ApplyTurn(session);
+        }
+
         if (signal.Event == AgentEvent.SessionEnded || (session.Turns.Count == 0 && !session.Uncertain))
         {
             _sessions.Remove(id);
         }
 
-        return update;
+        return evicted.Count == 0 ? update : update with { Uncertain = [.. evicted, .. update.Uncertain] };
 
         AgentUpdate ApplyTurn(Session s)
         {
@@ -123,7 +133,7 @@ public sealed class AgentCorrelator(TimeProvider clock)
 
                 if (signal.Turn is not null)
                 {
-                    _ended.Add((signal.Provider, signal.Session, turn));
+                    RememberEnded(id, [turn]);
                 }
 
                 if (closing is null)
@@ -137,7 +147,10 @@ public sealed class AgentCorrelator(TimeProvider clock)
                     closing = new Run();
                 }
 
-                foreach (string key in s.Turns.Where(t => t.Value == closing).Select(t => t.Key).ToArray())
+                // The closing signal may lack an identifier that a later copy of it carries.
+                string[] keys = [.. s.Turns.Where(t => t.Value == closing).Select(t => t.Key)];
+                RememberEnded(id, keys);
+                foreach (string key in keys)
                 {
                     s.Turns.Remove(key);
                 }
@@ -161,5 +174,27 @@ public sealed class AgentCorrelator(TimeProvider clock)
             Guid.NewGuid(), run.Id, ++run.Sequence, signal.Provider,
             signal.Provider == TaskSource.Codex ? "Codex" : "Claude-Code", // Never a guessed project.
             TaskActivity.AgentTurn, state, clock.GetUtcNow());
+    }
+
+    /// <summary>Every way of closing a turn comes through here, so a late signal cannot reopen it.</summary>
+    private void RememberEnded((TaskSource Provider, string Session) id, IEnumerable<string> turns)
+    {
+        foreach (string turn in turns.Where(t => t.Length > 0))
+        {
+            _ended.Add((id.Provider, id.Session, turn));
+            if (_ended.Count > MaximumEnded)
+            {
+                _ended.RemoveOldest();
+            }
+        }
+    }
+
+    /// <summary>Forgets the least recently used session. Its open turns can no longer be followed.</summary>
+    private TaskKey[] Evict()
+    {
+        ((TaskSource Provider, string Session) id, Session oldest) = _sessions.MinBy(s => s.Value.Used);
+        _sessions.Remove(id);
+        RememberEnded(id, oldest.Turns.Keys);
+        return [.. oldest.Turns.Values.Select(r => new TaskKey(id.Provider, r.Id))];
     }
 }

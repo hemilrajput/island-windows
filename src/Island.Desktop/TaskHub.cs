@@ -17,7 +17,7 @@ internal sealed class TaskHub : IDisposable
     private readonly AgentCorrelator _agents;
     private readonly Dictionary<TaskKey, SourceWindow> _sources = [];
     private readonly DispatcherTimer _publish;
-    private readonly DispatcherTimer _housekeeping;
+    private readonly DispatcherTimer _stale;
 
     public TaskHub(TimeProvider clock, Dispatcher dispatcher)
     {
@@ -26,11 +26,11 @@ internal sealed class TaskHub : IDisposable
         _agents = new AgentCorrelator(clock);
         _publish = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromMilliseconds(250) };
         _publish.Tick += (_, _) => Publish();
-        _housekeeping = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(30) };
-        _housekeeping.Tick += (_, _) =>
+        _stale = new DispatcherTimer(DispatcherPriority.Background, dispatcher);
+        _stale.Tick += (_, _) =>
         {
-            _reducer.MarkStale();
-            Publish(); // Also refreshes relative times.
+            PublishIf(_reducer.MarkStale());
+            ScheduleStale();
         };
     }
 
@@ -39,6 +39,9 @@ internal sealed class TaskHub : IDisposable
     public event Action<TaskTransition>? Accepted;
 
     public TaskSnapshot Snapshot => _reducer.Snapshot;
+
+    /// <summary>Due only when a silent run would become stale. Finished history needs no timer.</summary>
+    internal bool HasTimer => _stale.IsEnabled || _publish.IsEnabled;
 
     public DateTimeOffset Now => _clock.GetUtcNow();
 
@@ -105,7 +108,7 @@ internal sealed class TaskHub : IDisposable
     public void Dispose()
     {
         _publish.Stop();
-        _housekeeping.Stop();
+        _stale.Stop();
         Changed = null;
         Accepted = null;
     }
@@ -118,11 +121,22 @@ internal sealed class TaskHub : IDisposable
         }
     }
 
+    private void ScheduleStale()
+    {
+        _stale.Stop();
+        if (_reducer.NextStale is { } due)
+        {
+            // The dispatcher clock can fire slightly early, so never spin on a zero delay.
+            _stale.Interval = due + TimeSpan.FromMilliseconds(50);
+            _stale.Start();
+        }
+    }
+
     private void Publish()
     {
         _publish.Stop();
         TaskSnapshot snapshot = _reducer.Snapshot;
-        _housekeeping.IsEnabled = snapshot.Items.Count > 0; // No timer while there is nothing to show.
+        ScheduleStale();
         var live = snapshot.Items.Select(i => i.Key).ToHashSet();
         foreach (TaskKey key in _sources.Keys.Where(k => !live.Contains(k)).ToArray())
         {

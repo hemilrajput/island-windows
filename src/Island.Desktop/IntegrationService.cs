@@ -15,6 +15,7 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
     private LocalReceiver? _status;
     private LocalReceiver? _agents;
     private DateTimeOffset? _lastClaude;
+    private volatile int _period; // Changes whenever Claude Code is switched on or off.
 
     /// <summary>A source is enabled but its receiver could not start.</summary>
     public bool HasProblem { get; private set; }
@@ -26,14 +27,20 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
     public string ClaudeStatus =>
         !_enabled.ClaudeCode ? "Claude Code: off."
         : _agents is null ? "Claude Code: not available, because the local receiver did not start."
-        : _lastClaude is { } time ? $"Claude Code: connected. Last status at {time.ToLocalTime():t}."
-        : "Claude Code: nothing received since Island started. Run island claude to check its hooks.";
+        : _lastClaude is { } time ? $"Claude Code: on. Last status received at {time.ToLocalTime():t}."
+        : "Claude Code: on, but nothing received yet. Run island claude to check its hooks.";
 
     /// <summary>Raised on the dispatcher when <see cref="ClaudeStatus"/> may have changed.</summary>
     public event Action? Received;
 
     public void Apply(IntegrationSettings enabled)
     {
+        if (_enabled.ClaudeCode != enabled.ClaudeCode)
+        {
+            _period++;
+            _lastClaude = null; // An earlier period says nothing about this one.
+        }
+
         _enabled = enabled;
         bool agents = enabled.Codex || enabled.ClaudeCode;
         HasProblem = !Set(ref _status, enabled.BuildCli || agents, "Status", OnStatusAsync)
@@ -86,6 +93,7 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
     private async Task<byte[]> OnAgentAsync(ReadOnlyMemory<byte> payload, uint process, CancellationToken token)
     {
         StatusResult result = StatusResult.Invalid;
+        int period = _period;
         if (AgentProtocol.Read(payload) is { } signal)
         {
             SourceWindow? source = signal.Event is AgentEvent.Resumed or AgentEvent.SessionEnded || !IsEnabled(signal.Provider)
@@ -93,7 +101,7 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
                 : SourceWindow.FindForProcess(process);
             result = await OnDispatcherAsync(() =>
             {
-                if (!IsEnabled(signal.Provider))
+                if (!IsEnabled(signal.Provider) || period != _period)
                 {
                     return StatusResult.Disabled;
                 }

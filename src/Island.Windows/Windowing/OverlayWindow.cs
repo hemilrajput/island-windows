@@ -53,6 +53,46 @@ public static unsafe partial class OverlayWindow
         }
     }
 
+    public const int WmWindowPosChanging = 0x46;
+
+    /// <summary>Where a pending WM_WINDOWPOSCHANGING would put the window, or null if it stays put.</summary>
+    public static PixelRect? GetProposedBounds(nint hwnd, nint message)
+    {
+        var position = Marshal.PtrToStructure<WindowPosition>(message);
+        if ((position.Flags & (SwpNoMove | SwpNoSize)) == (SwpNoMove | SwpNoSize) || GetBounds(hwnd) is not { } now)
+        {
+            return null;
+        }
+
+        bool moves = (position.Flags & SwpNoMove) == 0, sizes = (position.Flags & SwpNoSize) == 0;
+        int left = moves ? position.X : now.Left, top = moves ? position.Y : now.Top;
+        return new PixelRect(
+            left, top,
+            left + (sizes ? position.Width : (int)now.Width), top + (sizes ? position.Height : (int)now.Height));
+    }
+
+    /// <summary>Keeps the window where it is for this message. Other changes in it still apply.</summary>
+    public static void HoldPosition(nint message)
+    {
+        var position = Marshal.PtrToStructure<WindowPosition>(message);
+        position.Flags |= SwpNoMove | SwpNoSize;
+        Marshal.StructureToPtr(position, message, false);
+    }
+
+    /// <summary>Waits until everything submitted so far is on screen.</summary>
+    public static void WaitForComposition() => _ = DwmFlush();
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowPosition
+    {
+        public nint Window, After;
+        public int X, Y, Width, Height;
+        public uint Flags;
+    }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmFlush();
+
     /// <summary>Zero means the handle is no longer valid.</summary>
     public static int GetDpi(nint hwnd) => (int)GetDpiForWindow(hwnd);
 

@@ -27,7 +27,7 @@ public class RoutingTests
     public RoutingTests()
     {
         _reducer = new TaskReducer(_clock);
-        _alerts = new AlertCoordinator(_clock, () => _screens);
+        _alerts = new AlertCoordinator(_clock, () => _screens, () => _reducer.Snapshot);
         _alerts.Delivered += () => _sounds++;
         _alerts.Withdraw += _withdrawn.Add;
         _alerts.Present += (transition, route) =>
@@ -217,6 +217,80 @@ public class RoutingTests
     }
 
     [Fact]
+    public void Queued_wait_is_replaced_by_the_final_result()
+    {
+        Fail(A);
+        TaskReport run = Next(Report(TaskState.Waiting), 1, TaskState.Waiting);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Send(run with { OccurredAt = _clock.GetUtcNow() }, B);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Send(Next(run, 2, TaskState.Running), B);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        TaskReport result = Next(run, 3, TaskState.Failed);
+        Send(result, B);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _alerts.Advance();
+        Assert.Equal(result.EventId, _events[^1]);
+        Assert.Equal(2, _presented.Count);
+        Assert.Equal(2, _sounds);
+    }
+
+    [Fact]
+    public void Visible_wait_is_withdrawn_when_answered_and_a_second_wait_alerts_again()
+    {
+        TaskReport run = Report(TaskState.Waiting);
+        Send(run, B);
+        Send(Next(run, 2, TaskState.Running), B);
+        Assert.Equal([B], _withdrawn);
+        Assert.Null(_alerts.NextDeadline);
+        TaskReport second = Next(run, 3, TaskState.Waiting);
+        Send(second, B);
+        Assert.Equal([run.EventId, second.EventId], _events);
+        Assert.Equal(2, _sounds);
+    }
+
+    [Fact]
+    public void Queued_first_wait_never_stands_in_for_the_second()
+    {
+        Fail(A);
+        TaskReport run = Report(TaskState.Waiting);
+        Send(run, B);
+        Send(Next(run, 2, TaskState.Running), B);
+        TaskReport second = Next(run, 3, TaskState.Waiting);
+        Send(second, B);
+        _clock.Advance(AlertCoordinator.BannerDuration);
+        _alerts.Advance();
+        _clock.Advance(AlertCoordinator.BannerDuration);
+        _alerts.Advance();
+        Assert.Equal(2, _events.Count);
+        Assert.Equal(second.EventId, _events[1]);
+    }
+
+    [Fact]
+    public void Obsolete_wait_is_not_retried_on_another_display()
+    {
+        _confirm = false;
+        TaskReport run = Report(TaskState.Waiting);
+        Send(run, B);
+        _reducer.Apply(Next(run, 2, TaskState.Running), out _); // The owner has not reacted yet.
+        _alerts.TargetLost(B);
+        Assert.Single(_presented);
+        Assert.Equal(0, _sounds);
+    }
+
+    [Fact]
+    public void Time_before_receipt_counts_towards_freshness()
+    {
+        Fail(A);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        Send(Report(TaskState.Failed) with { OccurredAt = _clock.GetUtcNow().AddSeconds(-4) }, B);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        _alerts.Advance();
+        Assert.Single(_presented);
+        Assert.Equal(2, _reducer.Snapshot.Status.Unread);
+    }
+
+    [Fact]
     public void Burst_shows_one_at_a_time_and_expires_the_rest()
     {
         for (int i = 0; i < 20; i++)
@@ -297,6 +371,7 @@ public class RoutingTests
     {
         if (_reducer.Apply(report, out TaskTransition? transition) == ReduceResult.Accepted)
         {
+            _alerts.Revalidate();
             _alerts.Submit(transition!, () => source);
         }
     }
@@ -304,6 +379,12 @@ public class RoutingTests
     private TaskReport Report(TaskState state) => new(
         Guid.NewGuid(), Guid.NewGuid(), 1, TaskSource.Synthetic, "web", TaskActivity.Build, state,
         _clock.GetUtcNow(), state == TaskState.Failed ? 1 : null);
+
+    private TaskReport Next(TaskReport run, long sequence, TaskState state) => run with
+    {
+        EventId = Guid.NewGuid(), Sequence = sequence, State = state, OccurredAt = _clock.GetUtcNow(),
+        ExitCode = state == TaskState.Failed ? 1 : null,
+    };
 
     private void Suppress(SurfaceId id) => Replace(id, s => s with { Eligible = false });
 

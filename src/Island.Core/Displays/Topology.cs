@@ -33,6 +33,12 @@ public sealed record Surface(
 public sealed record Topology(long Generation, IReadOnlyList<Surface> Screens)
 {
     public static Topology Empty { get; } = new(0, []);
+
+    /// <summary>
+    /// False when an active output could not be tied to a display. Geometry is usable, but any
+    /// display might be mirrored, so none may show details.
+    /// </summary>
+    public bool Complete { get; init; } = true;
 }
 
 public interface IDisplayProbe

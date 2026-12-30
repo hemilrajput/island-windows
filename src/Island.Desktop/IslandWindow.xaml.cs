@@ -13,6 +13,8 @@ internal enum IslandView { Compact, Banner, Expanded }
 /// <summary>View only. Size, position and lifetime belong to <see cref="IslandHost"/>.</summary>
 internal partial class IslandWindow : Window
 {
+    private IslandView _view = IslandView.Compact;
+
     public IslandWindow() => InitializeComponent();
 
     public void SetTasks(TaskHub hub, TaskSnapshot snapshot, PrivacyLevel privacy)
@@ -27,12 +29,22 @@ internal partial class IslandWindow : Window
         Dot.SetResourceReference(
             System.Windows.Shapes.Shape.FillProperty, status.Active > 0 ? "Island.Active" : "Island.Secondary");
         CardTitle.Text = status.Unread > 0 ? $"Tasks ({status.Unread} unread)" : "Tasks";
-        Tasks.Update(hub, snapshot, privacy);
+        if (_view == IslandView.Expanded)
+        {
+            Tasks.Update(hub, snapshot, privacy);
+        }
+        else
+        {
+            Tasks.Clear(); // Rows cost a process check each, so build them only when they can be seen.
+        }
+
         AutomationProperties.SetName(this, $"Island. {text}. {status.Unread} unread.");
     }
 
+    /// <summary>Call <see cref="SetTasks"/> afterwards, because only the open card has rows.</summary>
     public void SetView(IslandView view)
     {
+        _view = view;
         Compact.Visibility = Show(view == IslandView.Compact);
         Banner.Visibility = Show(view == IslandView.Banner);
         Card.Visibility = Show(view == IslandView.Expanded);

@@ -90,7 +90,7 @@ public partial class App : Application
             _observerThrottle.Stop();
             UpdateOccupied();
         };
-        _alerts = new AlertCoordinator(TimeProvider.System, ReadRoutingSnapshot);
+        _alerts = new AlertCoordinator(TimeProvider.System, ReadRoutingSnapshot, () => _tasks.Snapshot);
         _alertTimer = new DispatcherTimer();
         _alertTimer.Tick += (_, _) =>
         {
@@ -115,6 +115,7 @@ public partial class App : Application
         {
             _windows.RefreshTasks();
             UpdateTaskWindow();
+            DropObsoleteAlerts(); // A task can also become uncertain without an accepted report.
         };
         _tasks.Accepted += OnTaskAccepted;
         _shell.DisplaysChanged += suspicious =>
@@ -219,11 +220,12 @@ public partial class App : Application
     {
         if (_taskWindow is { } window)
         {
-            window.Refresh(!_displays!.IsPending && window.NativeBounds is { } bounds
-                ? WindowPrivacy.Resolve(bounds, _topology, _settings!.Current)
-                : PrivacyLevel.Generic);
+            window.Refresh(window.NativeBounds is { } bounds ? ResolveWindowPrivacy(bounds) : PrivacyLevel.Generic);
         }
     }
+
+    private PrivacyLevel ResolveWindowPrivacy(PixelRect bounds) =>
+        _displays!.IsPending ? PrivacyLevel.Generic : WindowPrivacy.Resolve(bounds, _topology, _settings!.Current);
 
     private SurfaceId? FindSurface(PixelRect? monitor) =>
         monitor is null ? null : _topology.Screens.FirstOrDefault(s => s.Bounds == monitor)?.Id;
@@ -233,8 +235,16 @@ public partial class App : Application
         FindSurface(_observer!.GetForegroundMonitor()), FindSurface(DesktopObserver.GetPointerMonitor()),
         _windows.Expanded, Suppressed: !_windows.IsVisible);
 
+    private void DropObsoleteAlerts()
+    {
+        _held.RemoveAll(t => !_tasks!.Snapshot.IsCurrent(t));
+        _alerts!.Revalidate();
+        ScheduleAlerts();
+    }
+
     private void OnTaskAccepted(TaskTransition transition)
     {
+        DropObsoleteAlerts();
         if (!transition.Alerts)
         {
             return;
@@ -381,7 +391,7 @@ public partial class App : Application
 
         if (_taskWindow is null)
         {
-            _taskWindow = new TaskWindow(_tasks!);
+            _taskWindow = new TaskWindow(_tasks!) { ResolvePrivacy = ResolveWindowPrivacy };
             _taskWindow.Moved += UpdateTaskWindow;
             _taskWindow.SettingsRequested += ShowSettings;
             _taskWindow.Closed += (_, _) => _taskWindow = null;

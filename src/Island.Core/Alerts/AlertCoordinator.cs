@@ -8,17 +8,20 @@ namespace Island.Core.Alerts;
 /// Not thread-safe; dispatcher-owned. The owner calls <see cref="Advance"/> when
 /// <see cref="NextDeadline"/> elapses.
 /// </summary>
-public sealed class AlertCoordinator(TimeProvider clock, Func<RoutingSnapshot> readSnapshot)
+public sealed class AlertCoordinator(
+    TimeProvider clock, Func<RoutingSnapshot> readSnapshot, Func<TaskSnapshot> readTasks)
 {
     public const int MaximumQueued = 3;
     public static readonly TimeSpan Freshness = TimeSpan.FromSeconds(5);
     public static readonly TimeSpan BannerDuration = TimeSpan.FromSeconds(4);
 
-    private sealed record Pending(TaskTransition Transition, Func<SurfaceId?> Source, long Received, bool Retried);
+    /// <summary>Age is how old the event already was when it was received.</summary>
+    private sealed record Pending(
+        TaskTransition Transition, Func<SurfaceId?> Source, long Received, TimeSpan Age, bool Retried);
 
     private sealed record Active(Pending Alert, RouteDecision Route, long? Shown);
 
-    private readonly Queue<Pending> _queue = [];
+    private readonly List<Pending> _queue = [];
     private Active? _active;
 
     /// <summary>Show this alert, then call <see cref="Confirm"/> after its first visible frame.</summary>
@@ -33,14 +36,15 @@ public sealed class AlertCoordinator(TimeProvider clock, Func<RoutingSnapshot> r
     {
         null => null,
         { Shown: { } shown } => Remaining(shown, BannerDuration),
-        _ => Remaining(_active.Alert.Received, Freshness),
+        _ => Remaining(_active.Alert.Received, Freshness - _active.Alert.Age),
     };
 
     /// <summary>The source is resolved again for each routing attempt, because its window may move or close.</summary>
     public void Submit(TaskTransition transition, Func<SurfaceId?>? source = null)
     {
         ArgumentNullException.ThrowIfNull(transition);
-        if (!transition.Alerts || clock.GetUtcNow() - transition.OccurredAt > Freshness)
+        TimeSpan age = clock.GetUtcNow() - transition.OccurredAt;
+        if (!transition.Alerts || age > Freshness || !readTasks().IsCurrent(transition))
         {
             return;
         }
@@ -51,14 +55,31 @@ public sealed class AlertCoordinator(TimeProvider clock, Func<RoutingSnapshot> r
             return;
         }
 
-        var alert = new Pending(transition, source ?? (() => null), clock.GetTimestamp(), false);
+        var alert = new Pending(
+            transition, source ?? (() => null), clock.GetTimestamp(), age > TimeSpan.Zero ? age : TimeSpan.Zero, false);
         if (_active is null)
         {
             Start(alert);
         }
         else if (_queue.Count < MaximumQueued)
         {
-            _queue.Enqueue(alert); // Anything beyond this stays in the unread count only.
+            _queue.Add(alert); // Anything beyond this stays in the unread count only.
+        }
+    }
+
+    /// <summary>
+    /// Call after every task change, before submitting its alert. Drops requests for attention whose
+    /// task has moved on, so a later wait of the same task is always a separate request.
+    /// </summary>
+    public void Revalidate()
+    {
+        TaskSnapshot tasks = readTasks();
+        _queue.RemoveAll(p => !tasks.IsCurrent(p.Transition));
+        if (_active is { } active && !tasks.IsCurrent(active.Alert.Transition))
+        {
+            _active = null;
+            Withdraw?.Invoke(active.Route.Target);
+            StartNext();
         }
     }
 
@@ -113,8 +134,10 @@ public sealed class AlertCoordinator(TimeProvider clock, Func<RoutingSnapshot> r
 
     private void StartNext()
     {
-        while (_active is null && _queue.TryDequeue(out Pending? next))
+        while (_active is null && _queue.Count > 0)
         {
+            Pending next = _queue[0];
+            _queue.RemoveAt(0);
             if (IsFresh(next))
             {
                 Start(next);
@@ -131,7 +154,8 @@ public sealed class AlertCoordinator(TimeProvider clock, Func<RoutingSnapshot> r
         }
     }
 
-    private bool IsFresh(Pending alert) => clock.GetElapsedTime(alert.Received) <= Freshness;
+    private bool IsFresh(Pending alert) =>
+        alert.Age + clock.GetElapsedTime(alert.Received) <= Freshness && readTasks().IsCurrent(alert.Transition);
 
     private TimeSpan Remaining(long since, TimeSpan total)
     {
