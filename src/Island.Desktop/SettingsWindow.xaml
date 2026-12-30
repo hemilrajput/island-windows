@@ -23,6 +23,12 @@
             <Setter Property="IsSnapToTickEnabled" Value="True" />
             <Setter Property="Margin" Value="0,0,0,10" />
         </Style>
+        <Style x:Key="Command" TargetType="TextBox">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Margin" Value="0,4,0,8" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
         <Style TargetType="Label">
             <Setter Property="Padding" Value="0,0,0,4" />
         </Style>
@@ -78,12 +84,29 @@
                         <Button Content="Send test alert" HorizontalAlignment="Left" Click="OnTest" />
                     </StackPanel>
                 </WrapPanel>
-                <CheckBox x:Name="BuildCli" Content="Receive _build and test results from the island command" MinHeight="32"
-                          VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
-                <CheckBox x:Name="ClaudeCode" Content="Receive status from _Claude Code (also run: island claude --connect)" MinHeight="32"
-                          VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
-                <TextBlock x:Name="ClaudeStatus" TextWrapping="Wrap" Margin="0,4,0,0" />
-                <TextBlock Text="Codex is not available yet: it has not been tested with this version." TextWrapping="Wrap" Margin="0,4,0,12" />
+                <StackPanel x:Name="IntegrationsPanel" Margin="0,8,0,12">
+                    <TextBlock Text="Integrations" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <CheckBox x:Name="BuildCli" Content="Receive _build and test results from the island command" MinHeight="32"
+                              VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
+                    <TextBlock x:Name="BuildStatus" TextWrapping="Wrap" />
+                    <TextBlock TextWrapping="Wrap" Text="Setup: turn this on, then run your command through Island's script. For example:" />
+                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" AutomationProperties.Name="Example build command"
+                             Text=".\scripts\island-run.ps1 -Project web -Activity build npm run build" />
+                    <CheckBox x:Name="ClaudeCode" Content="Receive status from _Claude Code" MinHeight="32"
+                              VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
+                    <TextBlock x:Name="ClaudeStatus" TextWrapping="Wrap" />
+                    <TextBlock TextWrapping="Wrap" Text="Setup: turn this on, run this command, then start a new Claude Code session:" />
+                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" AutomationProperties.Name="Connect command"
+                             Text="island claude --connect" />
+                    <TextBlock TextWrapping="Wrap" Text="To remove Island from Claude Code's settings:" />
+                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" AutomationProperties.Name="Disconnect command"
+                             Text="island claude --disconnect" />
+                    <CheckBox Content="Codex (not available: not tested with this version)" MinHeight="32" IsEnabled="False"
+                              VerticalContentAlignment="Center" />
+                    <Button x:Name="TestConnection" Content="Test _connection" HorizontalAlignment="Left" Click="OnConnectionTest" />
+                    <TextBlock x:Name="ConnectionResult" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
                 <TextBlock Text="Choose a display to adjust it" Margin="0,4,0,8" />
                 <Canvas x:Name="Diagram" Height="170" SizeChanged="OnDiagramSize" />
                 <TextBlock x:Name="DisplayTitle" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,4" />

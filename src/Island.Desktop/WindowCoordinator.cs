@@ -29,6 +29,10 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
     /// <summary>Someone wants the details withheld on this display shown on one that allows them.</summary>
     public event Action<SurfaceId>? PersonalRequested;
 
+    public event Action? TestRequested;
+
+    public event Action? IntegrationsRequested;
+
     /// <summary>
     /// An island that could present alerts no longer can. Raised only after every window is up to date.
     /// </summary>
@@ -203,6 +207,8 @@ internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
             host.ExpandRequested += RequestExpand;
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
             host.PersonalRequested += h => PersonalRequested?.Invoke(h.SurfaceId);
+            host.TestRequested += () => TestRequested?.Invoke();
+            host.IntegrationsRequested += () => IntegrationsRequested?.Invoke();
             host.CollapseRequested += Collapse;
             _hosts.Add(surface.Id, host);
         }

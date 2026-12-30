@@ -53,6 +53,8 @@ internal sealed class IslandHost : IDisposable
         _window.MouseLeftButtonUp += OnClick;
         _window.Tasks.SettingsRequested += OnSettings;
         _window.Tasks.PersonalRequested += OnPersonal;
+        _window.Tasks.TestRequested += OnTest;
+        _window.Tasks.IntegrationsRequested += OnIntegrations;
         try
         {
             OverlayWindow.MakePassive(Handle);
@@ -70,6 +72,10 @@ internal sealed class IslandHost : IDisposable
     public event Action<IslandHost>? SettingsRequested;
 
     public event Action<IslandHost>? PersonalRequested;
+
+    public event Action? TestRequested;
+
+    public event Action? IntegrationsRequested;
 
     public event Action<IslandHost>? CollapseRequested;
 
@@ -193,9 +199,13 @@ internal sealed class IslandHost : IDisposable
         _window.MouseLeftButtonUp -= OnClick;
         _window.Tasks.SettingsRequested -= OnSettings;
         _window.Tasks.PersonalRequested -= OnPersonal;
+        _window.Tasks.TestRequested -= OnTest;
+        _window.Tasks.IntegrationsRequested -= OnIntegrations;
         ExpandRequested = null;
         SettingsRequested = null;
         PersonalRequested = null;
+        TestRequested = null;
+        IntegrationsRequested = null;
         CollapseRequested = null;
         _source.RemoveHook(OnMessage);
         _window.Close();
@@ -379,6 +389,10 @@ internal sealed class IslandHost : IDisposable
     }
 
     private void OnSettings() => SettingsRequested?.Invoke(this);
+
+    private void OnTest() => TestRequested?.Invoke();
+
+    private void OnIntegrations() => IntegrationsRequested?.Invoke();
 
     private void OnPersonal() => PersonalRequested?.Invoke(this);
 

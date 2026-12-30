@@ -66,7 +66,8 @@ public partial class App : Application
         _settings = new SettingsService(new SettingsStore(SettingsStore.DefaultDirectory), Dispatcher);
         _tasks = new TaskHub(TimeProvider.System, Dispatcher);
         _integrations = new IntegrationService(_tasks, Dispatcher);
-        _integrations.Received += () => _settingsWindow?.ShowClaudeStatus(_integrations.ClaudeStatus);
+        _integrations.Received += () =>
+            _settingsWindow?.ShowIntegrationStatus(_integrations.BuildStatus, _integrations.ClaudeStatus);
         _windows = new WindowCoordinator(_tasks);
         _badges = new IdentifyBadges();
         _displays = new DisplayRegistry(new DisplayProbe(), Dispatcher, TimeProvider.System);
@@ -79,6 +80,12 @@ public partial class App : Application
         {
             _windows.CollapseAll();
             ShowSettingsFor(surface);
+        };
+        _windows.TestRequested += SendTest;
+        _windows.IntegrationsRequested += () =>
+        {
+            _windows.CollapseAll();
+            ShowIntegrations();
         };
         _windows.PersonalRequested += surface => OpenTasksOnPersonal(surface, t => _windows.Explain(surface, t));
         _displays.Unreliable += () => _windows.SetReliable(false);
@@ -263,6 +270,14 @@ public partial class App : Application
         }
     }
 
+    private void SendTest() => _tasks!.SendTest(SourceWindow.Capture(_observer!.LastForeground));
+
+    private void ShowIntegrations()
+    {
+        ShowSettings();
+        _settingsWindow!.ShowIntegrations();
+    }
+
     private void ShowSettingsFor(SurfaceId? surface)
     {
         ShowSettings();
@@ -439,6 +454,8 @@ public partial class App : Application
             _taskWindow = new TaskWindow(_tasks!) { ResolvePrivacy = ResolveWindowPrivacy };
             _taskWindow.Moved += UpdateTaskWindow;
             _taskWindow.SettingsRequested += () => ShowSettingsFor(TaskWindowSurface());
+            _taskWindow.TestRequested += SendTest;
+            _taskWindow.IntegrationsRequested += ShowIntegrations;
             _taskWindow.PersonalRequested += () =>
                 OpenTasksOnPersonal(TaskWindowSurface(), t => _taskWindow?.Explain(t));
             _taskWindow.Closed += (_, _) => _taskWindow = null;
@@ -457,7 +474,12 @@ public partial class App : Application
             _settingsWindow.RefreshRequested += () => RescanDisplays();
             _settingsWindow.HideRequested += TogglePresentation;
             _settingsWindow.IdentifyRequested += Identify;
-            _settingsWindow.TestRequested += () => _tasks!.SendTest(SourceWindow.Capture(_observer!.LastForeground));
+            _settingsWindow.TestRequested += SendTest;
+            _settingsWindow.ConnectionTestRequested += async () =>
+            {
+                string result = await _integrations!.TestAsync();
+                _settingsWindow?.ShowConnectionTest(result);
+            };
             _settingsWindow.ExitRequested += () => Shutdown();
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             UpdateSettingsWindow();
@@ -469,7 +491,7 @@ public partial class App : Application
 
     private void UpdateSettingsWindow()
     {
-        _settingsWindow?.ShowClaudeStatus(_integrations!.ClaudeStatus);
+        _settingsWindow?.ShowIntegrationStatus(_integrations!.BuildStatus, _integrations.ClaudeStatus);
         string?[] notices =
         [
             _settings!.SaveFailed ? "Your latest changes could not be saved and will be lost when Island closes." : null,

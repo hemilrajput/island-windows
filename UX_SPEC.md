@@ -65,7 +65,7 @@ Project aliases are user-configured and still treated as private. No logs, promp
 ## Expanded task list
 
 1. Header contains status summary, unread count and settings action.
-2. Put waiting tasks first, then active work, then recent outcomes. Keep keyboard focus on the same task when new items arrive.
+2. Group rows under **Needs review** (live requests and unread failures), **Running** and **Recent**. A task that went quiet is recent, because its real state is unknown. Keep keyboard focus on the same task when new items arrive.
 3. Each row displays the status icon, an approved project alias, activity label and relative time. Optional progress requires measured progress from a producer.
 4. Offer **Open source** only for an internally verified live window. Otherwise say “Review in original tool”. **Mark read** and **Dismiss** only update the local inbox.
 5. Empty state reads “No tasks yet”. Provide a “Send test event” action for the synthetic demo and a link to integration settings.
@@ -76,7 +76,7 @@ Project aliases are user-configured and still treated as private. No logs, promp
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.
 - **Adjust this display** previews anchor, top gap, horizontal offset, compact width, privacy and fullscreen behaviour. Apply immediately with a 15-second undo for layout changes. Never preview private content on a protected screen.
 - **Alerts** offers routing order, sounds, quiet hours as a future feature and a synthetic preview. Route previews obey all normal privacy rules.
-- **Integrations** shows connection status, available events, last event time, test action and disconnect. No credential fields are needed for local status reporting.
+- **Integrations** shows connection status, available events, setup steps, last event time, test action and disconnect. The test only checks that Island’s own receiver answers, and never counts as a status from a tool. No credential fields are needed for local status reporting.
 - **Diagnostics** displays a redacted view and a manual refresh. **Reset layout** leaves privacy restrictions and integrations untouched.
 
 ## Visual tokens and motion

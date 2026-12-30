@@ -40,6 +40,9 @@ internal partial class SettingsWindow : Window
 
     public event Action? TestRequested;
 
+    /// <summary>Asks whether the local receiver answers.</summary>
+    public event Action? ConnectionTestRequested;
+
     private Surface? Selected => _topology.Screens.FirstOrDefault(s => s.Id == _selected);
 
     private DisplayProfile? SelectedProfile =>
@@ -88,7 +91,20 @@ internal partial class SettingsWindow : Window
     }
 
     /// <summary>Kept apart from Update so frequent reports do not reset what the user is editing.</summary>
-    public void ShowClaudeStatus(string text) => ClaudeStatus.Text = text;
+    public void ShowIntegrationStatus(string build, string claude)
+    {
+        BuildStatus.Text = build;
+        ClaudeStatus.Text = claude;
+    }
+
+    public void ShowConnectionTest(string text) => ConnectionResult.Text = text;
+
+    /// <summary>Scrolls to the integrations and puts the keyboard on the first one.</summary>
+    public void ShowIntegrations() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+    {
+        IntegrationsPanel.BringIntoView();
+        BuildCli.Focus();
+    });
 
     private void ShowDisplay(IslandSettings settings)
     {
@@ -203,6 +219,8 @@ internal partial class SettingsWindow : Window
     }
 
     private void OnTest(object sender, RoutedEventArgs e) => TestRequested?.Invoke();
+
+    private void OnConnectionTest(object sender, RoutedEventArgs e) => ConnectionTestRequested?.Invoke();
 
     private void OnProtection(object sender, RoutedEventArgs e)
     {

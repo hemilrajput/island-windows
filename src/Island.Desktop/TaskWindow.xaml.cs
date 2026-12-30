@@ -32,6 +32,8 @@ internal partial class TaskWindow : Window
         LocationChanged += (_, _) => Moved?.Invoke();
         SizeChanged += (_, _) => Moved?.Invoke();
         Tasks.PersonalRequested += () => PersonalRequested?.Invoke();
+        Tasks.TestRequested += () => TestRequested?.Invoke();
+        Tasks.IntegrationsRequested += () => IntegrationsRequested?.Invoke();
     }
 
     /// <summary>The window may now touch a display with different privacy.</summary>
@@ -46,6 +48,10 @@ internal partial class TaskWindow : Window
 
     /// <summary>Someone wants the details withheld here shown on a display that allows them.</summary>
     public event Action? PersonalRequested;
+
+    public event Action? TestRequested;
+
+    public event Action? IntegrationsRequested;
 
     public void Explain(string text) => Tasks.Explain(text);
 

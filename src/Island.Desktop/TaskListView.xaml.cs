@@ -44,6 +44,11 @@ internal partial class TaskListView : UserControl
     /// <summary>Asks to show the tasks on a display that allows details.</summary>
     public event Action? PersonalRequested;
 
+    /// <summary>Asks for a made-up task that needs no provider.</summary>
+    public event Action? TestRequested;
+
+    public event Action? IntegrationsRequested;
+
     /// <summary>Row refreshes caused only by the passing of time.</summary>
     internal int Refreshes { get; private set; }
 
@@ -82,7 +87,7 @@ internal partial class TaskListView : UserControl
 
         (TaskKey Key, object Action)? focus = Keyboard.FocusedElement is Button { DataContext: TaskRow row } button
             && IsAncestorOf(button) ? (row.Key, button.Tag) : null;
-        Synchronise(hub, snapshot.Items);
+        Synchronise(hub, TaskGroups.Arrange(snapshot.Items));
         ScheduleAges();
         if (focus is { } f && Keyboard.FocusedElement is not Button { DataContext: TaskRow })
         {
@@ -120,11 +125,17 @@ internal partial class TaskListView : UserControl
                 _rows.Move(existing, i);
             }
 
-            _rows[i].Update(items[i], hub.Now, hub.CanOpen(items[i].Key));
+            TaskGroup group = TaskGroups.Of(items[i]);
+            bool first = i == 0 || TaskGroups.Of(items[i - 1]) != group;
+            _rows[i].Update(items[i], hub.Now, hub.CanOpen(items[i].Key), first ? TaskGroups.Title(group) : string.Empty);
         }
     }
 
     private void OnChoose(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+
+    private void OnTest(object sender, RoutedEventArgs e) => TestRequested?.Invoke();
+
+    private void OnIntegrations(object sender, RoutedEventArgs e) => IntegrationsRequested?.Invoke();
 
     private void OnPersonal(object sender, RoutedEventArgs e) => PersonalRequested?.Invoke();
 
@@ -164,11 +175,16 @@ internal partial class TaskListView : UserControl
 
 internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
 {
-    private (TaskItem Item, string Age, bool CanOpen)? _state;
+    private (TaskItem Item, string Age, bool CanOpen, string Header)? _state;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public TaskKey Key { get; } = key;
+
+    /// <summary>Group title, on the first row of each group only.</summary>
+    public string Header { get; private set; } = string.Empty;
+
+    public Visibility HeaderVisibility { get; private set; }
 
     public string Symbol { get; private set; } = string.Empty;
 
@@ -192,15 +208,17 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
 
     public Visibility DismissVisibility { get; private set; }
 
-    public void Update(TaskItem item, DateTimeOffset now, bool canOpen)
+    public void Update(TaskItem item, DateTimeOffset now, bool canOpen, string header)
     {
         string age = TaskText.Age(now - item.UpdatedAt);
-        if (_state == (item, age, canOpen))
+        if (_state == (item, age, canOpen, header))
         {
             return;
         }
 
-        _state = (item, age, canOpen);
+        _state = (item, age, canOpen, header);
+        Header = header;
+        HeaderVisibility = Show(header.Length > 0);
         Symbol = TaskText.Symbol(item);
         Text = TaskText.Detailed(item);
         Detail = item.Unread ? $"Unread, {age}" : age;

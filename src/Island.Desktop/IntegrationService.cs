@@ -15,6 +15,7 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
     private LocalReceiver? _status;
     private LocalReceiver? _agents;
     private DateTimeOffset? _lastClaude;
+    private DateTimeOffset? _lastBuild;
     private volatile int _period; // Changes whenever Claude Code is switched on or off.
 
     /// <summary>A source is enabled but its receiver could not start.</summary>
@@ -30,7 +31,43 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
         : _lastClaude is { } time ? $"Claude Code: on. Last status received at {time.ToLocalTime():t}."
         : "Claude Code: on, but nothing received yet. Run island claude to check its hooks.";
 
-    /// <summary>Raised on the dispatcher when <see cref="ClaudeStatus"/> may have changed.</summary>
+    public string BuildStatus =>
+        !_enabled.BuildCli ? "Build and test results: off."
+        : _status is null ? "Build and test results: not available, because the local receiver did not start."
+        : _lastBuild is { } time ? $"Build and test results: on. Last status received at {time.ToLocalTime():t}."
+        : "Build and test results: on, but nothing received yet.";
+
+    /// <summary>
+    /// Sends each running receiver an empty message, which it must refuse. That proves it answers
+    /// without inventing a task or a status from a tool.
+    /// </summary>
+    public async Task<string> TestAsync()
+    {
+        string[] endpoints =
+            [.. new[] { _status is null ? null : "Status", _agents is null ? null : "Agent" }.OfType<string>()];
+        if (HasProblem)
+        {
+            return "Island could not start its local receiver.";
+        }
+
+        if (endpoints.Length == 0)
+        {
+            return "Turn on an integration first.";
+        }
+
+        foreach (string endpoint in endpoints)
+        {
+            byte[]? reply = await Task.Run(() => LocalSender.SendAsync(endpointPrefix + endpoint, "{}"u8.ToArray()));
+            if (reply is null || StatusProtocol.ReadReply(reply)?.Result != StatusResult.Invalid)
+            {
+                return "Island did not answer in time. Try again.";
+            }
+        }
+
+        return "Island is ready to receive. This does not check the other tool’s setup; its status above changes when something arrives.";
+    }
+
+    /// <summary>Raised on the dispatcher when a status text may have changed.</summary>
     public event Action? Received;
 
     public void Apply(IntegrationSettings enabled)
@@ -39,6 +76,11 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
         {
             _period++;
             _lastClaude = null; // An earlier period says nothing about this one.
+        }
+
+        if (_enabled.BuildCli != enabled.BuildCli)
+        {
+            _lastBuild = null;
         }
 
         _enabled = enabled;
@@ -78,16 +120,28 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
 
         // Progress is frequent and the window is already known from the start of the run.
         SourceWindow? source = report.Progress is null ? SourceWindow.FindForProcess(process) : null;
-        return await OnDispatcherAsync(() => IsEnabled(report.Source)
-            ? hub.Report(report, source) switch
+        return await OnDispatcherAsync(() =>
+        {
+            if (!IsEnabled(report.Source))
+            {
+                return StatusResult.Disabled;
+            }
+
+            if (report.Source == TaskSource.BuildCli)
+            {
+                _lastBuild = DateTimeOffset.Now;
+                Received?.Invoke();
+            }
+
+            return hub.Report(report, source) switch
             {
                 ReduceResult.Accepted => StatusResult.Accepted,
                 ReduceResult.Duplicate => StatusResult.Duplicate,
                 ReduceResult.Ignored => StatusResult.Ignored,
                 ReduceResult.Busy => StatusResult.Busy,
                 _ => StatusResult.Invalid,
-            }
-            : StatusResult.Disabled, token).ConfigureAwait(false);
+            };
+        }, token).ConfigureAwait(false);
     }
 
     private async Task<byte[]> OnAgentAsync(ReadOnlyMemory<byte> payload, uint process, CancellationToken token)

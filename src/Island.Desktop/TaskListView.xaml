@@ -3,7 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:ClassModifier="internal" Focusable="False">
     <StackPanel>
-        <TextBlock x:Name="Empty" Text="No tasks yet" />
+        <StackPanel x:Name="Empty" Visibility="Collapsed">
+            <TextBlock Text="No tasks yet" />
+            <Button x:Name="TestButton" Content="Send test event" HorizontalAlignment="Left"
+                    MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnTest" />
+            <Button x:Name="IntegrationsButton" Content="Set up integrations" HorizontalAlignment="Left"
+                    MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnIntegrations" />
+        </StackPanel>
         <StackPanel x:Name="Restricted" Visibility="Collapsed">
             <TextBlock x:Name="Counts" TextWrapping="Wrap" Margin="0,0,0,8" />
             <DockPanel>
@@ -18,7 +24,10 @@
         <ItemsControl x:Name="List" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <DockPanel Margin="0,0,0,8" AutomationProperties.Name="{Binding Name}">
+                    <StackPanel Margin="0,0,0,8">
+                    <TextBlock Text="{Binding Header}" Visibility="{Binding HeaderVisibility}" FontSize="12" FontWeight="SemiBold"
+                               Margin="0,4,0,6" AutomationProperties.HeadingLevel="Level2" />
+                    <DockPanel AutomationProperties.Name="{Binding Name}">
                         <TextBlock DockPanel.Dock="Left" Width="20" FontWeight="Bold" Text="{Binding Symbol}" />
                         <StackPanel>
                             <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" TextWrapping="Wrap" />
@@ -33,6 +42,7 @@
                             </WrapPanel>
                         </StackPanel>
                     </DockPanel>
+                    </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>

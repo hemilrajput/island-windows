@@ -11,6 +11,25 @@ public class TaskReducerTests
     public TaskReducerTests() => _reducer = new TaskReducer(_clock);
 
     [Fact]
+    public void Tasks_are_grouped_by_what_someone_should_do()
+    {
+        static TaskItem Item(string name, TaskState state, bool unread = false, bool stale = false) =>
+            new(new(TaskSource.Synthetic, Guid.NewGuid()), name, TaskActivity.Build, state, null, unread, stale, default);
+
+        TaskItem[] items =
+        [
+            Item("asks", TaskState.Waiting), Item("runs", TaskState.Running), Item("quiet", TaskState.Waiting, stale: true),
+            Item("passed", TaskState.Succeeded, unread: true), Item("broke", TaskState.Failed, unread: true),
+            Item("seen", TaskState.Failed), Item("stopped", TaskState.Cancelled),
+        ];
+        Assert.Equal(
+            ["asks", "broke", "runs", "quiet", "passed", "seen", "stopped"],
+            TaskGroups.Arrange(items).Select(i => i.Project));
+        Assert.Equal(2, items.Count(i => TaskGroups.Of(i) == TaskGroup.NeedsReview));
+        Assert.Equal(1, items.Count(i => TaskGroups.Of(i) == TaskGroup.Running));
+    }
+
+    [Fact]
     public void Next_stale_deadline_follows_only_silent_active_runs()
     {
         var run = new TaskReport(

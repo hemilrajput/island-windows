@@ -436,6 +436,35 @@ public class DesktopLifecycleTests
     });
 
     [Fact]
+    public void Empty_trusted_list_offers_a_test_and_setup_and_a_restricted_one_does_not() => OnDispatcher(() =>
+    {
+        using TaskHub hub = Hub();
+        var window = new TaskWindow(hub);
+        int tests = 0, setups = 0;
+        window.TestRequested += () => tests++;
+        window.IntegrationsRequested += () => setups++;
+        window.Refresh(PrivacyReason.CountsOnly);
+        Assert.Equal(Visibility.Collapsed, window.Tasks.Empty.Visibility);
+        window.Refresh(PrivacyReason.None);
+        Assert.Equal(Visibility.Visible, window.Tasks.Empty.Visibility);
+        window.Tasks.TestButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        window.Tasks.IntegrationsButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal((1, 1), (tests, setups));
+
+        hub.SendTest(null);
+        hub.SendTest(null);
+        window.Refresh(PrivacyReason.None);
+        Assert.Equal(Visibility.Collapsed, window.Tasks.Empty.Visibility);
+        Assert.Equal(["Needs review", ""], Headers());
+        hub.MarkRead(hub.Snapshot.Items[0].Key);
+        window.Refresh(PrivacyReason.None);
+        Assert.Equal(["Needs review", "Recent"], Headers()); // A failure someone has read needs nothing more.
+        window.Close();
+
+        string[] Headers() => [.. window.Tasks.List.Items.Cast<TaskRow>().Select(r => r.Header)];
+    });
+
+    [Fact]
     public void Restricted_task_window_offers_no_way_to_act_on_tasks() => OnDispatcher(() =>
     {
         using TaskHub hub = Hub();
@@ -560,6 +589,10 @@ public class DesktopLifecycleTests
 
         int raised = 0;
         service.Received += () => raised++;
+        Assert.Contains("ready to receive", Test(service)); // And it leaves no trace of a tool or a task.
+        Assert.Contains("nothing received", service.ClaudeStatus);
+        Assert.Empty(hub.Snapshot.Items);
+        Assert.Equal(0, raised);
         Assert.Equal(StatusResult.Disabled, Send(TaskSource.Codex));
         Assert.Contains("nothing received", service.ClaudeStatus);
         Assert.Equal(StatusResult.Accepted, Send(TaskSource.ClaudeCode));
@@ -569,6 +602,7 @@ public class DesktopLifecycleTests
 
         service.Apply(new Island.Core.Settings.IntegrationSettings());
         Assert.Contains("off", service.ClaudeStatus);
+        Assert.Contains("Turn on", Test(service));
 
         // An earlier period must not make this one look connected.
         service.Apply(new Island.Core.Settings.IntegrationSettings { ClaudeCode = true });
@@ -581,6 +615,16 @@ public class DesktopLifecycleTests
         using var blocked = new IntegrationService(hub, Dispatcher.CurrentDispatcher, prefix + "X");
         blocked.Apply(new Island.Core.Settings.IntegrationSettings { ClaudeCode = true });
         Assert.Contains("not available", blocked.ClaudeStatus);
+        Assert.Contains("could not start", Test(blocked));
+
+        static string Test(IntegrationService tested)
+        {
+            Task<string> result = tested.TestAsync();
+            var frame = new DispatcherFrame();
+            _ = result.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+            Dispatcher.PushFrame(frame);
+            return result.Result;
+        }
 
         StatusResult? Send(TaskSource provider)
         {
@@ -601,6 +645,12 @@ public class DesktopLifecycleTests
         var window = new SettingsWindow(service);
         window.Update(new Topology(1, [A, B]), "Notice");
         window.Update(Topology.Empty, null);
+        int tests = 0;
+        window.ConnectionTestRequested += () => tests++;
+        window.TestConnection.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(1, tests);
+        window.ShowIntegrationStatus("build", "claude");
+        Assert.Equal(("build", "claude"), (window.BuildStatus.Text, window.ClaudeStatus.Text));
         window.Close();
         Assert.False(System.IO.Directory.Exists(directory)); // Viewing settings must not write them.
     });
