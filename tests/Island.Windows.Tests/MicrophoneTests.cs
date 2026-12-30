@@ -60,7 +60,7 @@ public class MicrophoneTests
         using var hub = new MicrophoneHub(() => fake, Dispatcher.CurrentDispatcher);
         using var tasks = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
         using var windows = new WindowCoordinator(IslandFeeds.Create(tasks, null, hub));
-        hub.Changed += windows.RefreshTasks;
+        hub.Changed += windows.Refresh;
         windows.SetReliable(true);
         windows.Apply(new Topology(1, [Screen(0), Screen(1920)]), IslandSettings.Default);
         IslandWindow[] all = [.. windows.Hosts.Select(h => (IslandWindow)HwndSource.FromHwnd(h.Handle).RootVisual)];
@@ -148,7 +148,7 @@ public class MicrophoneTests
             using var sensors = new SensorHub(() => new SensorWatcher(store), Dispatcher.CurrentDispatcher);
             using var tasks = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
             using var windows = new WindowCoordinator(IslandFeeds.Create(tasks, null, null, sensors));
-            sensors.Changed += windows.RefreshTasks;
+            sensors.Changed += windows.Refresh;
             windows.SetReliable(true);
             windows.Apply(new Topology(1, [Screen(0)]), IslandSettings.Default);
             var window = (IslandWindow)HwndSource.FromHwnd(windows.Hosts.Single().Handle).RootVisual;

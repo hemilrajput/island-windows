@@ -56,7 +56,7 @@ internal partial class ControlsView : UserControl
                 else
                 {
                     tile.FontSize = 12;
-                    tile.Padding = new Thickness(9, 0, 3, 0);
+                    tile.Padding = new Thickness(9, 5, 2, 5);
                 }
             }
         }

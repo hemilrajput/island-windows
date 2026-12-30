@@ -1,0 +1,57 @@
+<UserControl x:Class="Island.Desktop.ShelfView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Island.Desktop"
+             x:ClassModifier="internal" Focusable="False">
+    <Grid>
+        <DockPanel x:Name="Filled">
+            <DockPanel x:Name="Head" DockPanel.Dock="Top" MinHeight="28" Margin="0,0,0,6">
+                <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Clear" Style="{DynamicResource Island.SmallQuietButton}" Margin="8,0,-10,0" VerticalAlignment="Top"
+                        ToolTip="Empties the shelf. The files stay where they are." AutomationProperties.Name="Clear the shelf" Click="OnClear" />
+                <TextBlock x:Name="Message" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}"
+                           AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+            <ItemsControl x:Name="List" Focusable="False" Margin="0,0,-14,0" MouseMove="OnListMove" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <!-- The scroll bar uses the card's own margin. -->
+                        <ScrollViewer Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" CanContentScroll="True" Focusable="False" Padding="0,0,14,0">
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{DynamicResource Island.RowTile}" Padding="7,0,5,0" Margin="{Binding Gap}" ToolTip="{Binding Path}"
+                                MouseLeftButtonDown="OnRowDown">
+                            <DockPanel AutomationProperties.Name="{Binding Title}">
+                                <local:StatusMark DockPanel.Dock="Left" Glyph="{Binding Glyph}" Margin="0,0,12,0" AutomationProperties.Name="{Binding Kind}" />
+                                <Button DockPanel.Dock="Right" Content="&#xE711;" ToolTip="Remove from the shelf" FontSize="12" Margin="8,0,0,0" Style="{DynamicResource Island.IconButton}"
+                                        AutomationProperties.Name="{Binding RemoveName}" Click="OnRemove" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,0,1">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Folder}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DockPanel>
+        <StackPanel x:Name="Empty" VerticalAlignment="Center" Margin="0,12">
+            <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource Island.ActiveTint}" BorderThickness="1" BorderBrush="{DynamicResource Island.QuietEdge}">
+                <ContentControl Style="{DynamicResource Island.Glyph}" Content="&#xE896;" FontSize="18" Foreground="{DynamicResource Island.Active}" />
+            </Border>
+            <TextBlock Text="Drop files here" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
+            <TextBlock Text="They stay where they are. Drag them out again wherever you need them." FontSize="12" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,2,0,0"
+                       Foreground="{DynamicResource Island.Secondary}" />
+        </StackPanel>
+        <!-- An outline while files are held over the card. It takes no room and no clicks. -->
+        <Border x:Name="Target" Margin="-5" CornerRadius="14" BorderThickness="2" BorderBrush="{DynamicResource Island.Active}" IsHitTestVisible="False" Visibility="Collapsed" />
+    </Grid>
+</UserControl>

@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows.Threading;
+using Island.Core.Presentation;
+using Island.Core.Settings;
 using Island.Windows.Shell;
 
 namespace Island.Desktop;
@@ -9,6 +11,22 @@ internal sealed record IslandFeeds(
     TaskHub Tasks, MediaHub Media, MicrophoneHub Microphone, SensorHub Sensors, ControlsHub Controls,
     TimeHub Time, ShelfHub Shelf, ClipboardHub Clips, CalendarHub Calendar, WallpaperHub Wallpaper)
 {
+    /// <summary>
+    /// What a display can open now. Without details there is no clipboard page, and a calendar alone leaves nothing to show.
+    /// </summary>
+    public CardContent Offers(PrivacyLevel privacy)
+    {
+        bool details = privacy == PrivacyLevel.Details;
+        return new CardContent
+        {
+            Music = Media.Current is not null,
+            Time = Time.IsEnabled || (details && Calendar.IsEnabled),
+            Shelf = Shelf.IsEnabled,
+            Clipboard = details && Clips.IsEnabled,
+            Controls = Controls.IsEnabled,
+        };
+    }
+
     /// <summary>Anything left out stays switched off.</summary>
     public static IslandFeeds Create(
         TaskHub tasks, MediaHub? media = null, MicrophoneHub? microphone = null, SensorHub? sensors = null,

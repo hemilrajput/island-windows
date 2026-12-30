@@ -580,7 +580,7 @@ public class DesktopLifecycleTests
         Point position = window.OpenBoard.TranslatePoint(default, window);
         Rect shape = window.ShapeBounds;
         hub.SendTest(null);
-        windows.RefreshTasks();
+        windows.Refresh();
         host.ShowAlert(CardPageTests.Alert(hub.Snapshot.Items.Single()), false, () => { });
         window.UpdateLayout();
         Assert.Equal(shape, window.ShapeBounds);
@@ -896,7 +896,7 @@ public class DesktopLifecycleTests
         var sent = new List<(MediaCommand, TimeSpan)>();
         media.Requested += (c, t) => sent.Add((c, t));
         using var windows = new WindowCoordinator(IslandFeeds.Create(Hub(), media));
-        media.Changed += windows.RefreshMedia;
+        media.Changed += windows.Refresh;
         windows.SetReliable(true);
         windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, B]), settings), settings);
         IslandHost details = windows.Hosts.Single(h => h.SurfaceId == saved.Id), counts = windows.Hosts.Single(h => h.SurfaceId == B.Id);

@@ -1,0 +1,115 @@
+<UserControl x:Class="Island.Desktop.TimeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Island.Desktop"
+             x:ClassModifier="internal" Focusable="False">
+    <StackPanel>
+        <StackPanel x:Name="ReminderPart">
+            <Border x:Name="TimerBox" Style="{DynamicResource Island.Block}" Padding="7,0,9,0" MinHeight="48">
+                <Grid>
+                    <local:SettingRow x:Name="Idle" Margin="0,7">
+                        <StackPanel Orientation="Horizontal">
+                            <local:StatusMark Glyph="&#xE916;" />
+                            <TextBlock Text="Timer" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,1" />
+                        </StackPanel>
+                        <StackPanel x:Name="Presets" Orientation="Horizontal" Margin="0,0,-6,0" />
+                    </local:SettingRow>
+                    <local:SettingRow x:Name="Running" Margin="0,7">
+                        <StackPanel Orientation="Horizontal">
+                            <local:StatusMark x:Name="RunningMark" />
+                            <StackPanel Margin="12,0,0,0">
+                                <TextBlock x:Name="Digits" FontSize="26" FontWeight="SemiBold" LineHeight="28" LineStackingStrategy="BlockLineHeight"
+                                           Typography.NumeralAlignment="Tabular" />
+                                <TextBlock x:Name="EndsText" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="+5 min" Style="{DynamicResource Island.SmallButton}" AutomationProperties.Name="Add 5 minutes" Click="OnAddTime" />
+                            <Button x:Name="PauseButton" Style="{DynamicResource Island.IconButton}" Margin="6,0,0,0" Click="OnPause" />
+                            <Button Content="&#xE71A;" Style="{DynamicResource Island.IconButton}" ToolTip="Stop timer" AutomationProperties.Name="Stop timer" Margin="2,0,0,0" Click="OnStop" />
+                        </StackPanel>
+                    </local:SettingRow>
+                    <local:SettingRow x:Name="Over" Margin="0,7">
+                        <StackPanel Orientation="Horizontal">
+                            <local:StatusMark Glyph="&#xEA8F;" Tone="Waiting" AutomationProperties.Name="!" />
+                            <TextBlock Text="Timer finished" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,1" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="+5 min" Style="{DynamicResource Island.SmallButton}" AutomationProperties.Name="Add 5 minutes" Click="OnAddTime" />
+                            <Button Content="Dismiss" Style="{DynamicResource Island.SmallPrimaryButton}" AutomationProperties.Name="Dismiss timer" Margin="6,0,0,0" Click="OnStop" />
+                        </StackPanel>
+                    </local:SettingRow>
+                </Grid>
+            </Border>
+            <DockPanel Margin="0,10,0,4">
+                <Button x:Name="NewButton" DockPanel.Dock="Right" Content="New reminder" Style="{DynamicResource Island.SmallQuietButton}" Margin="0,0,-10,0" Click="OnNew" />
+                <TextBlock x:Name="ReminderHeading" Text="Reminders" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}"
+                           AutomationProperties.HeadingLevel="Level2" />
+            </DockPanel>
+            <!-- Each row has its gap below, and the list hides the last one. -->
+            <ItemsControl x:Name="List" Focusable="False" Margin="0,0,0,-6">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{DynamicResource Island.Block}" MinHeight="48" Padding="7,0,9,0" Margin="0,0,0,6">
+                            <DockPanel AutomationProperties.Name="{Binding Name}">
+                                <local:StatusMark x:Name="Mark" DockPanel.Dock="Left" Glyph="{Binding Glyph}" Tone="{Binding Tone}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="{Binding Symbol}" />
+                                <Button DockPanel.Dock="Right" Tag="Remove" Content="&#xE711;" ToolTip="Remove" Visibility="{Binding RemoveVisibility}" FontSize="12" Margin="8,0,-4,0"
+                                        AutomationProperties.Name="{Binding RemoveName}" Style="{DynamicResource Island.IconButton}" Click="OnAction" />
+                                <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding DueVisibility}" Margin="8,7,0,7" VerticalAlignment="Center">
+                                    <Button Tag="Snooze" Content="Snooze 10 min" AutomationProperties.Name="{Binding SnoozeName}" Style="{DynamicResource Island.SmallButton}" Click="OnAction" />
+                                    <Button Tag="Done" Content="Done" AutomationProperties.Name="{Binding DoneName}" Style="{DynamicResource Island.SmallPrimaryButton}" Margin="6,0,0,0" Click="OnAction" />
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center" Margin="0,4,0,5">
+                                    <TextBlock Text="{Binding Text}" ToolTip="{Binding Tip}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Note}" Visibility="{Binding NoteVisibility}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <Trigger Property="local:TaskListView.IsNarrow" Value="True">
+                                <Setter TargetName="Actions" Property="DockPanel.Dock" Value="Bottom" />
+                                <Setter TargetName="Actions" Property="Margin" Value="0,0,0,8" />
+                                <Setter TargetName="Mark" Property="VerticalAlignment" Value="Top" />
+                                <Setter TargetName="Mark" Property="Margin" Value="0,7,12,0" />
+                            </Trigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="MoreButton" Style="{DynamicResource Island.SmallQuietButton}" HorizontalAlignment="Left" Margin="-10,6,0,0" Click="OnMore" />
+            <TextBlock x:Name="NoReminders" Text="Nothing to remind you of." FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource Island.Secondary}" />
+            <TextBlock x:Name="Problem" Text="Island couldn't save your reminders, so they will be gone after a restart." FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Foreground="{DynamicResource Island.Waiting}" />
+        </StackPanel>
+        <StackPanel x:Name="CalendarPart">
+            <TextBlock x:Name="CalendarHeading" Text="Calendar" FontSize="12" FontWeight="SemiBold" Margin="0,14,0,8" Foreground="{DynamicResource Island.Secondary}"
+                       AutomationProperties.HeadingLevel="Level2" />
+            <Border x:Name="EventBox" Style="{DynamicResource Island.Block}" Padding="7,0,11,0">
+                <StackPanel>
+                    <DockPanel x:Name="NextRow" MinHeight="46">
+                        <local:StatusMark DockPanel.Dock="Left" Glyph="&#xE787;" Tone="Active" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="NextUntil" DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Island.Active}" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,4,0,5">
+                            <TextBlock x:Name="NextTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="NextTime" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ItemsControl x:Name="Later" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Island.TileEdge}" Height="32" Margin="4,0,0,0">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" FontSize="12" MinWidth="{Binding TimeWidth}" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}" />
+                                        <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="12,0,0,1" />
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="CalendarNote" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Island.Secondary}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

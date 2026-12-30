@@ -95,6 +95,53 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Smaller ones for the card. -->
+    <Style x:Key="Island.SmallButton" TargetType="Button" BasedOn="{StaticResource Island.Button}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="10,0,10,1" />
+    </Style>
+    <Style x:Key="Island.SmallPrimaryButton" TargetType="Button" BasedOn="{StaticResource Island.PrimaryButton}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="10,0,10,1" />
+    </Style>
+    <Style x:Key="Island.SmallQuietButton" TargetType="Button" BasedOn="{StaticResource Island.QuietButton}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="10,0,10,1" />
+    </Style>
+
+    <!-- A whole row that does something when it is clicked. Looks like a block. -->
+    <Style x:Key="Island.RowButton" TargetType="Button" BasedOn="{StaticResource Island.Button}">
+        <Setter Property="Height" Value="48" />
+        <Setter Property="Background" Value="{DynamicResource Island.Tile}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Island.TileEdge}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border CornerRadius="12" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Island.TileHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Island.EdgeHover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Island.FillPressed}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="Island.IconButton" TargetType="Button" BasedOn="{StaticResource Island.QuietButton}">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
         <Setter Property="FontSize" Value="16" />
@@ -154,10 +201,14 @@
                         </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsOn" Value="True">
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsOn" Value="True" />
+                                <Condition Property="ShowsName" Value="True" />
+                            </MultiTrigger.Conditions>
                             <Setter TargetName="Label" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Parts" Property="Margin" Value="10,0,12,0" />
-                        </Trigger>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -217,8 +268,8 @@
         <Setter Property="Background" Value="{DynamicResource Island.Tile}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Island.TileEdge}" />
         <Setter Property="FontSize" Value="13" />
-        <Setter Property="Height" Value="52" />
-        <Setter Property="Padding" Value="11,0,5,0" />
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="Padding" Value="10,5,2,5" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:GlyphButton">
@@ -226,10 +277,12 @@
                             BorderThickness="1" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <DockPanel VerticalAlignment="Center">
                             <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
-                                       VerticalAlignment="Center" Margin="0,0,9,0" />
+                                       VerticalAlignment="Center" Margin="0,0,8,0" />
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{TemplateBinding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="Second" Text="{TemplateBinding State}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                <!-- Two lines at most, for the longer power plans. -->
+                                <TextBlock x:Name="Second" Text="{TemplateBinding State}" FontSize="12" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                           LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="32"
                                            Foreground="{DynamicResource Island.Secondary}" />
                             </StackPanel>
                         </DockPanel>
@@ -497,8 +550,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border CornerRadius="6" Padding="8,4,8,5" Background="{DynamicResource Island.Surface}" BorderBrush="{DynamicResource Island.Edge}" BorderThickness="1">
-                        <ContentPresenter />
+                    <Border CornerRadius="6" Padding="8,4,8,5" MaxWidth="360" Background="{DynamicResource Island.Surface}" BorderBrush="{DynamicResource Island.Edge}" BorderThickness="1">
+                        <ContentPresenter>
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -696,15 +755,15 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Island.Edge}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="MinHeight" Value="32" />
-        <Setter Property="Padding" Value="8,5,8,6" />
+        <Setter Property="Padding" Value="9,5,9,6" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <!-- The second border thickens on focus without moving the text. -->
+                    <!-- The second border thickens on focus without moving the text. The text keeps to the padding by itself. -->
                     <Grid>
                         <Border CornerRadius="8" BorderThickness="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" />
                         <Border x:Name="Ring" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource Island.Active}" Visibility="Collapsed" />
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Focusable="False" />
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
@@ -724,9 +783,44 @@
         </Style.Triggers>
     </Style>
     <Style TargetType="TextBox" BasedOn="{StaticResource Island.TextBox}" />
+    <Style TargetType="PasswordBox">
+        <Setter Property="Foreground" Value="{DynamicResource Island.Text}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource Island.Text}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource Island.Active}" />
+        <Setter Property="Background" Value="{DynamicResource Island.Fill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Island.Edge}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="9,5,9,6" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Grid>
+                        <Border CornerRadius="8" BorderThickness="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" />
+                        <Border x:Name="Ring" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource Island.Active}" Visibility="Collapsed" />
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource Island.EdgeHover}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="Island.Command" TargetType="TextBox" BasedOn="{StaticResource Island.TextBox}">
         <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource AncestorType=FrameworkElement},
+                                             Converter={x:Static local:FontScale.Instance}, ConverterParameter=0.93, FallbackValue=13}" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="Background" Value="{DynamicResource Island.Surface}" />
     </Style>
@@ -875,6 +969,16 @@
         <Setter Property="Background" Value="{DynamicResource Island.Tile}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Island.TileEdge}" />
     </Style>
+    <!-- A row that can be dragged. -->
+    <Style x:Key="Island.RowTile" TargetType="Border" BasedOn="{StaticResource Island.Block}">
+        <Setter Property="Height" Value="48" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Island.TileHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Island.EdgeHover}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
     <!-- One line inside a block of settings. -->
     <Style x:Key="Island.Row" TargetType="Border">
         <Setter Property="BorderThickness" Value="0,1,0,0" />
@@ -886,7 +990,8 @@
     </Style>
     <Style x:Key="Island.Note" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Island.Secondary}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource AncestorType=FrameworkElement},
+                                             Converter={x:Static local:FontScale.Instance}, ConverterParameter=0.86, FallbackValue=12}" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Style.Triggers>
             <Trigger Property="Text" Value="">

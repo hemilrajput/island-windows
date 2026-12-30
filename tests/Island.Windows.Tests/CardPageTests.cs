@@ -1,5 +1,8 @@
+using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
@@ -15,6 +18,7 @@ using Island.Core.Media;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
+using Island.Core.Time;
 using Island.Desktop;
 using Island.Windows.Audio;
 using Island.Windows.Displays;
@@ -78,6 +82,7 @@ public class CardPageTests
         desk.Play(Cover());
         desk.Sensors.Use("secret-app");
         desk.Controls.Apply(true);
+        desk.FillPersonal();
         TaskItem task = desk.Tasks.Snapshot.Items.Single();
         Assert.DoesNotContain("secret", Words(desk.Closed));
 
@@ -85,12 +90,17 @@ public class CardPageTests
         desk.Windows.ShowAlert(desk.Counts.SurfaceId, Alert(task), true, () => { });
         desk.Windows.ShowAlert(desk.Details.SurfaceId, Alert(task), true, () => { });
         Dictionary<CardPage, string> seen = [];
+        Assert.False(desk.Closed.ClipboardButton.IsVisible); // Everything copied is personal, so there is no such page.
         foreach (CardPage page in Enum.GetValues<CardPage>())
         {
-            Click(Tab(desk.Closed, page));
             Click(Tab(desk.Open, page));
+            CardPage closed = page == CardPage.Clipboard ? CardPage.Tasks : page;
+            Click(Tab(desk.Closed, closed));
             Settle(desk);
-            Assert.Equal(page, desk.Counts.Page);
+            Assert.Equal(page, desk.Details.Page);
+            Assert.Equal(closed, desk.Counts.Page);
+            Assert.DoesNotContain("secret", Tree(desk.Closed));
+            Assert.DoesNotContain("Clipboard", Tree(desk.Closed));
             Assert.DoesNotContain("secret", Words(desk.Closed));
             Assert.True(desk.Closed.Inline.IsVisible); // The alert stays in sight on every page.
             Fits(desk.Counts);
@@ -101,6 +111,10 @@ public class CardPageTests
         // Proves that the check above could have found them.
         Assert.Contains("secret-project", seen[CardPage.Tasks]);
         Assert.Contains("secret-song", seen[CardPage.Music]);
+        Assert.Contains("secret-reminder", seen[CardPage.Time]);
+        Assert.Contains("secret-event", seen[CardPage.Time]);
+        Assert.Contains("secret-file", seen[CardPage.Shelf]);
+        Assert.Contains("secret-copy", seen[CardPage.Clipboard]);
         Assert.All(seen.Values, words => Assert.Contains("secret-app", words));
 
         desk.Windows.HideAlert(desk.Counts.SurfaceId);
@@ -218,7 +232,7 @@ public class CardPageTests
         window.SetView(IslandView.Compact);
         using var tasks = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
         Report(tasks, "one", TaskState.Waiting);
-        window.SetTasks(tasks, tasks.Snapshot, PrivacyReason.None);
+        window.Update(IslandFeeds.Create(tasks), PrivacyReason.None);
         window.Show();
         Assert.Equal(["1 waiting"], Shown(168));
         Assert.Equal(["1"], Shown(90));
@@ -241,9 +255,15 @@ public class CardPageTests
         IslandWindow window = Window(host);
         window.UpdateLayout();
         double card = OverlayWindow.GetVisibleBounds(host.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(host.Handle);
-        ScrollViewer page = host.Page == CardPage.Tasks ? window.TasksScroll : window.OtherPages;
-        Assert.True(page.IsVisible);
-        Assert.InRange(page.ScrollableHeight, 0, 0.5);
+        ScrollViewer? page = host.Page switch
+        {
+            CardPage.Tasks => window.TasksScroll,
+            CardPage.Shelf or CardPage.Clipboard => Find(host.Page == CardPage.Shelf ? window.Shelf : window.Clips).OfType<ScrollViewer>().FirstOrDefault(),
+            _ => window.OtherPages,
+        };
+        bool list = host.Page is CardPage.Shelf or CardPage.Clipboard;
+        Assert.True(list || page!.IsVisible); // A list without rows is not there at all.
+        Assert.InRange(page is { IsVisible: true } ? page.ScrollableHeight : 0, 0, 0.5);
         double last = Find(window.Card).OfType<FrameworkElement>()
             .Where(e => e.IsVisible && e.ActualHeight > 0 && e is TextBlock or ButtonBase or Slider or Border { Background: not null })
             .Max(e => e.TransformToAncestor(window.Shape).Transform(new Point(0, e.ActualHeight)).Y);
@@ -254,19 +274,20 @@ public class CardPageTests
 
     internal static IslandWindow Window(IslandHost host) => (IslandWindow)HwndSource.FromHwnd(host.Handle).RootVisual;
 
-    private static Button Tab(IslandWindow window, CardPage page) => page switch
+    internal static GlyphButton Tab(IslandWindow window, CardPage page) => page switch
     {
-        CardPage.Music => window.MusicButton, CardPage.Controls => window.ControlsButton, _ => window.TasksButton,
+        CardPage.Music => window.MusicButton, CardPage.Time => window.TimeButton, CardPage.Shelf => window.ShelfButton,
+        CardPage.Clipboard => window.ClipboardButton, CardPage.Controls => window.ControlsButton, _ => window.TasksButton,
     };
 
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+    internal static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
-    private static IEnumerable<DependencyObject> Find(DependencyObject root) =>
+    internal static IEnumerable<DependencyObject> Find(DependencyObject root) =>
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root)).Select(i => VisualTreeHelper.GetChild(root, i))
             .SelectMany(child => Find(child).Prepend(child));
 
     /// <summary>Everything a person or a screen reader could find, hidden or not.</summary>
-    private static string Words(IslandWindow window)
+    internal static string Words(Window window)
     {
         window.UpdateLayout();
         return string.Join('|', Find(window).Prepend(window).SelectMany(e => new[]
@@ -276,8 +297,21 @@ public class CardPageTests
         }));
     }
 
+    /// <summary>What assistive technology is told, by walking the same tree.</summary>
+    internal static string Tree(Window window)
+    {
+        window.UpdateLayout();
+        return string.Join('|', All(UIElementAutomationPeer.CreatePeerForElement(window)));
+
+        static IEnumerable<string> All(AutomationPeer peer)
+        {
+            peer.ResetChildrenCache();
+            return (peer.GetChildren() ?? []).SelectMany(All).Prepend($"{peer.GetName()} {peer.GetHelpText()} {peer.GetItemStatus()}");
+        }
+    }
+
     /// <summary>Two flat colours of our own.</summary>
-    private static BitmapSource Cover()
+    internal static BitmapSource Cover()
     {
         byte[] pixels = [.. Enumerable.Range(0, 64 * 64).SelectMany(i => i % 64 < 32 ? new byte[] { 200, 60, 90, 255 } : [40, 120, 250, 255])];
         var cover = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 256);
@@ -285,7 +319,7 @@ public class CardPageTests
         return cover;
     }
 
-    private static void Report(TaskHub tasks, string project, TaskState state)
+    internal static void Report(TaskHub tasks, string project, TaskState state)
     {
         var run = Guid.NewGuid();
         long step = 0;
@@ -295,7 +329,7 @@ public class CardPageTests
         }
     }
 
-    private static void Settle(Desk desk)
+    internal static void Settle(Desk desk)
     {
         long until = Environment.TickCount64 + 5000;
         do
@@ -307,7 +341,7 @@ public class CardPageTests
         while (desk.Details.Page == CardPage.Controls && desk.Controls.Brightness is null);
     }
 
-    private static void Run(Action test)
+    internal static void Run(Action test)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -326,20 +360,35 @@ public class CardPageTests
     }
 
     /// <summary>Two displays, one that shows details and one that only counts, with made-up feeds.</summary>
-    private sealed class Desk : IDisposable
+    internal sealed class Desk : IDisposable
     {
+        private readonly string _folder = Directory.CreateTempSubdirectory("IslandTests-").FullName;
+        private ClipboardContent? _copied;
+
         public Desk(int width = 1920, bool styled = false, IslandShape shape = IslandShape.Floating)
         {
             Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
             Tasks = new TaskHub(TimeProvider.System, dispatcher);
-            Controls = new ControlsHub(new ControlSources(() => new Volume(), _ => new Level(), () => new Radio(), () => new Plans()), dispatcher);
+            Controls = new ControlsHub(new ControlSources(() => new Volume(), _ => new Level(), () => new Radio(), () => new Plans(Plan)), dispatcher);
             var sensors = new SensorHub(() => Sensors, dispatcher);
             sensors.Apply(true);
-            Windows = new WindowCoordinator(IslandFeeds.Create(Tasks, Media, sensors: sensors, controls: Controls));
-            Tasks.Changed += _ => Windows.RefreshTasks();
-            Media.Changed += Windows.RefreshMedia;
+            Time = new TimeHub(Clock, dispatcher, new ProtectedFile(Path.Combine(_folder, "time")));
+            Clips = new ClipboardHub(TimeProvider.System, dispatcher, new ProtectedFile(Path.Combine(_folder, "clips")), () => _copied, data =>
+            {
+                PutBack.Add(data);
+                return ClipboardIsFree;
+            });
+            Calendar = new CalendarHub(Clock, dispatcher, new ProtectedFile(Path.Combine(_folder, "calendar")), new Server());
+            Windows = new WindowCoordinator(IslandFeeds.Create(
+                Tasks, Media, sensors: sensors, controls: Controls, time: Time, shelf: Shelf, clips: Clips, calendar: Calendar));
+            Time.Changed += Windows.Refresh;
+            Shelf.Changed += Windows.Refresh;
+            Clips.Changed += Windows.Refresh;
+            Calendar.Changed += Windows.Refresh;
+            Tasks.Changed += _ => Windows.Refresh();
+            Media.Changed += Windows.Refresh;
             Controls.Changed += Windows.RefreshControls;
-            sensors.Changed += Windows.RefreshTasks;
+            sensors.Changed += Windows.Refresh;
             Windows.SetReliable(true);
 
             // Heights are in DIPs, so the made-up screens use the scale of the real one they land on.
@@ -378,6 +427,24 @@ public class CardPageTests
 
         public Watcher Sensors { get; } = new();
 
+        public ManualClock Clock { get; } = new();
+
+        public TimeHub Time { get; }
+
+        public ShelfHub Shelf { get; } = new();
+
+        /// <summary>Reads and writes made-up content only. The real clipboard is never used.</summary>
+        public ClipboardHub Clips { get; }
+
+        public List<DataObject> PutBack { get; } = [];
+
+        public bool ClipboardIsFree { get; set; } = true;
+
+        public CalendarHub Calendar { get; }
+
+        /// <summary>The active power plan. Read when the controls open.</summary>
+        public string Plan { get; set; } = "Balanced";
+
         public IslandHost Details { get; }
 
         public IslandHost Counts { get; }
@@ -395,17 +462,108 @@ public class CardPageTests
         public void Play(BitmapSource? cover) => Media.Publish(
             new NowPlaying("secret-song", "secret-artist", true, true, true, true, true, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(200), Media.Now), cover);
 
+        public void Copy(ClipboardContent content)
+        {
+            _copied = content;
+            Finish(Clips.ReadAsync());
+        }
+
+        /// <summary>Makes empty files and puts them on the shelf.</summary>
+        public string[] Keep(params string[] names)
+        {
+            string[] paths = [.. names.Select(n => Path.Combine(_folder, n))];
+            foreach (string path in paths)
+            {
+                File.WriteAllText(path, string.Empty);
+            }
+
+            Finish(Shelf.AddAsync(paths));
+            return paths;
+        }
+
+        /// <summary>One event in 28 minutes and one later today.</summary>
+        public void Subscribe()
+        {
+            Finish(Calendar.ApplyAsync(true));
+            Finish(Calendar.SetLinkAsync("https://calendar.example/secret-link.ics"));
+            Assert.Equal(2, Calendar.Events.Count);
+        }
+
+        /// <summary>One of everything that must stay off a display without details.</summary>
+        public void FillPersonal()
+        {
+            Time.Apply(true);
+            Assert.True(Time.AddReminder("secret-reminder one", Clock.Local.AddMinutes(1), ReminderRepeat.None));
+            Assert.True(Time.AddReminder("secret-reminder two", Clock.Local.AddDays(2), ReminderRepeat.None));
+            Clock.Now += TimeSpan.FromMinutes(2);
+            Time.Refresh();
+            Subscribe();
+            Shelf.Apply(true);
+            Keep("secret-file.txt");
+            Clips.Apply(true);
+            Copy(new ClipboardContent(Text: "secret-copy"));
+        }
+
+        public static void Finish(Task task)
+        {
+            long until = Environment.TickCount64 + 5000;
+            while (!task.IsCompleted)
+            {
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.True(Environment.TickCount64 < until, "It never finished.");
+            }
+
+            task.GetAwaiter().GetResult();
+        }
+
         public void Report(string project) => CardPageTests.Report(Tasks, project, TaskState.Failed);
 
         public void Dispose()
         {
             Windows.Dispose();
             Controls.Dispose();
+            Time.Dispose();
+            Clips.Dispose();
+            Calendar.Dispose();
             Tasks.Dispose();
+            Directory.Delete(_folder, recursive: true);
         }
     }
 
-    private sealed class Watcher : ISensorWatcher
+    /// <summary>4 May 2026, 9:00, in a place without summer time. Moves only when told.</summary>
+    internal sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 5, 4, 9, 0, 0, TimeSpan.Zero);
+
+        public DateTime Local => Now.DateTime;
+
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class Server : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent("""
+                BEGIN:VCALENDAR
+                BEGIN:VEVENT
+                UID:1
+                SUMMARY:secret-event one
+                DTSTART:20260504T093000Z
+                DTEND:20260504T100000Z
+                END:VEVENT
+                BEGIN:VEVENT
+                UID:2
+                SUMMARY:secret-event two
+                DTSTART:20260504T150000Z
+                DTEND:20260504T160000Z
+                END:VEVENT
+                END:VCALENDAR
+                """) });
+    }
+
+    internal sealed class Watcher : ISensorWatcher
     {
         private SensorUse _use = SensorUse.None;
 
@@ -466,11 +624,11 @@ public class CardPageTests
         }
     }
 
-    private sealed class Plans : IPowerPlans
+    private sealed class Plans(string active) : IPowerPlans
     {
         public event Action? Changed;
 
-        public IReadOnlyList<PowerPlan> Read() => [new(Guid.NewGuid(), "Balanced", true), new(Guid.NewGuid(), "High performance", false)];
+        public IReadOnlyList<PowerPlan> Read() => [new(Guid.NewGuid(), active, true), new(Guid.NewGuid(), "Other", false)];
 
         public void Activate(Guid plan) => throw new InvalidOperationException("Nobody asked for this.");
 

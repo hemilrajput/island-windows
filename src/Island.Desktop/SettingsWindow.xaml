@@ -9,7 +9,8 @@
         Background="{DynamicResource Island.Surface}" Foreground="{DynamicResource Island.Text}">
     <Window.Resources>
         <Style x:Key="Section" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontSize" Value="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource AncestorType=FrameworkElement},
+                                                 Converter={x:Static local:FontScale.Instance}, ConverterParameter=1.15, FallbackValue=16}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Margin" Value="0,24,0,8" />
             <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
@@ -54,6 +55,9 @@
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE720;" Content="Microphone and camera" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE722;" Content="Screenshots" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE9E9;" Content="Quick controls" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE916;" Content="Time" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8F1;" Content="Files" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xF0E3;" Content="Clipboard history" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE790;" Content="Appearance and startup" />
         </ListBox>
         <ScrollViewer x:Name="Scroll" Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False" ScrollChanged="OnScroll">
@@ -142,10 +146,13 @@
                                         </local:SettingRow>
                                     </Border>
                                     <Border Style="{DynamicResource Island.Row}">
-                                        <local:SettingRow>
-                                            <Label x:Name="GapLabel" Target="{Binding ElementName=Gap}" />
-                                            <Slider x:Name="Gap" Width="200" MinHeight="32" IsSnapToTickEnabled="True" Minimum="8" Maximum="240" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
-                                        </local:SettingRow>
+                                        <StackPanel>
+                                            <local:SettingRow>
+                                                <Label x:Name="GapLabel" Target="{Binding ElementName=Gap}" />
+                                                <Slider x:Name="Gap" Width="200" MinHeight="32" IsSnapToTickEnabled="True" Minimum="8" Maximum="240" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
+                                            </local:SettingRow>
+                                            <TextBlock x:Name="GapNote" Style="{DynamicResource Island.Note}" />
+                                        </StackPanel>
                                     </Border>
                                     <Border Style="{DynamicResource Island.Row}">
                                         <local:SettingRow>
@@ -252,10 +259,6 @@
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
-                                <CheckBox Content="Codex (not available: not tested with this version)" MinHeight="32" IsEnabled="False"
-                                          VerticalContentAlignment="Center" />
-                            </Border>
-                            <Border Style="{DynamicResource Island.Row}">
                                 <StackPanel>
                                     <local:SettingRow>
                                         <TextBlock Text="Check that Island can receive results" TextWrapping="Wrap" />
@@ -338,6 +341,80 @@
                 </StackPanel>
 
                 <StackPanel>
+                    <TextBlock Text="Time" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <StackPanel>
+                                    <CheckBox x:Name="RemindersBox" Content="Timer and reminders" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnTime" Unchecked="OnTime" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,0,56,4" Text="Reminders are stored encrypted on this PC. Displays set to Counts only show how many there are, not what they say." />
+                                    <TextBlock x:Name="RemindersProblem" Style="{DynamicResource Island.Note}" Foreground="{DynamicResource Island.Failure}" Margin="0,0,0,4" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <CheckBox x:Name="CalendarBox" Content="Upcoming events from my calendar" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnTime" Unchecked="OnTime" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,0,56,4" Text="Read-only. Events appear only on displays set to Show project names." />
+                                    <StackPanel x:Name="CalendarPanel" Margin="0,8,0,4">
+                                        <TextBlock x:Name="CalendarStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                        <WrapPanel Margin="0,4,0,0">
+                                            <PasswordBox x:Name="CalendarLink" MaxLength="2048" Width="280" MinHeight="32" VerticalContentAlignment="Center" Margin="0,4,8,4"
+                                                         AutomationProperties.Name="Calendar link" KeyDown="OnCalendarKey" />
+                                            <Button x:Name="SaveCalendar" Style="{DynamicResource Island.PrimaryButton}" Content="Save link" MinHeight="32" Margin="0,4,8,4" Click="OnSaveCalendar" />
+                                            <Button x:Name="RemoveCalendar" Style="{DynamicResource Island.Button}" Content="Remove link" MinHeight="32" Margin="0,4" Click="OnRemoveCalendar" />
+                                        </WrapPanel>
+                                        <TextBlock x:Name="CalendarProblem" Style="{DynamicResource Island.Note}" Foreground="{DynamicResource Island.Failure}" Margin="0,4,0,0"
+                                                   AutomationProperties.LiveSetting="Polite" />
+                                        <TextBlock x:Name="CalendarSkipped" Style="{DynamicResource Island.Note}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Files" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <Border Style="{DynamicResource Island.FirstRow}">
+                            <StackPanel>
+                                <CheckBox x:Name="ShelfBox" Content="Keep files at hand on a shelf" MinHeight="32"
+                                          VerticalContentAlignment="Center" Checked="OnShelf" Unchecked="OnShelf" />
+                                <TextBlock Style="{DynamicResource Island.Note}" Margin="0,0,56,4" Text="Drop files on an island, then drag them out where you need them. Island only remembers where they are: it never moves, changes or deletes them. The shelf is empty again after Island closes." />
+                            </StackPanel>
+                        </Border>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Clipboard history" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <StackPanel>
+                                    <CheckBox x:Name="ClipsBox" Content="Remember what I copy" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnClips" Unchecked="OnClips" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,0,56,0" Text="Items stay in memory for up to 10 hours. Pinned ones are saved, encrypted for your Windows account. They appear only on displays set to Show project names." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,6,56,4" Text="Items a password manager marks as private are skipped. Passwords copied from apps that don't mark them are remembered like any other text." />
+                                    <TextBlock x:Name="ClipsProblem" Style="{DynamicResource Island.Note}" Foreground="{DynamicResource Island.Failure}" Margin="0,0,0,4" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <local:SettingRow>
+                                        <TextBlock Text="Forget everything that isn't pinned" TextWrapping="Wrap" />
+                                        <Button x:Name="ClearClips" Style="{DynamicResource Island.Button}" Content="Clear now" AutomationProperties.Name="Clear clipboard history now" MinHeight="32" Click="OnClearClips" />
+                                    </local:SettingRow>
+                                    <TextBlock x:Name="ClearedNote" Style="{DynamicResource Island.Note}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
                     <TextBlock Text="Appearance and startup" Style="{StaticResource Section}" />
                     <Border Style="{DynamicResource Island.Block}">
                         <StackPanel>
@@ -368,6 +445,18 @@
                                         <ComboBoxItem Content="Light" />
                                     </ComboBox>
                                 </local:SettingRow>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <local:SettingRow>
+                                        <Label Content="Surface" Target="{Binding ElementName=SurfaceChoice}" />
+                                        <ComboBox x:Name="SurfaceChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnGlobal">
+                                            <ComboBoxItem Content="Solid" />
+                                            <ComboBoxItem Content="Frosted" />
+                                        </ComboBox>
+                                    </local:SettingRow>
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,6,0,4" Text="Frosted takes soft colours from your wallpaper. It never captures the screen." />
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </Border>

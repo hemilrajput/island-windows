@@ -33,6 +33,7 @@ public partial class App : Application
     private IdentifyBadges? _badges;
     private SettingsWindow? _settingsWindow;
     private TaskWindow? _taskWindow;
+    private ReminderWindow? _reminderWindow;
     private Topology _topology = Topology.Empty;
     private TaskHub? _tasks;
     private IntegrationService? _integrations;
@@ -112,11 +113,16 @@ public partial class App : Application
         _capture.Finished += OnCaptured;
         _controls.Changed += _windows.RefreshControls;
         _controls.PageRequested += OpenWindowsPage;
-        _sensors.Changed += _windows.RefreshTasks;
-        _media.Changed += _windows.RefreshMedia;
+        _sensors.Changed += _windows.Refresh;
+        _media.Changed += _windows.Refresh;
+        _time.Changed += _windows.Refresh;
+        _calendar.Changed += _windows.Refresh;
+        _calendar.Changed += UpdateSettingsWindow;
+        _shelf.Changed += _windows.Refresh;
+        _clips.Changed += _windows.Refresh;
         _microphone.Changed += () =>
         {
-            _windows.RefreshTasks();
+            _windows.Refresh();
             UpdateSettingsWindow();
         };
         _badges = new IdentifyBadges();
@@ -131,6 +137,7 @@ public partial class App : Application
             _windows.CollapseAll();
             ShowSettingsFor(surface);
         };
+        _windows.ReminderRequested += OpenReminder;
         _windows.TestRequested += SendTest;
         _windows.IntegrationsRequested += () =>
         {
@@ -180,7 +187,7 @@ public partial class App : Application
         };
         _tasks.Changed += _ =>
         {
-            _windows.RefreshTasks();
+            _windows.Refresh();
             UpdateTaskWindow();
             DropObsoleteAlerts(); // A task can also become uncertain without an accepted report.
         };
@@ -249,6 +256,7 @@ public partial class App : Application
         _capture?.Dispose();
         _windows?.Dispose();
         _taskWindow?.Close();
+        _reminderWindow?.Close();
         _settingsWindow?.Close();
         _shell?.Dispose();
         _settings?.Dispose();
@@ -270,6 +278,7 @@ public partial class App : Application
         if (settings.PresentationHidden)
         {
             _taskWindow?.Close();
+            _reminderWindow?.Close();
             ClearAlerts();
         }
 
@@ -505,6 +514,7 @@ public partial class App : Application
         {
             _capture!.Close();
             _taskWindow?.Close();
+            _reminderWindow?.Close();
             ClearAlerts();
         }
     }
@@ -629,19 +639,33 @@ public partial class App : Application
         UpdateTaskWindow();
     }
 
+    private void OpenReminder(Surface screen)
+    {
+        _windows!.CollapseAll();
+        if (_reminderWindow is null)
+        {
+            _reminderWindow = new ReminderWindow(_time!);
+            Theme.FollowTitleBar(_reminderWindow);
+            _reminderWindow.Closed += (_, _) => _reminderWindow = null;
+        }
+
+        _reminderWindow.Open(screen);
+    }
+
     private void ShowSettings()
     {
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow(_settings!)
             {
-                IsShortcutFree = _shell!.IsHotKeyFree, IsShortcutTaken = IsShortcutTaken,
+                IsShortcutFree = _shell!.IsHotKeyFree, IsShortcutTaken = IsShortcutTaken, SaveCalendarLink = _calendar!.SetLinkAsync,
             };
             Theme.FollowTitleBar(_settingsWindow);
             _settingsWindow.RefreshRequested += () => RescanDisplays();
             _settingsWindow.HideRequested += TogglePresentation;
             _settingsWindow.IdentifyRequested += Identify;
             _settingsWindow.TestRequested += SendTest;
+            _settingsWindow.ClearClipsRequested += _clips!.Clear;
             _settingsWindow.ConnectionTestRequested += async () =>
             {
                 string result = await _integrations!.TestAsync();
@@ -659,6 +683,8 @@ public partial class App : Application
     private void UpdateSettingsWindow()
     {
         _settingsWindow?.ShowIntegrationStatus(_integrations!.BuildStatus, _integrations.ClaudeStatus);
+        _settingsWindow?.ShowStorage(_time!.HasProblem, _clips!.HasProblem);
+        _settingsWindow?.ShowCalendar(_calendar!.State, _calendar.Server, _calendar.HasProblem, _calendar.Skipped);
         string?[] notices =
         [
             _settings!.SaveFailed ? "Your latest changes could not be saved and will be lost when Island closes." : null,

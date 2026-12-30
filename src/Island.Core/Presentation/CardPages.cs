@@ -2,21 +2,47 @@ using Island.Core.Geometry;
 
 namespace Island.Core.Presentation;
 
+/// <summary>What a display can show now. Tasks are always there.</summary>
+public sealed record CardContent
+{
+    public bool Music { get; init; }
+
+    public bool Time { get; init; }
+
+    public bool Shelf { get; init; }
+
+    public bool Clipboard { get; init; }
+
+    public bool Controls { get; init; }
+
+    public bool Has(CardPage page) => page switch
+    {
+        CardPage.Music => Music,
+        CardPage.Time => Time,
+        CardPage.Shelf => Shelf,
+        CardPage.Clipboard => Clipboard,
+        CardPage.Controls => Controls,
+        _ => true,
+    };
+}
+
 /// <summary>Which page a card shows without being asked for one.</summary>
 public static class CardPages
 {
-    /// <summary>Tasks come first whenever there is anything to know about them.</summary>
-    public static CardPage Opening(IslandStatus status, bool hasMedia)
+    /// <summary>A waiting task comes first, then whatever is due. A song only when there is nothing to know about tasks.</summary>
+    public static CardPage Opening(IslandStatus status, CardContent content, bool isDue)
     {
         ArgumentNullException.ThrowIfNull(status);
-        return hasMedia && status is { Active: 0, Waiting: 0, Unread: 0 } ? CardPage.Music : CardPage.Tasks;
+        ArgumentNullException.ThrowIfNull(content);
+        return isDue && content.Time && status.Waiting == 0 ? CardPage.Time
+            : content.Music && status is { Active: 0, Waiting: 0, Unread: 0 } ? CardPage.Music
+            : CardPage.Tasks;
     }
 
     /// <summary>Keeps the page unless what it shows is gone.</summary>
-    public static CardPage Keep(CardPage page, bool hasMedia, bool hasControls) => page switch
+    public static CardPage Keep(CardPage page, CardContent content)
     {
-        CardPage.Music when !hasMedia => CardPage.Tasks,
-        CardPage.Controls when !hasControls => CardPage.Tasks,
-        _ => page,
-    };
+        ArgumentNullException.ThrowIfNull(content);
+        return content.Has(page) ? page : CardPage.Tasks;
+    }
 }

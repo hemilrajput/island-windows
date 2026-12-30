@@ -30,6 +30,9 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     /// <summary>Someone wants the details withheld on this display shown on one that allows them.</summary>
     public event Action<SurfaceId>? PersonalRequested;
 
+    /// <summary>Someone wants to write a reminder on this display.</summary>
+    public event Action<Surface>? ReminderRequested;
+
     public event Action? TestRequested;
 
     public event Action? IntegrationsRequested;
@@ -162,19 +165,12 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         }
     }
 
-    public void RefreshTasks()
+    /// <summary>Anything shown on an island changed.</summary>
+    public void Refresh()
     {
         foreach (IslandHost host in _hosts.Values.ToArray())
         {
-            Guard(host, host.RefreshTasks); // An open card may grow with its list.
-        }
-    }
-
-    public void RefreshMedia()
-    {
-        foreach (IslandHost host in _hosts.Values.ToArray())
-        {
-            Guard(host, host.RefreshMedia);
+            Guard(host, host.Refresh); // An open card may grow with its list.
         }
     }
 
@@ -278,6 +274,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             };
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
             host.PersonalRequested += h => PersonalRequested?.Invoke(h.SurfaceId);
+            host.ReminderRequested += surface => ReminderRequested?.Invoke(surface);
             host.TestRequested += () => TestRequested?.Invoke();
             host.IntegrationsRequested += () => IntegrationsRequested?.Invoke();
             host.CollapseRequested += Collapse;

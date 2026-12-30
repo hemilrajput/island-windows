@@ -47,10 +47,10 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-28 Quick controls | Volume, brightness, power plan and Windows page buttons implemented. Wi-Fi and Bluetooth switches were never pressed for real. Choosing an output device is not built: the Sound button opens Windows' page. |
 | I-29 Microphone | Mute button, shortcut and in-use sign implemented. The in-use sign has not been checked with a real app. |
 | I-30 Shortcuts and position | Shortcuts can be changed in Settings. Recording one by keyboard was not tried by hand. Side positions can be chosen in Settings for a saved display. They were tested and inspected as pictures, not in the running app. Hover delay and roundness can be set only in the settings file so far. |
-| I-31 Looks | Redesigned card, Tasks window and Settings, music colours from the cover, top-edge shape and frosted surface. The last two can be set only in the settings file so far. |
-| I-32 Shelf | Parts only. The list and its rules are tested. The app has no page or switch for it and accepts no drops yet. |
-| I-33 Clipboard history | Parts only. History, pins, expiry, encrypted saving and the reader are tested, but the app has no page or switch for them yet. |
-| I-34 Timer, reminders and calendar | Parts only. Timer, repeats, snooze, encrypted saving and the .ics reader are tested. The app runs them and routes their alerts, but has no page or switch for them yet. No real calendar link has been tried. |
+| I-31 Looks | Redesigned card, Tasks window and Settings, music colours from the cover, three island styles and the frosted surface. All can be chosen in Settings except the corner roundness. |
+| I-32 Shelf | Implemented, with a page and a switch in Settings. Tests raise the drag events themselves. No file has been dragged from or to Explorer yet. |
+| I-33 Clipboard history | Implemented, with a page and a switch in Settings. Not tried with the real clipboard, a password manager or a picture from a browser. |
+| I-34 Timer, reminders and calendar | Implemented, with a page, a window for new reminders and a Settings section. No real calendar link has been tried, and the reminder window has not been opened in the running app. |
 | I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been checked on a real screen, by mouse or by shortcut. Recording: the engine and its rules exist, but nothing in the app starts it yet. |
 | Others in M7-M11 | Not started. |
 
@@ -59,7 +59,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 436 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 126 passed. None skipped.
+- `Island.Core.Tests`: 485 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 143 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -124,6 +124,7 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 
 - The real clipboard reader was run in a separate Windows station with its own clipboard, never on the user's. Text, files and pictures came back whole. Content marked with any of the three exclusion marks was skipped, and text over the limit was skipped rather than cut.
 - Calendar tests use made-up answers and never reach the network.
+- The pages were drawn off screen with made-up content, floating and attached, dark and light, at 460 and 280 DIPs, and a selection of the pictures was reviewed. Known flaw: at 120 DIPs the small island cuts “Timer finished”.
 - Not run: a real password manager, a real calendar link, a picture copied from a browser.
 
 ## Issue #2, part 1

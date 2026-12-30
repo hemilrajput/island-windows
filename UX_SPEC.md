@@ -8,7 +8,7 @@ A compact panel should be readable at a glance and quiet while nothing changes. 
 
 Open **Settings → Appearance and startup → Island style**. Floating island keeps the current layout. Attached notch joins the edge of the work area. Choose **Top centre** and **Dark** for a black notch at the top. In either style, hover previews the card and the window icon opens the shared, keyboard-accessible Tasks window. The tray command and Tasks shortcut reach that same window.
 
-**Fixed task strip** is an optional alternative for focused work. It replaces the expanding surface on every enabled display. It has no hover timer, media, device controls or sensor indicators. Those services keep their own opt-in settings. Switch back to an expanding style to use their pages.
+**Fixed task strip** is an optional alternative for focused work. It replaces the expanding surface on every enabled display. It has no hover timer, media, countdown, shelf, clipboard, device controls or sensor indicators. Those services keep their own opt-in settings. Switch back to an expanding style to use their pages.
 
 | Strip area | Behaviour |
 |---|---|
@@ -25,7 +25,7 @@ The strip starts at 168 × 36 DIPs with 6 DIP corners, 8 DIPs down and 160 DIPs 
 |---|---|---|
 | Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. |
 | Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
-| Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Tasks, Music or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
+| Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Tasks, Music, Time, Shelf, Clipboard or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
 | Task window | 560 × 440 preferred, 480 × 308 protected | Centre within the work area. Wrap counters and filters on narrow screens. One session display number, one unread chip. Escape closes the focused board. Leaving the window keeps it open. |
 | Settings | 880 × 660 preferred | Resizable conventional window, constrained to the chosen work area. |
 | Tray menu | Native menu | Tasks, Settings, Identify displays, Hide all / Show islands, Refresh displays, Exit. |
@@ -79,9 +79,10 @@ Project aliases are user-configured and still treated as private. No logs, promp
 
 ## Pages of the card
 
-- Floating tabs show the selected name. An attached notch centres the icons and underlines the current page. Keep the board, microphone when available, and Settings actions together. Only show pages with content. A single page uses a heading.
+- Floating tabs show the selected name when the longest name fits, so the header looks the same on every page. An attached notch centres the icons and underlines the current page. Keep the board, microphone when available, and Settings actions together. The board button gives way when the tabs need its room. Only show pages with content. A single page uses a heading.
 - On a protected display offer the relevant setup action and, if available, a personal display. Recheck display identity and visibility before moving. Never choose a hidden fullscreen surface. Do not show project actions on a restricted screen.
-- The card opens on Tasks. It opens on Music only while a player is open and no task is active, waiting or unread. When the song or the controls behind the open page go away, the card returns to Tasks.
+- The card opens on Tasks. It opens on Time when a timer or reminder is due and no task waits, and on Shelf while files are held over the island. It opens on Music only while a player is open and no task is active, waiting or unread. When what is behind the open page goes away, the card returns to Tasks.
+- The small island says one thing, in this order: a waiting task, something due, running tasks, a running timer, the song.
 - The page decides the height. An open card may grow, and never shrinks away from the pointer until it closes, changes page or loses permission to show details.
 - An alert appears below the page, so nothing moves under the pointer.
 
@@ -118,6 +119,23 @@ Off until turned on in Settings, which adds the Controls page. It shows nothing 
 
 Island connects to these when the page opens and lets go when it closes. A control this PC or display does not support is left out. Changes made elsewhere show at once, with one exception: a monitor cannot report its own buttons, so its level is read again each time the page opens.
 
+## Time
+
+Timer and reminders are one switch in Settings, the calendar another. Both are off until turned on.
+
+- **Timer.** Start 5, 15, 25 or 45 minutes with one click, add 5, pause or stop. The digits run in the small island too, and redraw only while someone can see them.
+- **Reminders.** The next ones, each with its day and repeat. A due one can be snoozed for 10 minutes or marked done. **New reminder** opens a small window, because writing needs the keyboard and an island never takes it.
+- **Calendar.** The next event with the time left, then what follows. A calendar that cannot be reached says so.
+- With counts only, the timer stays, reminders become a number and the calendar is left out.
+
+## Shelf
+
+Off until turned on in Settings. Hold files over an island and the card opens on this page. Drop them to keep them at hand, then drag them out as a copy or a link, never as a move. Closing Island empties the shelf. With counts only, the page gives the number of files and folders.
+
+## Clipboard
+
+Off until turned on in Settings. Text, links, pictures and files, newest first, with pinned items on top. A click copies an item again and pastes nothing. The page exists only on a display that allows details. Elsewhere it is taken out of the window, so assistive technology cannot find it either.
+
 ## Screenshots and colours
 
 Off until turned on in Settings. Each has its own shortcut, and pressing it again closes what it opened.
@@ -131,7 +149,7 @@ Off until turned on in Settings. Each has its own shortcut, and pressing it agai
 
 ## Settings experience
 
-One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Quick controls, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
+One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Screenshots, Quick controls, Time, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
 
 - **Displays** shows the arrangement scaled from virtual desktop coordinates. Translate by the minimum X and Y for the diagram only. Preserve aspect ratio, primary indicator and negative offsets. Show each display’s resolution and scaling.
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.

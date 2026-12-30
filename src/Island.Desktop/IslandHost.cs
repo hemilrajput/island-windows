@@ -37,6 +37,8 @@ internal sealed class IslandHost : IDisposable
     private CardPage _page;
     private int _cardHeight; // In DIPs. Only grows while a page is open, so it never shrinks away from the pointer.
     private int _controlsHeight; // From last time, because some controls answer late.
+    private bool _filesOver; // Windows reports no ordinary pointer moves during a drag.
+    private bool _wantsShelf; // The next card opens there.
     private bool _disposed;
     private (PixelRect Shape, int Dpi, int Radius, ScreenEdge Touches)? _clip; // Relative to the window.
 
@@ -59,6 +61,10 @@ internal sealed class IslandHost : IDisposable
         _window.PageRequested += OnPage;
         _window.SettingsRequested += OnSettings;
         _window.BoardRequested += OnBoard;
+        _window.FilesOver += OnFilesOver;
+        _window.FilesDropped += OnFilesDropped;
+        _window.Time.ReminderRequested += OnReminder;
+        _window.Time.Grown += Grow;
         _window.Tasks.SettingsRequested += OnSettings;
         _window.Tasks.PersonalRequested += OnPersonal;
         _window.Tasks.TestRequested += OnTest;
@@ -82,6 +88,9 @@ internal sealed class IslandHost : IDisposable
     public event Action<IslandHost>? BoardRequested;
 
     public event Action<IslandHost>? PersonalRequested;
+
+    /// <summary>Someone wants to write a reminder, which needs a window that can take the keyboard.</summary>
+    public event Action<Surface>? ReminderRequested;
 
     public event Action? TestRequested;
 
@@ -124,48 +133,38 @@ internal sealed class IslandHost : IDisposable
 
     internal CardPage Page => _page;
 
-    private bool HasMedia => _feeds.Media.Current is not null;
-
-    /// <summary>Redraws everything the feeds decide. The card grows when the open list needs it.</summary>
-    public void RefreshTasks()
+    /// <summary>
+    /// Redraws everything the feeds decide. The card grows when the open page needs it, and shows the tasks when what
+    /// the page showed is gone.
+    /// </summary>
+    public void Refresh()
     {
-        Fill();
-        Grow();
+        if (!KeepPage())
+        {
+            Fill();
+            Grow();
+        }
     }
 
     public void RefreshControls()
     {
         if (_window.IsStrip)
         {
-            return;
+            return; // Nothing on the strip depends on them.
         }
 
-        KeepPage();
-        _window.SetControls(_feeds.Controls);
-        Grow();
-    }
-
-    public void RefreshMedia()
-    {
-        if (!_window.IsStrip && !KeepPage())
+        if (_feeds.Controls.IsEnabled && _page == CardPage.Controls)
         {
-            RefreshTasks(); // The small island returns to its task text when a song ends.
+            _window.SetControls(_feeds.Controls); // Often while a slider moves.
+            Grow();
         }
-    }
-
-    private void Fill()
-    {
-        TaskSnapshot tasks = _feeds.Tasks.Snapshot;
-        _window.SetTasks(_feeds.Tasks, tasks, Reason, OffersPersonal);
-        if (_window.IsStrip)
+        else
         {
-            return; // This surface never presents private rows, artwork or controls.
+            Refresh();
         }
-
-        _window.SetMedia(_feeds.Media, tasks.Status, Privacy);
-        _window.SetMicrophone(_feeds.Microphone, _feeds.Sensors.Current, Privacy);
-        _window.SetControls(_feeds.Controls);
     }
+
+    private void Fill() => _window.Update(_feeds, Reason, OffersPersonal);
 
     /// <summary>Makes room for new content. It joins a motion that someone started, and is not animated by itself.</summary>
     private void Grow()
@@ -205,10 +204,10 @@ internal sealed class IslandHost : IDisposable
         }
     }
 
-    /// <summary>Falls back to the tasks when the song or the controls behind the open page are gone.</summary>
+    /// <summary>Falls back to the tasks when what is behind the open page is gone, or may not be shown here any more.</summary>
     private bool KeepPage()
     {
-        CardPage page = CardPages.Keep(_page, HasMedia, _feeds.Controls.IsEnabled);
+        CardPage page = CardPages.Keep(_page, _feeds.Offers(Privacy));
         if (page == _page)
         {
             return false;
@@ -244,7 +243,7 @@ internal sealed class IslandHost : IDisposable
         if (_personalAvailable != available)
         {
             _personalAvailable = available;
-            RefreshTasks();
+            Refresh();
         }
     }
 
@@ -350,6 +349,10 @@ internal sealed class IslandHost : IDisposable
         _window.PageRequested -= OnPage;
         _window.SettingsRequested -= OnSettings;
         _window.BoardRequested -= OnBoard;
+        _window.FilesOver -= OnFilesOver;
+        _window.FilesDropped -= OnFilesDropped;
+        _window.Time.ReminderRequested -= OnReminder;
+        _window.Time.Grown -= Grow;
         _window.Tasks.SettingsRequested -= OnSettings;
         _window.Tasks.PersonalRequested -= OnPersonal;
         _window.Tasks.TestRequested -= OnTest;
@@ -358,6 +361,7 @@ internal sealed class IslandHost : IDisposable
         SettingsRequested = null;
         BoardRequested = null;
         PersonalRequested = null;
+        ReminderRequested = null;
         TestRequested = null;
         IntegrationsRequested = null;
         CollapseRequested = null;
@@ -375,11 +379,6 @@ internal sealed class IslandHost : IDisposable
             _window.SetStrip(strip);
             _view = !strip && _alert is not null ? IslandView.Banner : IslandView.Compact;
             _window.SetView(_view);
-            if (strip)
-            {
-                _window.SetMedia(_feeds.Media, _feeds.Tasks.Snapshot.Status, PrivacyLevel.Generic);
-                _window.SetMicrophone(_feeds.Microphone, _feeds.Sensors.Current, PrivacyLevel.Generic);
-            }
         }
 
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
@@ -391,7 +390,7 @@ internal sealed class IslandHost : IDisposable
 
     private void RefreshPrivacy()
     {
-        RefreshTasks();
+        Refresh();
         if (_alert is not null)
         {
             _window.SetAlert(_alert, Privacy, _view == IslandView.Expanded);
@@ -411,7 +410,9 @@ internal sealed class IslandHost : IDisposable
         }
         else if (changed)
         {
-            ShowPage(CardPages.Opening(_feeds.Tasks.Snapshot.Status, HasMedia));
+            ShowPage(_wantsShelf && _feeds.Shelf.IsEnabled ? CardPage.Shelf
+                : CardPages.Opening(_feeds.Tasks.Snapshot.Status, _feeds.Offers(Privacy), _feeds.Time.HasDue));
+            _wantsShelf = false;
         }
 
         if (changed || !_window.IsMoving)
@@ -542,6 +543,58 @@ internal sealed class IslandHost : IDisposable
             }
         });
 
+    /// <summary>A file from the shelf is on its way out, so only the drag knows where the pointer is.</summary>
+    private bool IsPointerOver => _filesOver || (_window.IsMouseOver && !_window.Shelf.IsDragging);
+
+    /// <summary>Held files open the small island on the shelf after the usual delay, and leaving closes it as usual.</summary>
+    private void OnFilesOver(bool over)
+    {
+        if (_filesOver == over)
+        {
+            return;
+        }
+
+        _filesOver = over;
+        bool accepts = over && !_window.Shelf.IsDragging;
+        _window.Shelf.ShowTarget(accepts);
+        if (!over)
+        {
+            StartHover(_hoverClose, _view == IslandView.Expanded);
+        }
+        else if (_view == IslandView.Compact)
+        {
+            StartHover(_hoverOpen, true);
+        }
+        else
+        {
+            _hover.Stop();
+            if (accepts)
+            {
+                OnPage(CardPage.Shelf);
+            }
+        }
+    }
+
+    private async void OnFilesDropped(string[] files)
+    {
+        _hover.Stop();
+        Mouse.Synchronize(); // The pointer is here, although the drag kept that from the window.
+        if (_view == IslandView.Compact)
+        {
+            _wantsShelf = true;
+            ExpandRequested?.Invoke(this, false);
+            _wantsShelf = false; // Also when another card is open, or there is no room for one.
+        }
+
+        (_, int refused) = await _feeds.Shelf.AddAsync(files);
+        if (!_disposed)
+        {
+            _window.Shelf.Explain(refused);
+        }
+    }
+
+    private void OnReminder() => ReminderRequested?.Invoke(_surface);
+
     private void OnMouseEnter(object sender, MouseEventArgs e) => StartHover(_hoverOpen, _view == IslandView.Compact);
 
     private void OnMouseLeave(object sender, MouseEventArgs e) => StartHover(_hoverClose, _view == IslandView.Expanded);
@@ -559,13 +612,15 @@ internal sealed class IslandHost : IDisposable
     private void OnHoverElapsed(object? sender, EventArgs e)
     {
         _hover.Stop();
-        if (_view == IslandView.Expanded && !_window.IsMouseOver)
+        if (_view == IslandView.Expanded && !IsPointerOver)
         {
             CollapseRequested?.Invoke(this);
         }
-        else if (_view == IslandView.Compact && _window.IsMouseOver)
+        else if (_view == IslandView.Compact && IsPointerOver)
         {
+            _wantsShelf = _filesOver;
             ExpandRequested?.Invoke(this, false);
+            _wantsShelf = false;
         }
     }
 

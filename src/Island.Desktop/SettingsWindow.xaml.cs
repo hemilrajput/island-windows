@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
@@ -15,6 +16,8 @@ internal partial class SettingsWindow : Window
 {
     /// <summary>Below this width the sections need the whole window.</summary>
     private const double NarrowPage = 700;
+
+    private const double TallestDiagram = 150, LowestDiagram = 64;
 
     private readonly SettingsService _service;
     private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromSeconds(15) };
@@ -59,6 +62,9 @@ internal partial class SettingsWindow : Window
 
     public event Action? TestRequested;
 
+    /// <summary>Forgets every copied item that is not pinned.</summary>
+    public event Action? ClearClipsRequested;
+
     /// <summary>Asks whether the local receiver answers.</summary>
     public event Action? ConnectionTestRequested;
 
@@ -67,6 +73,9 @@ internal partial class SettingsWindow : Window
 
     /// <summary>Whether Windows refused the shortcut chosen for an action.</summary>
     public Func<ShortcutAction, bool> IsShortcutTaken { get; init; } = _ => false;
+
+    /// <summary>Takes a new calendar link, or an empty text to remove it. False when it is not a secure link.</summary>
+    public Func<string, Task<bool>> SaveCalendarLink { get; init; } = _ => Task.FromResult(false);
 
     private Surface? Selected => _topology.Screens.FirstOrDefault(s => s.Id == _selected);
 
@@ -111,6 +120,13 @@ internal partial class SettingsWindow : Window
             SensorBox.IsChecked = settings.SensorUse;
             QuickControlsBox.IsChecked = settings.QuickControls;
             CaptureBox.IsChecked = settings.Capture;
+            RemindersBox.IsChecked = settings.Reminders;
+            CalendarBox.IsChecked = settings.Calendar;
+            CalendarPanel.Visibility = settings.Calendar ? Visibility.Visible : Visibility.Collapsed;
+            ShelfBox.IsChecked = settings.Shelf;
+            ClipsBox.IsChecked = settings.ClipboardHistory;
+            ClearClips.IsEnabled = settings.ClipboardHistory;
+            SurfaceChoice.SelectedIndex = (int)settings.Surface;
             ShortcutAction[] actions = Enum.GetValues<ShortcutAction>();
             foreach (ShortcutAction action in actions)
             {
@@ -151,6 +167,24 @@ internal partial class SettingsWindow : Window
     }
 
     public void ShowConnectionTest(string text) => ConnectionResult.Text = text;
+
+    /// <summary>Whether the last change to the reminders or the pinned items could not be saved.</summary>
+    public void ShowStorage(bool remindersFailed, bool clipsFailed)
+    {
+        RemindersProblem.Text = remindersFailed ? "Island couldn't save your reminders, so they will be gone after a restart." : string.Empty;
+        ClipsProblem.Text = clipsFailed ? "Island couldn't save your pinned items, so they will be gone after a restart." : string.Empty;
+    }
+
+    /// <summary>The link itself never comes back here. The name of its server is enough to recognise it.</summary>
+    public void ShowCalendar(CalendarState state, string? server, bool failed, int skipped)
+    {
+        CalendarStatus.Text = CalendarText.InSettings(state, server);
+        RemoveCalendar.Visibility = server is null ? Visibility.Collapsed : Visibility.Visible;
+        SaveCalendar.Content = server is null ? "Save link" : "Replace link";
+        CalendarProblem.Text = failed ? "Island couldn't store the link, so it will be gone after a restart." : string.Empty;
+        CalendarSkipped.Text = skipped == 0 ? string.Empty
+            : $"{(skipped == 1 ? "1 event is" : $"{skipped} events are")} left out, because Island doesn't understand how {(skipped == 1 ? "it repeats" : "they repeat")}.";
+    }
 
     /// <summary>Scrolls to the integrations and puts the keyboard on the first one.</summary>
     public void ShowIntegrations() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
@@ -194,12 +228,13 @@ internal partial class SettingsWindow : Window
         EnabledBox.IsChecked = profile.Enabled;
         Privacy.IsEnabled = screen.IdentityConfirmed;
         Privacy.SelectedIndex = (int)display.Privacy;
-        Gap.IsEnabled = !display.Compact.Attached;
         Fullscreen.SelectedIndex = (int)display.Fullscreen;
         Anchor.SelectedIndex = (int)display.Compact.Anchor;
         Gap.Value = display.Compact.TopGap.Value;
         Offset.Value = display.Compact.OffsetX.Value;
         IslandWidth.Value = display.Compact.Width.Value;
+        Gap.IsEnabled = !display.Compact.Attached;
+        GapNote.Text = display.Compact.Attached ? "No gap while the island is attached to the edge." : string.Empty;
         string gapName = display.Compact.OnSide ? "Gap from the side" : "Gap from the top";
         string offsetName = display.Compact.OnSide ? "Move up or down" : "Move left or right";
         GapLabel.Content = $"{gapName}: {display.Compact.TopGap.Value}";
@@ -213,7 +248,8 @@ internal partial class SettingsWindow : Window
     private void DrawDiagram()
     {
         IReadOnlyList<Surface> screens = Order(_topology);
-        IReadOnlyList<DiagramRect> rects = Arrangement.Fit(screens, Diagram.ActualWidth, Diagram.ActualHeight);
+        FitDiagram(screens);
+        IReadOnlyList<DiagramRect> rects = Arrangement.Fit(screens, Diagram.ActualWidth, Diagram.Height);
         bool hadFocus = Diagram.IsKeyboardFocusWithin;
         Diagram.Children.Clear();
         for (int i = 0; i < rects.Count; i++)
@@ -283,6 +319,16 @@ internal partial class SettingsWindow : Window
 
     private void OnDiagramSize(object sender, SizeChangedEventArgs e) => DrawDiagram();
 
+    /// <summary>In a narrow window the width decides the scale, so the height follows and leaves no empty band.</summary>
+    private void FitDiagram(IReadOnlyList<Surface> screens)
+    {
+        IReadOnlyList<DiagramRect> rects = Arrangement.Fit(screens, Diagram.ActualWidth, TallestDiagram);
+        if (rects.Count > 0)
+        {
+            Diagram.Height = Math.Clamp(Math.Ceiling(rects.Max(r => r.Y + r.Height) - rects.Min(r => r.Y)), LowestDiagram, TallestDiagram);
+        }
+    }
+
     private void OnGlobal(object sender, SelectionChangedEventArgs e)
     {
         if (!_loading)
@@ -291,7 +337,8 @@ internal partial class SettingsWindow : Window
             var theme = (IslandTheme)ThemeChoice.SelectedIndex;
             var shape = (IslandShape)ShapeChoice.SelectedIndex;
             var routing = (RoutingMode)Routing.SelectedIndex;
-            _service.Update(s => s with { DisplayMode = mode, Theme = theme, Shape = shape, Routing = routing }, prompt: true);
+            var surface = (IslandSurface)SurfaceChoice.SelectedIndex;
+            _service.Update(s => s with { DisplayMode = mode, Theme = theme, Routing = routing, Shape = shape, Surface = surface }, prompt: true);
         }
     }
 
@@ -390,6 +437,68 @@ internal partial class SettingsWindow : Window
             _service.Update(s => s with { QuickControls = enabled }, prompt: true);
         }
     }
+
+    private void OnTime(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool reminders = RemindersBox.IsChecked == true, calendar = CalendarBox.IsChecked == true;
+            _service.Update(s => s with { Reminders = reminders, Calendar = calendar }, prompt: true);
+        }
+    }
+
+    private void OnShelf(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = ShelfBox.IsChecked == true;
+            _service.Update(s => s with { Shelf = enabled }, prompt: true);
+        }
+    }
+
+    private void OnClips(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = ClipsBox.IsChecked == true;
+            ClearedNote.Text = string.Empty;
+            _service.Update(s => s with { ClipboardHistory = enabled }, prompt: true);
+        }
+    }
+
+    private void OnClearClips(object sender, RoutedEventArgs e)
+    {
+        ClearClipsRequested?.Invoke();
+        ClearedNote.Text = "Cleared. Pinned items are still there.";
+    }
+
+    private void OnCalendarKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            OnSaveCalendar(sender, e);
+        }
+    }
+
+    private async void OnSaveCalendar(object sender, RoutedEventArgs e)
+    {
+        string link = CalendarLink.Password;
+        if (string.IsNullOrWhiteSpace(link))
+        {
+            CalendarLink.Focus(); // Removing has a button of its own.
+            return;
+        }
+
+        CalendarLink.Clear(); // It works like a password, so it does not stay on the screen or in memory here.
+        if (!await SaveCalendarLink(link))
+        {
+            CalendarProblem.Text = "That isn't a secure calendar link. It has to start with https:// or webcal://.";
+            CalendarLink.Focus();
+        }
+    }
+
+    private async void OnRemoveCalendar(object sender, RoutedEventArgs e) => await SaveCalendarLink(string.Empty);
 
     private void OnShowShortcuts(object sender, RoutedEventArgs e)
     {

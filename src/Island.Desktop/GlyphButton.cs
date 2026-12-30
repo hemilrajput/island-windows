@@ -21,6 +21,10 @@ internal sealed class GlyphButton : Button
     public static readonly DependencyProperty IsOnProperty = DependencyProperty.Register(
         nameof(IsOn), typeof(bool), typeof(GlyphButton), new PropertyMetadata(false));
 
+    /// <summary>Whether an open tab has room for its name.</summary>
+    public static readonly DependencyProperty ShowsNameProperty = DependencyProperty.Register(
+        nameof(ShowsName), typeof(bool), typeof(GlyphButton), new PropertyMetadata(true));
+
     public string Glyph
     {
         get => (string)GetValue(GlyphProperty);
@@ -39,6 +43,12 @@ internal sealed class GlyphButton : Button
     {
         get => (string)GetValue(StateProperty);
         set => SetValue(StateProperty, value);
+    }
+
+    public bool ShowsName
+    {
+        get => (bool)GetValue(ShowsNameProperty);
+        set => SetValue(ShowsNameProperty, value);
     }
 
     public bool IsOn
