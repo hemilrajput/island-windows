@@ -14,9 +14,23 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
     private volatile IntegrationSettings _enabled = new();
     private LocalReceiver? _status;
     private LocalReceiver? _agents;
+    private DateTimeOffset? _lastClaude;
 
     /// <summary>A source is enabled but its receiver could not start.</summary>
     public bool HasProblem { get; private set; }
+
+    /// <summary>
+    /// Plain evidence of a working connection. Hook files are not inspected: Claude Code may use a
+    /// settings folder that Island cannot know about.
+    /// </summary>
+    public string ClaudeStatus =>
+        !_enabled.ClaudeCode ? "Claude Code: off."
+        : _agents is null ? "Claude Code: not available, because the local receiver did not start."
+        : _lastClaude is { } time ? $"Claude Code: connected. Last status at {time.ToLocalTime():t}."
+        : "Claude Code: nothing received since Island started. Run island claude to check its hooks.";
+
+    /// <summary>Raised on the dispatcher when <see cref="ClaudeStatus"/> may have changed.</summary>
+    public event Action? Received;
 
     public void Apply(IntegrationSettings enabled)
     {
@@ -78,8 +92,20 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
                 ? null
                 : SourceWindow.FindForProcess(process);
             result = await OnDispatcherAsync(() =>
-                !IsEnabled(signal.Provider) ? StatusResult.Disabled
-                : hub.Report(signal, source) ? StatusResult.Accepted : StatusResult.Busy, token).ConfigureAwait(false);
+            {
+                if (!IsEnabled(signal.Provider))
+                {
+                    return StatusResult.Disabled;
+                }
+
+                if (signal.Provider == TaskSource.ClaudeCode)
+                {
+                    _lastClaude = DateTimeOffset.Now;
+                    Received?.Invoke();
+                }
+
+                return hub.Report(signal, source) ? StatusResult.Accepted : StatusResult.Busy;
+            }, token).ConfigureAwait(false);
         }
 
         return StatusProtocol.WriteReply(new StatusReply(null, result));

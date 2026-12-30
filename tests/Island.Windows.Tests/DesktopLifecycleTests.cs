@@ -1,3 +1,6 @@
+using Island.Windows.Ipc;
+using Island.Core.Protocol;
+using Island.Core.Agents;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -221,6 +224,40 @@ public class DesktopLifecycleTests
         Assert.False(other.Register(1, chord));
         Assert.True(owner.Register(1, null));
         Assert.True(other.Register(1, chord));
+    });
+
+    [Fact]
+    public void Claude_status_reflects_received_signals_only_while_enabled() => OnDispatcher(() =>
+    {
+        string prefix = "Test" + Guid.NewGuid().ToString("N");
+        using var hub = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
+        using var service = new IntegrationService(hub, Dispatcher.CurrentDispatcher, prefix);
+        Assert.Contains("off", service.ClaudeStatus);
+        service.Apply(new Island.Core.Settings.IntegrationSettings { ClaudeCode = true });
+        Assert.False(service.HasProblem);
+        Assert.Contains("nothing received", service.ClaudeStatus);
+
+        int raised = 0;
+        service.Received += () => raised++;
+        Assert.Equal(StatusResult.Disabled, Send(TaskSource.Codex));
+        Assert.Contains("nothing received", service.ClaudeStatus);
+        Assert.Equal(StatusResult.Accepted, Send(TaskSource.ClaudeCode));
+        Assert.Contains("connected", service.ClaudeStatus);
+        Assert.Equal(1, raised);
+        Assert.Single(hub.Snapshot.Items);
+
+        service.Apply(new Island.Core.Settings.IntegrationSettings());
+        Assert.Contains("off", service.ClaudeStatus);
+
+        StatusResult? Send(TaskSource provider)
+        {
+            byte[] payload = AgentProtocol.Write(new AgentSignal(provider, AgentProtocol.Key("s"), null, AgentEvent.Started));
+            Task<byte[]?> sending = Task.Run(() => LocalSender.SendAsync(prefix + "Agent", payload));
+            var frame = new DispatcherFrame();
+            _ = sending.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+            Dispatcher.PushFrame(frame);
+            return sending.Result is { } reply ? StatusProtocol.ReadReply(reply)?.Result : null;
+        }
     });
 
     [Fact]

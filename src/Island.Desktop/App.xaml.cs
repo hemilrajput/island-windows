@@ -66,6 +66,7 @@ public partial class App : Application
         _settings = new SettingsService(new SettingsStore(SettingsStore.DefaultDirectory), Dispatcher);
         _tasks = new TaskHub(TimeProvider.System, Dispatcher);
         _integrations = new IntegrationService(_tasks, Dispatcher);
+        _integrations.Received += () => _settingsWindow?.ShowClaudeStatus(_integrations.ClaudeStatus);
         _windows = new WindowCoordinator(_tasks);
         _badges = new IdentifyBadges();
         _displays = new DisplayRegistry(new DisplayProbe(), Dispatcher, TimeProvider.System);
@@ -411,6 +412,7 @@ public partial class App : Application
 
     private void UpdateSettingsWindow()
     {
+        _settingsWindow?.ShowClaudeStatus(_integrations!.ClaudeStatus);
         string?[] notices =
         [
             _settings!.SaveFailed ? "Your latest changes could not be saved and will be lost when Island closes." : null,

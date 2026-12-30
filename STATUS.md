@@ -27,7 +27,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-19 Provider correlation | Done with fixtures. |
 | I-20 Codex | Parser and fixtures only. Disabled in the app: no installed version has been verified. |
 | I-21 Claude Code | Connected with approval and run in six real one-shot sessions. A real permission prompt, tool denial, interrupt and API failure are not tested. |
-| I-22 Adapter controls | `island claude` previews, connects and disconnects. No version check yet, and Settings shows on/off but not connection status. |
+| I-22 Adapter controls | `island claude` previews, connects and disconnects. No version check yet, Settings shows when Claude Code last reported since Island started, not whether its hooks are installed. |
 | I-23 onwards | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
@@ -35,7 +35,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 186 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 37 passed. None skipped.
+- `Island.Core.Tests`: 186 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 38 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -44,6 +44,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 - Receiver tests: 100 concurrent senders, 8 stalled clients, oversized frames, a pipe name already taken, an attempt to add a second server, and access rules limited to this logon.
 - Real executable, M4 scripted run with fabricated input: a failing and a passing wrapped command, then an agent turn that waited and finished. One banner each, no focus taken. The wrapper kept exit code 3 and its output. Hook calls printed nothing and took 68-98 ms. Island owned no network sockets, and no task data reached its settings folder.
 - Real Claude Code sessions: one with Island closed and five with it open. All exited with code 0. Each of the five showed a banner, and in the four timed runs it came within 0.6 s of the first `Stop` event. Connecting kept every other setting and made a matching backup.
+- The user reported both screens working in normal use on 30 December 2026. No individual manual check was itemised.
 
 ## Tested adapters
 

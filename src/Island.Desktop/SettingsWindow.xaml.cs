@@ -80,6 +80,9 @@ internal partial class SettingsWindow : Window
         DrawDiagram();
     }
 
+    /// <summary>Kept apart from Update so frequent reports do not reset what the user is editing.</summary>
+    public void ShowClaudeStatus(string text) => ClaudeStatus.Text = text;
+
     private void ShowDisplay(IslandSettings settings)
     {
         Surface? screen = Selected;
