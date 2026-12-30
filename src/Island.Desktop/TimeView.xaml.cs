@@ -40,10 +40,19 @@ internal partial class TimeView : UserControl
         _digits = new Ticker(this, () => _time is { IsTimerOver: false, Timer: { } timer } ? timer.NextChangeAt(_time.Now) : null, ShowDigits);
         _words = new Ticker(this, NextWords, ShowWords);
         IsVisibleChanged += (_, _) => _limit = FirstRows;
+        Form.Grown += () => Grown?.Invoke();
+        Form.Finished += () =>
+        {
+            NewButton.Visibility = Visibility.Visible;
+            ShowWords();
+            WritingFinished?.Invoke();
+        };
     }
 
-    /// <summary>The card cannot take the keyboard, so writing one needs a window.</summary>
-    public event Action? ReminderRequested;
+    /// <summary>Someone wants to write a reminder, so the card needs the keyboard.</summary>
+    public event Action? WritingRequested;
+
+    public event Action? WritingFinished;
 
     /// <summary>More rows are shown, so the card may need more room.</summary>
     public event Action? Grown;
@@ -73,7 +82,13 @@ internal partial class TimeView : UserControl
     /// <summary>Call only while the page is open.</summary>
     public void Update(TimeHub time, CalendarHub calendar, PrivacyLevel privacy)
     {
-        (_time, _calendar, _details) = (time, calendar, privacy == PrivacyLevel.Details);
+        bool details = privacy == PrivacyLevel.Details;
+        if (details != _details || !time.IsEnabled)
+        {
+            PutFormAway(); // Others may see this display now.
+        }
+
+        (_time, _calendar, _details) = (time, calendar, details);
         ReminderPart.Visibility = Show(time.IsEnabled);
         Idle.Visibility = Show(time.Timer is null);
         Running.Visibility = Show(time.Timer is not null && !time.IsTimerOver);
@@ -98,6 +113,7 @@ internal partial class TimeView : UserControl
     /// <summary>Nothing personal stays behind when the page is left.</summary>
     public void Clear()
     {
+        PutFormAway();
         _time = null;
         _calendar = null;
         _details = false;
@@ -105,6 +121,16 @@ internal partial class TimeView : UserControl
         ClearEvents();
         _digits.Restart();
         _words.Restart();
+    }
+
+    private void PutFormAway()
+    {
+        if (Form.IsOpen)
+        {
+            Form.PutAway();
+            NewButton.Visibility = Visibility.Visible;
+            WritingFinished?.Invoke();
+        }
     }
 
     private void ShowDigits()
@@ -141,7 +167,7 @@ internal partial class TimeView : UserControl
         string more = due > 0 ? "more " : string.Empty;
         NoReminders.Text = counted ? $"{later} {more}{(later == 1 ? "reminder" : "reminders")}" : "Nothing to remind you of.";
         NoReminders.Margin = new Thickness(0, due > 0 ? 8 : 2, 0, 0);
-        NoReminders.Visibility = Show(counted || all.Length == 0);
+        NoReminders.Visibility = Show(counted || (all.Length == 0 && !Form.IsOpen));
     }
 
     private void ShowCalendar(TimeHub time)
@@ -250,7 +276,18 @@ internal partial class TimeView : UserControl
 
     private void OnStop(object sender, RoutedEventArgs e) => _time?.StopTimer();
 
-    private void OnNew(object sender, RoutedEventArgs e) => ReminderRequested?.Invoke();
+    private void OnNew(object sender, RoutedEventArgs e)
+    {
+        if (_time is not null)
+        {
+            NewButton.Visibility = Visibility.Hidden; // Its line keeps the height.
+            Form.Open(_time, _details);
+            ShowWords();
+            Grown?.Invoke();
+            WritingRequested?.Invoke();
+            Form.WhatInput.Focus();
+        }
+    }
 
     private void OnMore(object sender, RoutedEventArgs e)
     {

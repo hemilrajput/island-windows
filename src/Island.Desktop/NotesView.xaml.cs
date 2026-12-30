@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 using Island.Core.Notes;
 
 namespace Island.Desktop;
@@ -13,25 +15,46 @@ internal partial class NotesView : UserControl
     private const int FirstRows = 4, MoreRows = 10; // With a short note the page needs no scrolling.
 
     private readonly ObservableCollection<ToDoRow> _rows = [];
+    private readonly DispatcherTimer _save;
     private NotesHub? _hub;
     private int _limit = FirstRows;
+    private string _draft = string.Empty; // Something to do that was not added yet, while the page is closed.
+    private bool _filling;
 
     public NotesView()
     {
         InitializeComponent();
         List.ItemsSource = _rows;
         IsVisibleChanged += (_, _) => _limit = FirstRows;
+        _save = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(600) };
+        _save.Tick += (_, _) => Keep();
+        NoteInput.LostKeyboardFocus += (_, _) => Keep();
+        NoteBox.SizeChanged += (_, _) => Grown?.Invoke();
+        AddInput.TextChanged += (_, _) => Say(string.Empty);
+        AddInput.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                Add();
+            }
+        };
     }
 
-    /// <summary>The card cannot take the keyboard, so writing needs a window.</summary>
-    public event Action? WriteRequested;
+    /// <summary>Someone wants to write, so the card needs the keyboard.</summary>
+    public event Action? WritingRequested;
 
-    /// <summary>More rows are shown, so the card may need more room.</summary>
+    /// <summary>There is more to show, so the card may need more room.</summary>
     public event Action? Grown;
 
     /// <summary>Call only while the page is open.</summary>
     public void Update(NotesHub hub)
     {
+        if (_hub is null)
+        {
+            AddInput.Text = _draft;
+        }
+
         _hub = hub;
         NoteBook book = hub.Book;
         ToDo[] all = [.. book.Arranged], shown = [.. all.Take(_limit)];
@@ -40,26 +63,114 @@ internal partial class NotesView : UserControl
         MoreButton.Visibility = Show(all.Length > shown.Length);
         MoreButton.Content = $"Show {Math.Min(all.Length - shown.Length, MoreRows)} more";
         ClearButton.Visibility = Show(all.Any(i => i.IsDone));
-        AddButton.IsEnabled = !book.IsFull;
-        NothingText.Visibility = Show(all.Length == 0);
-        string note = book.Note.Trim();
-        NoteText.Text = note;
-        NoteBox.Visibility = Show(note.Length > 0);
-        NoNote.Visibility = Show(note.Length == 0);
-        EditButton.Content = note.Length == 0 ? "Write" : "Edit";
-        AutomationProperties.SetName(EditButton, note.Length == 0 ? "Write a note" : "Edit note");
+        if (!_save.IsEnabled && !NoteInput.IsKeyboardFocusWithin) // Never under the hands of someone who types.
+        {
+            Fill(book.Note);
+        }
+
         Problem.Visibility = Show(hub.HasProblem);
     }
 
-    /// <summary>Nothing private stays behind when the page is left.</summary>
+    /// <summary>Nothing private stays behind when the page is left. The last words of the note are saved.</summary>
     public void Clear()
     {
+        if (_hub is null)
+        {
+            return;
+        }
+
+        Keep();
+        if (_hub is null)
+        {
+            return; // Saving told the card, which left the page already.
+        }
+
         _hub = null;
         _rows.Clear();
-        NoteText.Text = string.Empty;
+        _draft = AddInput.Text;
+        AddInput.Text = string.Empty;
+        Fill(string.Empty);
+        foreach (TextBox box in new[] { AddInput, NoteInput })
+        {
+            box.IsUndoEnabled = false; // Forgets what could be brought back.
+            box.IsUndoEnabled = true;
+        }
     }
 
-    private void OnWrite(object sender, RoutedEventArgs e) => WriteRequested?.Invoke();
+    /// <summary>Saves what was typed since the last time.</summary>
+    public void Keep()
+    {
+        if (_save.IsEnabled)
+        {
+            _save.Stop();
+            _hub?.Write(NoteInput.Text);
+        }
+    }
+
+    private void Fill(string note)
+    {
+        string text = note.ReplaceLineEndings();
+        if (NoteInput.Text != text)
+        {
+            _filling = true; // Not typing.
+            NoteInput.Text = text;
+            _filling = false;
+        }
+    }
+
+    private void OnNote(object sender, TextChangedEventArgs e)
+    {
+        if (!_filling && _hub is not null)
+        {
+            _save.Stop();
+            _save.Start();
+        }
+    }
+
+    private void OnAdd(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(AddInput.Text))
+        {
+            WritingRequested?.Invoke();
+            AddInput.Focus();
+        }
+        else
+        {
+            Add();
+        }
+    }
+
+    private void Add()
+    {
+        if (_hub is not { } hub)
+        {
+            return;
+        }
+
+        if (hub.Add(AddInput.Text))
+        {
+            AddInput.Clear(); // Ready for the next one.
+            Grown?.Invoke();
+        }
+        else if (hub.Book.IsFull)
+        {
+            Say($"The list is full with {NoteBook.Maximum}. Remove something first.");
+        }
+    }
+
+    private void Say(string words)
+    {
+        if (Message.Text != words)
+        {
+            Message.Text = words;
+            Message.Visibility = Show(words.Length > 0);
+            Grown?.Invoke();
+            if (words.Length > 0)
+            {
+                IslandWindow.Announce(Message);
+            }
+        }
+    }
 
     private void OnClear(object sender, RoutedEventArgs e) => _hub?.ClearDone();
 

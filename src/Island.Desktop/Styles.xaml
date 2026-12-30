@@ -1187,6 +1187,76 @@
         <Setter Property="Background" Value="{DynamicResource Island.Tile}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Island.TileEdge}" />
     </Style>
+    <!-- Text on the card can be written right where it stands. The block shows where the keyboard is. -->
+    <Style x:Key="Island.Field" TargetType="Border" BasedOn="{StaticResource Island.Block}">
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource Island.EdgeHover}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource Island.Active}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- Tag is what stands there while nothing is written. -->
+    <Style x:Key="Island.PlainText" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource Island.Text}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource Island.Text}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource Island.Active}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid Background="{TemplateBinding Background}">
+                        <TextBlock x:Name="Empty" Text="{TemplateBinding Tag}" Visibility="Collapsed" IsHitTestVisible="False" Margin="2,0" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Foreground="{DynamicResource Island.Secondary}" />
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Empty" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="AcceptsReturn" Value="True">
+                            <Setter TargetName="PART_ContentHost" Property="VerticalAlignment" Value="Stretch" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- One of a few choices. A tick says it too, not only the colour. -->
+    <Style x:Key="Island.Choice" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource Island.Text}" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Box" MinHeight="26" CornerRadius="13" Padding="10,0,10,1" BorderThickness="1" Background="{DynamicResource Island.Fill}" BorderBrush="{DynamicResource Island.TileEdge}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Margin="0,1,5,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                       Foreground="{DynamicResource Island.Active}" />
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Island.EdgeHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Island.Active}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <!-- A row that can be dragged. -->
     <Style x:Key="Island.RowTile" TargetType="Border" BasedOn="{StaticResource Island.Block}">
         <Setter Property="Height" Value="48" />

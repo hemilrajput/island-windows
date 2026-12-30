@@ -57,7 +57,7 @@ public partial class ShortcutTests
         Assert.False(window.Record(tasks)); // Nothing is recording, so the action runs.
         Click(window.PresentationShortcut.Record);
         Assert.True(window.Record(tasks));
-        Assert.Contains("Open Tasks", window.PresentationShortcut.Message.Text);
+        Assert.Contains("Open the island", window.PresentationShortcut.Message.Text);
         Assert.True(window.PresentationShortcut.IsRecording);
 
         Click(window.TasksShortcut.Record); // Moves the keyboard, so the first one stops.

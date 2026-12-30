@@ -39,7 +39,6 @@ public partial class App : Application
     private AdBlocker? _blocker;
     private WebDoor? _players, _sitesDoor; // Two, so that opening a website does not stop the music.
     private SitesHub? _sites;
-    private ReminderWindow? _reminderWindow;
     private Topology _topology = Topology.Empty;
     private TaskHub? _tasks;
     private IntegrationService? _integrations;
@@ -59,7 +58,6 @@ public partial class App : Application
     private LyricsHub? _lyrics;
     private WeatherHub? _weather;
     private NotesHub? _notes;
-    private NotesWindow? _notesWindow;
     private ClaudeHub? _claude;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
@@ -190,8 +188,6 @@ public partial class App : Application
             _windows.CollapseAll();
             ShowSettingsFor(surface);
         };
-        _windows.ReminderRequested += OpenReminder;
-        _windows.NotesRequested += OpenNotes;
         _windows.SongNamesRequested += () => _settings!.Update(s => s with { SongsEverywhere = true });
         _windows.PlayerRequested += (surface, site) => (site.Kind is null ? _sitesDoor! : _players!).Open(surface, site);
         _windows.CaptureRequested += (surface, kind) =>
@@ -212,11 +208,6 @@ public partial class App : Application
             UpdateTaskWindow();
             _players!.Check(_topology);
             _sitesDoor!.Check(_topology);
-            if (_topology.Screens.Any(s => s.IsClone))
-            {
-                _notesWindow?.Close(); // Others may be watching. What was written is saved.
-            }
-
             ReleaseHeldAlerts();
             _ = _wallpaper.RefreshAsync(); // Each display can have its own picture.
         };
@@ -327,8 +318,6 @@ public partial class App : Application
         _recording?.Dispose(); // Waits until the file is complete.
         _windows?.Dispose();
         _taskWindow?.Close();
-        _reminderWindow?.Close();
-        _notesWindow?.Close();
         _players?.End();
         _sitesDoor?.End();
         _settingsWindow?.Close();
@@ -353,8 +342,6 @@ public partial class App : Application
         if (settings.PresentationHidden)
         {
             _taskWindow?.Close();
-            _reminderWindow?.Close();
-            _notesWindow?.Close();
             ConcealWeb();
             ClearAlerts();
         }
@@ -386,7 +373,7 @@ public partial class App : Application
         _time!.Apply(settings.Reminders);
         if (!settings.Notes)
         {
-            _notesWindow?.Close(); // Before the notes are switched off, so the last words are saved.
+            _windows?.StopWriting(); // Before the notes are switched off, so the last words are saved.
         }
 
         _notes!.Apply(settings.Notes);
@@ -645,8 +632,6 @@ public partial class App : Application
             _capture!.Close();
             _recording!.Stop();
             _taskWindow?.Close();
-            _reminderWindow?.Close();
-            _notesWindow?.Close();
             ConcealWeb();
             ClearAlerts();
         }
@@ -662,7 +647,7 @@ public partial class App : Application
 
         if (action == ShortcutAction.Tasks)
         {
-            OpenTasks(null);
+            OpenCard();
         }
         else if (action == ShortcutAction.Presentation)
         {
@@ -721,7 +706,7 @@ public partial class App : Application
             ? [new TrayMenuItem(MenuRecord, recording ? "Stop recording" : "Record this display")] : [];
         int choice = _shell!.ShowMenu(
             [
-                new TrayMenuItem(MenuTasks, "Tasks"),
+                new TrayMenuItem(MenuTasks, "Open island"),
                 .. record,
                 new TrayMenuItem(MenuSettings, "Settings"),
                 new TrayMenuItem(MenuIdentify, "Identify displays"),
@@ -734,7 +719,7 @@ public partial class App : Application
         switch (choice)
         {
             case MenuTasks:
-                OpenTasks(null);
+                OpenCard();
                 break;
             case MenuRecord:
                 RecordPointed();
@@ -772,20 +757,34 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Null chooses the display the user is working on.</summary>
-    private void OpenTasks(Surface? screen)
+    /// <summary>
+    /// Opens the card for the keyboard on the display the user is working on, or closes it again. Where there is no card,
+    /// the Tasks window takes its place.
+    /// </summary>
+    private void OpenCard()
     {
         if (!_windows!.IsVisible)
         {
             return;
         }
 
-        screen ??= ScreenChooser.ForegroundFirst(
+        Surface? screen = ScreenChooser.ForegroundFirst(
             _topology.Screens.Where(s => DisplayPolicy.Resolve(s, _settings!.Current).Enabled),
             FindSurface(_observer!.GetForegroundMonitor()), FindSurface(DesktopObserver.GetPointerMonitor()));
         if (screen is null)
         {
             ShowSettings();
+        }
+        else if (!_windows.ToggleForKeyboard(screen.Id))
+        {
+            OpenTasks(screen);
+        }
+    }
+
+    private void OpenTasks(Surface screen)
+    {
+        if (!_windows!.IsVisible)
+        {
             return;
         }
 
@@ -807,32 +806,6 @@ public partial class App : Application
             && DisplayPolicy.Resolve(screen, _settings!.Current).Privacy == PrivacyLevel.Details;
         _taskWindow.Open(screen, allowDetails);
         UpdateTaskWindow();
-    }
-
-    private void OpenReminder(Surface screen)
-    {
-        _windows!.CollapseAll();
-        if (_reminderWindow is null)
-        {
-            _reminderWindow = new ReminderWindow(_time!);
-            Theme.FollowTitleBar(_reminderWindow);
-            _reminderWindow.Closed += (_, _) => _reminderWindow = null;
-        }
-
-        _reminderWindow.Open(screen);
-    }
-
-    private void OpenNotes(Surface screen)
-    {
-        _windows!.CollapseAll();
-        if (_notesWindow is null)
-        {
-            _notesWindow = new NotesWindow(_notes!);
-            Theme.FollowTitleBar(_notesWindow);
-            _notesWindow.Closed += (_, _) => _notesWindow = null;
-        }
-
-        _notesWindow.Open(screen);
     }
 
     /// <summary>Where a website goes, or null while this display may not show it. Music only shows what someone listens to.</summary>

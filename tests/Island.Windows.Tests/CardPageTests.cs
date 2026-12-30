@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -427,7 +428,7 @@ public class CardPageTests
         return string.Join('|', Find(window).Prepend(window).SelectMany(e => new[]
         {
             AutomationProperties.GetName(e), AutomationProperties.GetHelpText(e), AutomationProperties.GetItemStatus(e),
-            (e as TextBlock)?.Text, (e as FrameworkElement)?.ToolTip?.ToString(), (e as ContentControl)?.Content as string, (e as Window)?.Title,
+            (e as TextBlock)?.Text, (e as TextBox)?.Text, (e as FrameworkElement)?.ToolTip?.ToString(), (e as ContentControl)?.Content as string, (e as Window)?.Title,
         }));
     }
 
@@ -452,6 +453,8 @@ public class CardPageTests
         cover.Freeze();
         return cover;
     }
+
+    internal static void Enter(TextBox box) => box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, Environment.TickCount, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
     internal static void Report(TaskHub tasks, string project, TaskState state)
     {
@@ -501,6 +504,7 @@ public class CardPageTests
 
         public Desk(int width = 1920, bool styled = false, IslandShape shape = IslandShape.Floating, LyricsHub? lyrics = null, WeatherHub? weather = null)
         {
+            IslandHost.KeyboardAccess = (_ => 0, (_, _) => { }); // A test never takes the keyboard from anyone.
             Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
             Tasks = new TaskHub(TimeProvider.System, dispatcher);
             Controls = new ControlsHub(new ControlSources(() => new Volume(), _ => new Level(), () => new Radio(), () => new Plans(Plan)), dispatcher);

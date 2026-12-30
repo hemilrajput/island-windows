@@ -4,7 +4,7 @@ using Island.Core.Geometry;
 
 namespace Island.Windows.Windowing;
 
-/// <summary>Native placement for overlay HWNDs. Never activates the window. Call on its owning thread.</summary>
+/// <summary>Native placement for overlay HWNDs. Only <see cref="TakeKeyboard"/> activates a window. Call on its owning thread.</summary>
 public static unsafe partial class OverlayWindow
 {
     public const int WmMouseActivate = 0x0021;
@@ -28,6 +28,34 @@ public static unsafe partial class OverlayWindow
         }
     }
 
+    /// <summary>
+    /// A passive window takes the keyboard only while someone types in it. Pass false to make it passive again.
+    /// </summary>
+    public static void AllowKeyboard(nint hwnd, bool allowed)
+    {
+        long before = GetWindowLongPtr(hwnd, GwlExStyle);
+        SetStyle(hwnd, allowed ? before & ~WsExNoActivate : before | WsExNoActivate);
+    }
+
+    public static bool AllowsKeyboard(nint hwnd) => (GetWindowLongPtr(hwnd, GwlExStyle) & WsExNoActivate) == 0;
+
+    /// <summary>Returns the window that had the keyboard, zero for none, or null when Windows refuses.</summary>
+    public static nint? TakeKeyboard(nint hwnd)
+    {
+        nint before = GetForegroundWindow();
+        _ = SetForegroundWindow(hwnd);
+        return GetForegroundWindow() == hwnd ? before == hwnd ? 0 : before : null;
+    }
+
+    /// <summary>Back to the window that had it, unless the user went on to another one or it is gone.</summary>
+    public static void GiveKeyboard(nint from, nint to)
+    {
+        if (GetForegroundWindow() == from)
+        {
+            _ = SetForegroundWindow(to != 0 && IsWindowVisible(to) && !IsIconic(to) ? to : GetShellWindow());
+        }
+    }
+
     /// <summary>Above every other window, also those that always stay on top.</summary>
     public static void PutOnTop(nint hwnd) =>
         Check(SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
@@ -35,11 +63,12 @@ public static unsafe partial class OverlayWindow
     /// <summary>The pointer never sees the window, so clicks reach the app below. Only for a window with transparency.</summary>
     public static void PassClicksThrough(nint hwnd) => AddStyle(hwnd, WsExTransparent);
 
-    private static void AddStyle(nint hwnd, long style)
+    private static void AddStyle(nint hwnd, long style) => SetStyle(hwnd, GetWindowLongPtr(hwnd, GwlExStyle) | style);
+
+    private static void SetStyle(nint hwnd, long style)
     {
-        long before = GetWindowLongPtr(hwnd, GwlExStyle);
         Marshal.SetLastPInvokeError(0);
-        if (SetWindowLongPtr(hwnd, GwlExStyle, (nint)(before | style)) == 0)
+        if (SetWindowLongPtr(hwnd, GwlExStyle, (nint)style) == 0)
         {
             int error = Marshal.GetLastPInvokeError();
             if (error != 0)
@@ -238,12 +267,15 @@ public static unsafe partial class OverlayWindow
         return GetWindowRect(hwnd, &rect) ? rect : null;
     }
 
-    /// <summary>Screen bounds of the clipped shape, or of the whole window when it is not clipped.</summary>
+    /// <summary>
+    /// Screen bounds of the clipped shape, or of the whole window when it is not clipped. Asks twice before saying so,
+    /// because on a busy PC Windows sometimes fails to answer once.
+    /// </summary>
     public static PixelRect? GetVisibleBounds(nint hwnd)
     {
         PixelRect box;
         return GetBounds(hwnd) is not { } window ? null
-            : GetWindowRgnBox(hwnd, &box) == 0 ? window
+            : GetWindowRgnBox(hwnd, &box) == 0 && GetWindowRgnBox(hwnd, &box) == 0 ? window
             : new PixelRect(
                 window.Left + box.Left, window.Top + box.Top, window.Left + box.Right, window.Top + box.Bottom);
     }
@@ -265,6 +297,20 @@ public static unsafe partial class OverlayWindow
             throw new Win32Exception(Marshal.GetLastPInvokeError());
         }
     }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetShellWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsIconic(nint hwnd);
 
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     private static partial nint GetWindowLongPtr(nint hwnd, int index);

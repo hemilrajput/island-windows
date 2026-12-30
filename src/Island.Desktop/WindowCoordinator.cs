@@ -35,12 +35,6 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     /// <summary>Someone wants to see project names on this display.</summary>
     public event Action<Surface>? PrivacyRequested;
 
-    /// <summary>Someone wants to write a reminder on this display.</summary>
-    public event Action<Surface>? ReminderRequested;
-
-    /// <summary>Someone wants to write in the notes, from this display.</summary>
-    public event Action<Surface>? NotesRequested;
-
     /// <summary>Someone wants a music website on this display.</summary>
     public event Action<Surface, PlayerSite>? PlayerRequested;
 
@@ -265,6 +259,47 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 
     public void CollapseAll() => Collapse(_expanded);
 
+    /// <summary>
+    /// Opens the card of this display with the keyboard on it, or closes it when it has the keyboard already. False where
+    /// no card can be shown.
+    /// </summary>
+    public bool ToggleForKeyboard(SurfaceId surface)
+    {
+        if (!_hosts.TryGetValue(surface, out IslandHost? host) || !IsShown(host))
+        {
+            return false;
+        }
+
+        if (_expanded == host && host.HasKeyboard)
+        {
+            Collapse(host);
+            return true;
+        }
+
+        if (_expanded != host)
+        {
+            Collapse(_expanded);
+            if (!host.TrySetExpanded(true))
+            {
+                return false;
+            }
+
+            _expanded = host;
+        }
+
+        Guard(host, host.TakeKeyboard);
+        return true;
+    }
+
+    /// <summary>Saves what someone types in a card, before the feature behind it is switched off.</summary>
+    public void StopWriting()
+    {
+        foreach (IslandHost host in _hosts.Values.ToArray())
+        {
+            Guard(host, () => host.StopWriting(giveBack: true));
+        }
+    }
+
     public void Dispose()
     {
         _widgets?.Dispose();
@@ -323,8 +358,6 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             };
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
             host.PrivacyRequested += h => PrivacyRequested?.Invoke(h.Surface);
-            host.ReminderRequested += surface => ReminderRequested?.Invoke(surface);
-            host.NotesRequested += surface => NotesRequested?.Invoke(surface);
             host.PlayerRequested += (surface, site) => PlayerRequested?.Invoke(surface, site);
             host.SongNamesRequested += () => SongNamesRequested?.Invoke();
             host.RecordingRequested += surface => RecordingRequested?.Invoke(surface);

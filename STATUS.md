@@ -194,7 +194,15 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - A row that works has a light along its edge, and a soft light follows the pointer over the edges of the blocks.
 - Displays that hide names show when something worked but not in which project, and nothing from the calendar or the reminders except their number. Mirrored and unconfirmed displays show nothing about tasks on the ring.
 - Tests: the place of every mark in two time zones, what lies outside the ring, the mark under the pointer, a pull that goes too far in either direction, letting go and giving up, what each kind of display says, squares beside and below the day, water that settles, numbers above or under it, and lights that stop when hidden or when animation is off. Pictures with made-up content were reviewed in dark, light and high contrast at 460 and 280.
+- Cost with a song playing, a task working and the card open, drawn by a debug build off the screen for 6 seconds: 7% of one core once settled, and below 1% with animation off.
 - Not run: pulling by hand in the running app, Narrator on the clock face, and a real high contrast theme.
+
+## Writing on the card
+
+- To-dos, the note and new reminders are written on the card. The two windows for that are gone. The shortcut `Ctrl+Alt+I` and **Open island** in the tray menu open the card for the keyboard instead of the Tasks window, which remains for the fixed task strip and displays without room for a card.
+- The island can be activated only while someone writes or opened it that way. The rules are in [UX_SPEC.md](UX_SPEC.md) under "Keyboard and focus".
+- Tests replace the two calls that move the keyboard, so they never take it from anyone. They cover a click into a text and any other click, the pointer leaving, Escape, going to another text and to another window, a refusal by Windows, lock, mirroring, the shortcut on two displays, unsaved words, and a growing note. Pictures with made-up content were reviewed in dark, light and high contrast at 460 and 280.
+- Not run: typing on a real keyboard into the running app, giving the keyboard back to a real window, input methods for other scripts, Narrator, 150%.
 
 ## Agent timelines
 
@@ -223,9 +231,9 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 
 ## Notes
 
-- A page with a to-do list and a note, and one window to write both. Settings: `notes`.
-- Tests: order, limits and cleaning of texts, the file at its largest, damaged files refused and set aside, nothing private in the file or on a counts-only display, saving while typing and on closing, eight tabs on the widest and narrowest card. Pictures were reviewed at 460 and 280 DIPs, and of the window.
-- Not run: writing in the running app, the window at 150% and 200% text, Narrator.
+- A page with a to-do list and a note. Settings: `notes`.
+- Tests: order, limits and cleaning of texts, the file at its largest, damaged files refused and set aside, nothing private in the file or on a counts-only display, saving while typing and on closing, eight tabs on the widest and narrowest card. Pictures were reviewed at 460 and 280 DIPs.
+- Not run: see "Writing on the card".
 
 ## Weather and world clocks
 

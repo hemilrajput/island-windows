@@ -227,7 +227,7 @@
                     <Border Style="{DynamicResource Island.Block}">
                         <StackPanel>
                             <Border Style="{DynamicResource Island.FirstRow}">
-                                <local:ShortcutBox x:Name="TasksShortcut" Title="Open Tasks" />
+                                <local:ShortcutBox x:Name="TasksShortcut" Title="Open the island" />
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
                                 <local:ShortcutBox x:Name="PresentationShortcut" Title="Hide or show all islands" />
@@ -613,7 +613,7 @@
                                         </ComboBox>
                                     </local:SettingRow>
                                     <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                               Text="Float or attach the island to open its pages on hover. The fixed strip shows task counts only. Select Tasks to open the shared window." />
+                                               Text="Float or attach the island to open its pages on hover. The fixed strip shows task counts only, and its Tasks button opens a window." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">

@@ -2,8 +2,11 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Island.Core.Alerts;
 using Island.Core.Audio;
 using Island.Core.Capture;
@@ -76,11 +79,76 @@ internal partial class IslandWindow : Window
         }
 
         Shine.Follow(Card);
+        Card.PreviewMouseDown += (_, e) =>
+        {
+            if (IsText(e.OriginalSource))
+            {
+                WritingRequested?.Invoke(); // Before the text box asks for the keyboard.
+            }
+        };
+        Card.PreviewMouseUp += (_, _) => CheckWriting();
+        Card.LostKeyboardFocus += (_, _) => CheckWriting();
+        Notes.WritingRequested += () => WritingRequested?.Invoke();
+        Time.WritingRequested += () => WritingRequested?.Invoke();
+        Time.WritingFinished += () => WritingFinished?.Invoke();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && IsExpanded)
+            {
+                e.Handled = true;
+                EscapePressed?.Invoke();
+            }
+        };
         Home.PageRequested += page => PageRequested?.Invoke(page);
         Home.SettingsRequested += () => SettingsRequested?.Invoke();
         Clips.CaptureRequested += () => CaptureRequested?.Invoke(CaptureKind.Picture);
         Controls.CaptureRequested += kind => CaptureRequested?.Invoke(kind);
         Controls.RecordingRequested += () => RecordingRequested?.Invoke();
+    }
+
+    /// <summary>Someone clicked into a text, so the card needs the keyboard.</summary>
+    public event Action? WritingRequested;
+
+    /// <summary>The text no longer has the keyboard, but the card still does.</summary>
+    public event Action? WritingFinished;
+
+    public event Action? EscapePressed;
+
+    /// <summary>For someone who opened the card with the keyboard.</summary>
+    public void FocusFirst() => Card.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+
+    /// <summary>Saves what was typed and lets go of the keyboard.</summary>
+    public void StopWriting()
+    {
+        Notes.Keep();
+        if (IsKeyboardFocusWithin)
+        {
+            Keyboard.ClearFocus();
+        }
+
+        FocusManager.SetFocusedElement(this, null); // Otherwise it would come back with the next click.
+    }
+
+    /// <summary>After a click on something else the text is finished. Not before the click is over, so it still counts.</summary>
+    private void CheckWriting() => Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+    {
+        if (Mouse.LeftButton == MouseButtonState.Released && !IsText(Keyboard.FocusedElement))
+        {
+            WritingFinished?.Invoke();
+        }
+    });
+
+    private static bool IsText(object? source)
+    {
+        for (var at = source as DependencyObject; at is not null and not Window; at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at))
+        {
+            if (at is TextBoxBase)
+            {
+                return true;
+            }
+        }
+
+        return source is System.Windows.Controls.ContextMenu or MenuItem; // Of a text box.
     }
 
     public event Action<CaptureKind>? CaptureRequested;

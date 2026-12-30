@@ -42,10 +42,12 @@
                 </Grid>
             </Border>
             <DockPanel Margin="0,10,0,4">
-                <Button x:Name="NewButton" DockPanel.Dock="Right" Content="New reminder" Style="{DynamicResource Island.SmallQuietButton}" Margin="0,0,-10,0" Click="OnNew" />
+                <Button x:Name="NewButton" DockPanel.Dock="Right" Content="&#xE710;" Style="{DynamicResource Island.IconButton}" FontSize="14" Height="28" Margin="0,0,-4,0" ToolTip="New reminder"
+                        AutomationProperties.Name="New reminder" Click="OnNew" />
                 <TextBlock x:Name="ReminderHeading" Text="Reminders" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}"
                            AutomationProperties.HeadingLevel="Level2" />
             </DockPanel>
+            <local:ReminderForm x:Name="Form" Margin="0,0,0,6" />
             <!-- Each row has its gap below, and the list hides the last one. -->
             <ItemsControl x:Name="List" Focusable="False" Margin="0,0,0,-6">
                 <ItemsControl.ItemTemplate>

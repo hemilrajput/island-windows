@@ -42,8 +42,13 @@ internal sealed class IslandHost : IDisposable
     private int _controlsHeight; // From last time, because some controls answer late.
     private bool _filesOver; // Windows reports no ordinary pointer moves during a drag.
     private bool _wantsShelf; // The next card opens there.
+    private Writing? _writing; // While the card has the keyboard.
     private bool _disposed;
     private (PixelRect Shape, int Dpi, int Radius, ScreenEdge Touches)? _clip; // Relative to the window.
+
+    /// <param name="Before">Who had the keyboard.</param>
+    /// <param name="Whole">The card was opened with the keyboard, not only one text in it.</param>
+    private sealed record Writing(nint Before, bool Whole);
 
     public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings, IslandFeeds feeds)
     {
@@ -68,13 +73,15 @@ internal sealed class IslandHost : IDisposable
         _window.RecordingRequested += OnRecording;
         _window.FilesOver += OnFilesOver;
         _window.FilesDropped += OnFilesDropped;
-        _window.Time.ReminderRequested += OnReminder;
+        _window.WritingRequested += OnWriting;
+        _window.WritingFinished += OnWritten;
+        _window.EscapePressed += OnEscape;
+        _window.Deactivated += OnDeactivated;
         _window.Media.PlayerRequested += OnPlayer;
         _window.Media.NamesRequested += OnNames;
         _window.Home.SiteRequested += OnPlayer;
         _window.Time.Grown += Grow;
         _window.Notes.Grown += Grow;
-        _window.Notes.WriteRequested += OnWrite;
         _window.PrivacyRequested += OnPrivacy;
         _window.SourceRequested += OnSource;
         _window.Tasks.Grown += Grow;
@@ -103,12 +110,6 @@ internal sealed class IslandHost : IDisposable
 
     /// <summary>Someone wants to see project names on this display.</summary>
     public event Action<IslandHost>? PrivacyRequested;
-
-    /// <summary>Someone wants to write a reminder, which needs a window that can take the keyboard.</summary>
-    public event Action<Surface>? ReminderRequested;
-
-    /// <summary>Someone wants to write in the notes.</summary>
-    public event Action<Surface>? NotesRequested;
 
     /// <summary>Someone wants a music website, which needs a window of its own.</summary>
     public event Action<Surface, PlayerSite>? PlayerRequested;
@@ -293,6 +294,11 @@ internal sealed class IslandHost : IDisposable
         {
             _redacted = redacted;
             _cardHeight = 0;
+            if (redacted)
+            {
+                OnWritten(); // Others can see it now.
+            }
+
             RefreshPrivacy();
             Place(); // The open card is shorter without details.
         }
@@ -373,6 +379,7 @@ internal sealed class IslandHost : IDisposable
         }
 
         _disposed = true;
+        StopWriting(giveBack: true);
         if (_page == CardPage.Controls)
         {
             _feeds.Controls.Close();
@@ -392,13 +399,15 @@ internal sealed class IslandHost : IDisposable
         _window.RecordingRequested -= OnRecording;
         _window.FilesOver -= OnFilesOver;
         _window.FilesDropped -= OnFilesDropped;
-        _window.Time.ReminderRequested -= OnReminder;
+        _window.WritingRequested -= OnWriting;
+        _window.WritingFinished -= OnWritten;
+        _window.EscapePressed -= OnEscape;
+        _window.Deactivated -= OnDeactivated;
         _window.Media.PlayerRequested -= OnPlayer;
         _window.Media.NamesRequested -= OnNames;
         _window.Home.SiteRequested -= OnPlayer;
         _window.Time.Grown -= Grow;
         _window.Notes.Grown -= Grow;
-        _window.Notes.WriteRequested -= OnWrite;
         _window.PrivacyRequested -= OnPrivacy;
         _window.SourceRequested -= OnSource;
         _window.Tasks.Grown -= Grow;
@@ -408,8 +417,6 @@ internal sealed class IslandHost : IDisposable
         CaptureRequested = null;
         RecordingRequested = null;
         PrivacyRequested = null;
-        ReminderRequested = null;
-        NotesRequested = null;
         PlayerRequested = null;
         SongNamesRequested = null;
         CollapseRequested = null;
@@ -451,6 +458,11 @@ internal sealed class IslandHost : IDisposable
     private void SetView(IslandView view)
     {
         _hover.Stop();
+        if (view != IslandView.Expanded)
+        {
+            StopWriting(giveBack: true);
+        }
+
         bool changed = _view != view;
         _view = view;
         _window.SetView(view);
@@ -587,6 +599,7 @@ internal sealed class IslandHost : IDisposable
         else
         {
             _hover.Stop();
+            StopWriting(giveBack: true);
             _window.Hide();
         }
     }
@@ -651,9 +664,92 @@ internal sealed class IslandHost : IDisposable
         }
     }
 
-    private void OnReminder() => ReminderRequested?.Invoke(_surface);
+    /// <summary>Replaced in tests, so they never take the keyboard from anyone.</summary>
+    internal static (Func<nint, nint?> Take, Action<nint, nint> Give) KeyboardAccess { get; set; } = (OverlayWindow.TakeKeyboard, OverlayWindow.GiveKeyboard);
 
-    private void OnWrite() => NotesRequested?.Invoke(_surface);
+    /// <summary>The card has the keyboard, so it stays open.</summary>
+    public bool HasKeyboard => _writing is not null;
+
+    /// <summary>For someone who opened the card with the keyboard. Everything on it can be reached.</summary>
+    public void TakeKeyboard()
+    {
+        if (StartWriting(whole: true))
+        {
+            _window.FocusFirst();
+        }
+    }
+
+    /// <summary>
+    /// The island is passive: it never takes the keyboard by itself, and a click on it leaves the keyboard where it is.
+    /// Only a click into a text, or opening the card with the keyboard, changes that until it is over.
+    /// </summary>
+    private bool StartWriting(bool whole)
+    {
+        if (_writing is not null || _view != IslandView.Expanded || !_window.IsVisible)
+        {
+            return false;
+        }
+
+        _hover.Stop();
+        OverlayWindow.AllowKeyboard(Handle, true);
+        if (KeyboardAccess.Take(Handle) is { } before)
+        {
+            _writing = new Writing(before, whole);
+            return true;
+        }
+
+        OverlayWindow.AllowKeyboard(Handle, false); // Windows refused.
+        return false;
+    }
+
+    /// <summary>What was typed is saved in any case.</summary>
+    public void StopWriting(bool giveBack)
+    {
+        _window.Notes.Keep();
+        if (_writing is not { } writing)
+        {
+            return;
+        }
+
+        _writing = null;
+        _window.StopWriting();
+        OverlayWindow.AllowKeyboard(Handle, false);
+        if (giveBack)
+        {
+            KeyboardAccess.Give(Handle, writing.Before);
+        }
+    }
+
+    private void OnWriting() => StartWriting(whole: false);
+
+    private void OnWritten()
+    {
+        if (_writing is { Whole: false })
+        {
+            StopWriting(giveBack: true);
+            StartHover(_hoverClose, !IsPointerOver);
+        }
+    }
+
+    private void OnEscape()
+    {
+        bool closes = _writing is null or { Whole: true } || !IsPointerOver;
+        StopWriting(giveBack: true);
+        if (closes)
+        {
+            CollapseRequested?.Invoke(this);
+        }
+    }
+
+    /// <summary>The user went on to another window, which keeps the keyboard.</summary>
+    private void OnDeactivated(object? sender, EventArgs e)
+    {
+        if (_writing is not null)
+        {
+            StopWriting(giveBack: false);
+            StartHover(_hoverClose, !IsPointerOver);
+        }
+    }
 
     private void OnNames() => SongNamesRequested?.Invoke();
 
@@ -678,7 +774,10 @@ internal sealed class IslandHost : IDisposable
         _hover.Stop();
         if (_view == IslandView.Expanded && !IsPointerOver)
         {
-            CollapseRequested?.Invoke(this);
+            if (_writing is null) // It stays open for someone who types, wherever the pointer is.
+            {
+                CollapseRequested?.Invoke(this);
+            }
         }
         else if (_view == IslandView.Compact && IsPointerOver)
         {
@@ -728,9 +827,9 @@ internal sealed class IslandHost : IDisposable
         }
     }
 
-    private static nint OnMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
+    private nint OnMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (message != OverlayWindow.WmMouseActivate)
+        if (message != OverlayWindow.WmMouseActivate || _writing is not null)
         {
             return 0;
         }

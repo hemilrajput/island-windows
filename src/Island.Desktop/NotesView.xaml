@@ -3,12 +3,19 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:ClassModifier="internal" Focusable="False">
     <StackPanel>
-        <DockPanel Margin="0,-4,0,4">
-            <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add" Style="{DynamicResource Island.SmallQuietButton}" Margin="0,0,-10,0" AutomationProperties.Name="Add something to do" Click="OnWrite" />
-            <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Clear done" Style="{DynamicResource Island.SmallQuietButton}" Click="OnClear" />
+        <DockPanel Margin="0,-4,0,4" MinHeight="28">
+            <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Clear done" Style="{DynamicResource Island.SmallQuietButton}" Margin="0,0,-10,0" Click="OnClear" />
             <TextBlock x:Name="ListHeading" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}"
                        AutomationProperties.HeadingLevel="Level2" />
         </DockPanel>
+        <Border Style="{DynamicResource Island.Field}" MinHeight="40" Padding="6,0" Margin="0,0,0,6">
+            <DockPanel>
+                <Button x:Name="AddButton" DockPanel.Dock="Left" Style="{DynamicResource Island.IconButton}" Content="&#xE710;" FontSize="14" ToolTip="Add" AutomationProperties.Name="Add" Focusable="False"
+                        Foreground="{DynamicResource Island.Active}" Click="OnAdd" />
+                <TextBox x:Name="AddInput" Style="{DynamicResource Island.PlainText}" MaxLength="200" Margin="4,0,0,0" Tag="Add something to do" AutomationProperties.Name="Add something to do" />
+            </DockPanel>
+        </Border>
+        <TextBlock x:Name="Message" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,6" Visibility="Collapsed" Foreground="{DynamicResource Island.Waiting}" AutomationProperties.LiveSetting="Assertive" />
         <!-- Each row has its gap below, and the list hides the last one. -->
         <ItemsControl x:Name="List" Focusable="False" Margin="0,0,0,-6">
             <ItemsControl.ItemTemplate>
@@ -32,15 +39,13 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Button x:Name="MoreButton" Style="{DynamicResource Island.SmallQuietButton}" HorizontalAlignment="Left" Margin="-10,6,0,0" Click="OnMore" />
-        <TextBlock x:Name="NothingText" Text="Nothing to do." FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource Island.Secondary}" />
-        <DockPanel Margin="0,10,0,4">
-            <Button x:Name="EditButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallQuietButton}" Margin="0,0,-10,0" Click="OnWrite" />
-            <TextBlock Text="Note" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}" AutomationProperties.HeadingLevel="Level2" />
-        </DockPanel>
-        <Border x:Name="NoteBox" Style="{DynamicResource Island.Block}" Padding="12,9,12,10">
-            <TextBlock x:Name="NoteText" FontSize="13" LineHeight="18" LineStackingStrategy="BlockLineHeight" MaxHeight="108" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+        <TextBlock Text="Note" FontSize="12" FontWeight="SemiBold" Margin="0,14,0,8" Foreground="{DynamicResource Island.Secondary}" AutomationProperties.HeadingLevel="Level2" />
+        <!-- Saved while typing. -->
+        <Border x:Name="NoteBox" Style="{DynamicResource Island.Field}" Padding="10,8,6,9">
+            <TextBox x:Name="NoteInput" Style="{DynamicResource Island.PlainText}" MaxLength="10000" AcceptsReturn="True" TextWrapping="Wrap" FontSize="13" MinHeight="36" MaxHeight="139"
+                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False" Tag="Room for anything you want to keep at hand" AutomationProperties.Name="Note"
+                     TextChanged="OnNote" />
         </Border>
-        <TextBlock x:Name="NoNote" Text="Room for anything you want to keep at hand." FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Island.Secondary}" />
         <TextBlock x:Name="Problem" Text="Island couldn't save your notes, so they will be gone after a restart." FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                    Foreground="{DynamicResource Island.Waiting}" />
     </StackPanel>

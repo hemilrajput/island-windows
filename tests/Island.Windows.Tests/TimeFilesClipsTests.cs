@@ -188,11 +188,6 @@ public class TimeFilesClipsTests
         Click(Named(desk.Open.Time.Running, "Stop timer"));
         Assert.True(desk.Open.Time.Idle.IsVisible);
 
-        Surface? asked = null;
-        desk.Windows.ReminderRequested += s => asked = s;
-        Click(desk.Open.Time.NewButton);
-        Assert.Equal(desk.Details.SurfaceId, asked!.Id);
-
         desk.Expand(false);
         desk.Time.StartTimer(TimeSpan.FromMinutes(5));
         desk.Clock.Now += TimeSpan.FromMinutes(6);
@@ -451,28 +446,45 @@ public class TimeFilesClipsTests
     [Fact]
     public void New_reminder_says_what_is_wrong_and_what_it_understood() => Run(() =>
     {
-        using var desk = new Desk();
+        using var desk = new Desk(styled: true);
         desk.Time.Apply(true);
-        var window = new ReminderWindow(desk.Time);
-        Assert.Equal("Write what to remind you of.", window.Save());
-        window.WhatInput.Text = "Water the plants";
-        window.DateInput.Text = "someday";
-        Assert.StartsWith("Island can't read this date.", window.Save());
-        window.DateInput.Text = "today";
-        window.TimeInput.Text = "late";
-        Assert.StartsWith("Island can't read this time.", window.Save());
-        window.TimeInput.Text = "8:00";
-        Assert.StartsWith("This moment has passed.", window.Save());
+        desk.Expand(true);
+        Click(desk.Open.TimeButton);
+        ReminderForm form = desk.Open.Time.Form;
+        Assert.False(form.IsOpen);
+        Click(desk.Open.Time.NewButton);
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.Equal("Write what to remind you of.", form.Save());
+        form.WhatInput.Text = "Water the plants";
+        form.DateInput.Text = "someday";
+        Assert.StartsWith("Island can't read this date.", form.Save());
+        form.DateInput.Text = "today";
+        form.TimeInput.Text = "late";
+        Enter(form.TimeInput);
+        Assert.StartsWith("Island can't read this time.", form.Refusal.Text);
+        form.TimeInput.Text = "8:00";
+        Assert.Equal((string.Empty, "This moment has passed."), (form.Refusal.Text, form.Meaning.Text));
+        Assert.StartsWith("This moment has passed.", form.Save());
         Assert.Empty(desk.Time.Upcoming);
 
-        window.DateInput.Text = "fri";
-        window.RepeatInput.SelectedIndex = (int)ReminderRepeat.Weekly;
-        Assert.StartsWith("Every week, first on Fri 8 May 2026", window.Meaning.Text);
-        Assert.Null(window.Save());
+        form.DateInput.Text = "fri";
+        form.Repeat = ReminderRepeat.Weekly;
+        Assert.StartsWith("Every week, first on Fri 8 May 2026", form.Meaning.Text);
+        Click(desk.Open.MainButton); // Something else first.
+        Assert.Equal((false, ""), (form.IsOpen, form.WhatInput.Text));
+        Click(desk.Open.TimeButton);
+        Click(desk.Open.Time.NewButton);
+        Assert.Equal(("Water the plants", "fri", ReminderRepeat.Weekly), (form.WhatInput.Text, form.DateInput.Text, form.Repeat));
+        Enter(form.WhatInput);
+        Assert.False(form.IsOpen);
         Reminder saved = Assert.Single(desk.Time.Upcoming).Reminder;
         Assert.Equal(("Water the plants", ReminderRepeat.Weekly), (saved.Text, saved.Repeat));
-        Assert.Equal(Enum.GetValues<ReminderRepeat>().Length, window.RepeatInput.Items.Count);
-        window.Close();
+        Assert.Equal(1, desk.Open.Time.RowCount);
+        Assert.Equal(Enum.GetValues<ReminderRepeat>().Length, form.Choices.Length);
+
+        Click(desk.Open.Time.NewButton);
+        Assert.Equal(("", ReminderRepeat.None), (form.WhatInput.Text, form.Repeat)); // Not the last one again.
     });
 
     [Fact]

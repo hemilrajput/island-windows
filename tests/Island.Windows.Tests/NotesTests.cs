@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using Island.Core.Geometry;
+using Island.Core.Notes;
 using Island.Core.Settings;
 using Island.Desktop;
 using Island.Windows.Shell;
@@ -26,7 +27,7 @@ public class NotesTests
         Click(desk.Open.NotesButton);
         Settle(desk);
         Fits(desk.Details);
-        Assert.True(desk.Open.Notes.NothingText.IsVisible && desk.Open.Notes.NoNote.IsVisible);
+        Assert.True(desk.Open.Notes.List.Items.Count == 0 && desk.Open.Notes.NoteInput.Text.Length == 0);
 
         for (int i = 1; i <= 7; i++)
         {
@@ -37,7 +38,7 @@ public class NotesTests
         Settle(desk);
         Fits(desk.Details);
         NotesView view = desk.Open.Notes;
-        Assert.Equal(("To do · 7", 4, "Show 3 more", "a note\nwith lines"), (view.ListHeading.Text, view.List.Items.Count, view.MoreButton.Content, view.NoteText.Text));
+        Assert.Equal(("To do · 7", 4, "Show 3 more", "a note\r\nwith lines"), (view.ListHeading.Text, view.List.Items.Count, view.MoreButton.Content, view.NoteInput.Text));
         Assert.False(view.ClearButton.IsVisible);
         Click(view.MoreButton);
         Assert.Equal(7, view.List.Items.Count);
@@ -50,13 +51,8 @@ public class NotesTests
         Click(view.ClearButton);
         Assert.Equal((6, "To do · 6"), (view.List.Items.Count, view.ListHeading.Text));
 
-        int asked = 0;
-        desk.Windows.NotesRequested += _ => asked++;
-        Click(view.EditButton);
-        Assert.Equal((1, "Edit note"), (asked, AutomationProperties.GetName(view.EditButton)));
-
         Click(desk.Open.MainButton);
-        Assert.Equal((0, ""), (view.List.Items.Count, view.NoteText.Text)); // Nothing private stays behind.
+        Assert.Equal((0, ""), (view.List.Items.Count, view.NoteInput.Text)); // Nothing private stays behind.
         desk.Notes.Apply(false);
         Assert.False(desk.Open.NotesButton.IsVisible);
     });
@@ -100,27 +96,70 @@ public class NotesTests
     });
 
     [Fact]
-    public void Window_adds_things_and_saves_the_note_when_it_closes() => Run(() =>
+    public void Things_and_the_note_are_written_on_the_card() => Run(() =>
     {
-        using var desk = new Desk();
+        using var desk = new Desk(styled: true);
         desk.Notes.Apply(true);
         desk.Notes.Write("first\nsecond");
         int saves = 0;
         desk.Notes.Changed += () => saves++;
-        var window = new NotesWindow(desk.Notes);
-        Assert.Equal("first\r\nsecond", window.NoteInput.Text);
-        window.Keep();
+        desk.Expand(true);
+        Click(desk.Open.NotesButton);
+        Settle(desk);
+        NotesView page = desk.Open.Notes;
+        Assert.Equal("first\r\nsecond", page.NoteInput.Text);
+        page.Keep();
         Assert.Equal(0, saves); // Opening is not writing.
-        Assert.False(window.AddButton.IsEnabled);
-        window.ToDoInput.Text = "call back";
-        Assert.True(window.AddButton.IsEnabled);
-        Click(window.AddButton);
-        Assert.Equal(("call back", "", "Added. 1 to do."), (desk.Notes.Book.Items[0].Text, window.ToDoInput.Text, window.Message.Text));
+        page.AddInput.Text = "  ";
+        Enter(page.AddInput);
+        Assert.Empty(desk.Notes.Book.Items);
+        page.AddInput.Text = "call back";
+        Enter(page.AddInput);
+        Assert.Equal(("call back", "", 1), (desk.Notes.Book.Items[0].Text, page.AddInput.Text, page.List.Items.Count)); // Ready for the next one.
 
-        window.NoteInput.Text = "changed\r\ntwice";
-        Assert.Equal("first\nsecond", desk.Notes.Book.Note);
-        window.Close();
-        Assert.Equal("changed\ntwice", desk.Notes.Book.Note);
+        page.NoteInput.Text = "changed\r\ntwice";
+        desk.Windows.Refresh();
+        Assert.Equal(("first\nsecond", "changed\r\ntwice"), (desk.Notes.Book.Note, page.NoteInput.Text)); // Not saved yet, and nothing is taken away.
+        page.AddInput.Text = "half a thought";
+        Click(desk.Open.MainButton);
+        Assert.Equal(("changed\ntwice", "", ""), (desk.Notes.Book.Note, page.NoteInput.Text, page.AddInput.Text));
         Assert.Equal(2, saves);
+        Click(desk.Open.NotesButton);
+        Assert.Equal(("changed\r\ntwice", "half a thought"), (page.NoteInput.Text, page.AddInput.Text));
+
+        page.NoteInput.Text = "last words";
+        desk.Windows.StopWriting(); // As the app does before it switches the notes off.
+        Assert.Equal("last words", desk.Notes.Book.Note);
+        for (int i = desk.Notes.Book.Items.Count; i < NoteBook.Maximum; i++)
+        {
+            Assert.True(desk.Notes.Add($"thing {i}"));
+        }
+
+        Enter(page.AddInput);
+        Assert.StartsWith("The list is full", page.Message.Text);
+        Assert.Equal("half a thought", page.AddInput.Text);
+        Settle(desk);
+        Fits(desk.Details);
+    });
+
+    [Fact]
+    public void A_growing_note_makes_the_card_taller_and_then_scrolls() => Run(() =>
+    {
+        using var desk = new Desk(styled: true);
+        desk.Notes.Apply(true);
+        desk.Expand(true);
+        Click(desk.Open.NotesButton);
+        Settle(desk);
+        Fits(desk.Details);
+        double before = desk.Open.Destination.Height;
+        desk.Open.Notes.NoteInput.Text = string.Join("\r\n", Enumerable.Range(1, 5));
+        Settle(desk);
+        Fits(desk.Details);
+        double five = desk.Open.Destination.Height;
+        Assert.True(five > before + 20);
+        desk.Open.Notes.NoteInput.Text = string.Join("\r\n", Enumerable.Range(1, 60));
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.InRange(desk.Open.Destination.Height - five, 1, 100);
     });
 }

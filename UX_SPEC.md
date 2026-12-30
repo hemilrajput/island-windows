@@ -6,7 +6,7 @@ A compact panel should be readable at a glance and quiet while nothing changes. 
 
 ## Choose the island style
 
-Open **Settings → Appearance and startup → Island style**. Floating island keeps the current layout. Attached notch joins the edge of the work area. Choose **Top centre** and **Dark** for a black notch at the top. In either style, hover previews the card and the window icon opens the shared, keyboard-accessible Tasks window. The tray command and Tasks shortcut reach that same window.
+Open **Settings → Appearance and startup → Island style**. Floating island keeps the current layout. Attached notch joins the edge of the work area. Choose **Top centre** and **Dark** for a black notch at the top. In either style, hover opens the card, and everything happens on it. **Open island** in the tray menu and its shortcut open the same card for the keyboard. The fixed task strip has no card, so there they open the Tasks window.
 
 **Fixed task strip** is an optional alternative for focused work. It replaces the expanding surface on every enabled display. It has no hover timer, media, countdown, shelf, clipboard, device controls or sensor indicators. Those services keep their own opt-in settings. Switch back to an expanding style to use their pages.
 
@@ -40,7 +40,7 @@ Use [MULTI_MONITOR.md](MULTI_MONITOR.md) to convert lengths and clamp. The compa
 | Compact | Intentional primary click | Open immediately. A screen that hides names shows what happens without the project, and a mirrored one only counts. |
 | Compact | New eligible alert | Present one banner on the routed display, then return to compact. |
 | Expanded on A | Deliberate open on B | Collapse A, open B. A passing pointer must not move the card. |
-| Expanded | Pointer leaves card and anchor for 350 ms | Collapse unless keyboard interaction or an owned popup is active. |
+| Expanded | Pointer leaves card and anchor for 350 ms | Collapse, unless the card has the keyboard. Then it stays until the text is left or another window is chosen. |
 | Expanded | New event on this screen | Add a non-blocking inline indicator. Keep scroll position and selected row. Never open a second banner over the card. |
 | Banner | Another alert arrives | Queue at most three fresh items globally. Summarise additional results with one unread count. Expire after five seconds of waiting. |
 | Any overlay | Escape in a focused Island view | Close the active card or task window without closing other applications. |
@@ -55,13 +55,19 @@ Change a shortcut in Settings by choosing it and pressing the new keys. Escape o
 
 | Default binding | Action |
 |---|---|
-| `Ctrl+Alt+I` | Open the accessible task window on the last eligible foreground screen, using the foreground-first fallback order. |
+| `Ctrl+Alt+I` | Open the card on the last eligible foreground screen with the keyboard on it, using the foreground-first fallback order. Again closes it. Without room for a card, the Tasks window opens. |
 | `Ctrl+Alt+Shift+I` | Toggle presentation hide for all islands. |
-| `Tab` / `Shift+Tab` | Move through the focused task window in reading order. |
+| `Tab` / `Shift+Tab` | Move through the focused card or task window in reading order. |
 | `Enter` / `Space` | Activate the selected control. |
 | `Escape` | Dismiss a focused Island view. Never intercept Escape typed in a different app. |
 
-Set passive overlays to `ShowActivated=false`, `ShowInTaskbar=false` and prevent mouse activation at the native boundary. Use a separate ordinary focusable window for deliberate keyboard entry. Do not try to type into a permanently non-activating HWND. If Windows denies foreground activation, expose an explicit taskbar or tray route. Restore prior focus only if the target is still valid and the user has not switched elsewhere.
+Set passive overlays to `ShowActivated=false`, `ShowInTaskbar=false` and prevent mouse activation at the native boundary. An island takes the keyboard in two cases only: someone clicks into a text on the card, or opens the card with the shortcut or the tray. The window can be activated for just that time. Every other click leaves the keyboard where it is.
+
+- The card stays open while it has the keyboard, wherever the pointer is.
+- Escape, saving a reminder or a click outside the text gives the keyboard back to the window that had it, if that window is still there and the user has not gone to another one.
+- Clicking another window ends it too, and that window keeps the keyboard. Session lock, Hide all and mirroring end it at once.
+- What was typed is never lost: the note is saved, and a line or reminder that was not added yet waits in memory for the next time.
+- If Windows refuses to hand over the keyboard, the island stays passive.
 
 For transparent corners or animated regions, limit the actual window region to the visible shape. Validate pointer behaviour over other processes with real apps. Do not assume transparent pixels or `WS_EX_TRANSPARENT` alone guarantee click-through.
 
@@ -171,7 +177,7 @@ Island connects to these when the page opens and lets go when it closes. A contr
 Timer and reminders are one switch in Settings, the calendar another. Both are off until turned on.
 
 - **Timer.** Start 5, 15, 25 or 45 minutes with one click, add 5, pause or stop. The digits run in the small island too, and redraw only while someone can see them.
-- **Reminders.** The next ones, each with its day and repeat. A due one can be snoozed for 10 minutes or marked done. **New reminder** opens a small window, because writing needs the keyboard and an island never takes it.
+- **Reminders.** The next ones, each with its day and repeat. A due one can be snoozed for 10 minutes or marked done. The plus opens a form in the same place: what, date, time and how often. It reads “tomorrow”, “Friday” or “2:30 pm” and says what it understood before saving. When others can see the display, the form closes and does not offer the words again there.
 - **Calendar.** The next event with the time left, then what follows. A calendar that cannot be reached says so.
 - **World clocks.** Up to four cities, each with its time and how far it is from here, such as "Tomorrow, +9 h". They need none of the other two and show on every display, because they say nothing about the user's plans.
 - With counts only, the timer stays, reminders become a number and the calendar is left out.
@@ -181,8 +187,8 @@ Timer and reminders are one switch in Settings, the calendar another. Both are o
 Off until turned on in Settings, and only on displays with details, because everything in it is private.
 
 - **To do.** Open things first, in the order they were written. The circle marks one as done, which moves it below the others and strikes it through. **Clear done** removes those. The first four show, the rest on demand.
-- **Note.** One free text. The card shows its first lines.
-- **Add**, **Write** and **Edit** open one ordinary window with both fields, because an island never takes the keyboard. Enter adds and is ready for the next. The note is saved while typing. Session lock, Hide all and mirroring close the window, and nothing is lost.
+- The first row adds: type and press Enter, and it is ready for the next. The plus does the same.
+- **Note.** One free text, written right where it stands and saved while typing. It grows to eight lines and then scrolls.
 - With all eight pages on the narrowest card the microphone button leaves the header, so the other targets stay at least 24 DIPs wide. Its shortcut and the muted sign remain.
 
 ## Shelf
