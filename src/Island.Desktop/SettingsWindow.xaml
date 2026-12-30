@@ -555,6 +555,26 @@
                                     <TextBlock Style="{DynamicResource Island.Note}" Margin="0,6,0,4" Text="Frosted takes soft colours from your wallpaper. It never captures the screen. Black looks like part of the screen's frame." />
                                 </StackPanel>
                             </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <local:SettingRow>
+                                    <Label Content="Corners" Target="{Binding ElementName=CornerChoice}" />
+                                    <ComboBox x:Name="CornerChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnFeel">
+                                        <ComboBoxItem Content="Round" />
+                                        <ComboBoxItem Content="Soft" />
+                                        <ComboBoxItem Content="Square" />
+                                    </ComboBox>
+                                </local:SettingRow>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <local:SettingRow>
+                                    <Label Content="Card opens and closes" Target="{Binding ElementName=HoverChoice}" />
+                                    <ComboBox x:Name="HoverChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnFeel">
+                                        <ComboBoxItem Content="Quickly" />
+                                        <ComboBoxItem Content="Normally" />
+                                        <ComboBoxItem Content="After a moment" />
+                                    </ComboBox>
+                                </local:SettingRow>
+                            </Border>
                         </StackPanel>
                     </Border>
                 </StackPanel>

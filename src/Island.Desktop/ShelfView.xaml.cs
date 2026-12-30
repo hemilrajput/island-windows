@@ -25,13 +25,14 @@ internal partial class ShelfView : UserControl
     private (Point At, Guid Id)? _pressed;
     private string? _notice; // What just happened, until the shelf changes again.
     private bool _over;
+    private HashSet<Guid> _selected = [];
 
     public ShelfView()
     {
         InitializeComponent();
         List.ItemsSource = _rows;
         Drag = (data, effects) => Mouse.LeftButton == MouseButtonState.Pressed ? DragDrop.DoDragDrop(this, data, effects) : DragDropEffects.None;
-        IsVisibleChanged += (_, _) => _notice = null;
+        IsVisibleChanged += (_, _) => (_notice, _selected) = (null, []);
     }
 
     /// <summary>Hands the files to Windows. Returns when the drag ends. Replaced in tests.</summary>
@@ -49,6 +50,8 @@ internal partial class ShelfView : UserControl
         bool details = privacy == PrivacyLevel.Details, empty = hub.Shelf.Items.Count == 0;
         IReadOnlyList<ShelfItem> items = details ? hub.Shelf.Items : [];
         Rows.Synchronise(_rows, items, r => r.Id, i => i.Id, i => new ShelfRow(i), (row, _, i) => row.SetLast(i == items.Count - 1));
+        _selected.IntersectWith(items.Select(i => i.Id));
+        ShowSelection();
         List.Visibility = Show(details);
         Filled.Visibility = Show(!empty);
         Empty.Visibility = Show(empty);
@@ -59,6 +62,7 @@ internal partial class ShelfView : UserControl
     {
         _hub = null;
         _rows.Clear();
+        _selected.Clear();
         Message.Text = string.Empty;
     }
 
@@ -82,7 +86,42 @@ internal partial class ShelfView : UserControl
         ShowMessage();
     }
 
-    /// <summary>Looks first whether the file still exists, away from the dispatcher.</summary>
+    /// <summary>One click selects a file, another lets go of it.</summary>
+    internal void Toggle(Guid id)
+    {
+        if (!_selected.Remove(id))
+        {
+            _selected.Add(id);
+        }
+
+        _notice = null;
+        ShowSelection();
+    }
+
+    private void ShowSelection()
+    {
+        foreach (ShelfRow row in _rows)
+        {
+            row.SetSelected(_selected.Contains(row.Id));
+        }
+
+        bool all = _selected.Count > 0 && _selected.Count == _rows.Count;
+        SelectButton.Visibility = Show(_rows.Count > 1);
+        SelectButton.Content = all ? "Select none" : "Select all";
+        ShowMessage();
+    }
+
+    private void OnSelectAll(object sender, RoutedEventArgs e)
+    {
+        _selected = _selected.Count == _rows.Count ? [] : [.. _rows.Select(r => r.Id)];
+        _notice = null;
+        ShowSelection();
+    }
+
+    /// <summary>
+    /// Takes the whole selection when this file is a part of it, otherwise this file alone. Looks first whether they
+    /// still exist, away from the dispatcher.
+    /// </summary>
     internal async Task DragOutAsync(Guid id)
     {
         if (IsDragging || _hub is not { } hub)
@@ -90,13 +129,14 @@ internal partial class ShelfView : UserControl
             return;
         }
 
+        HashSet<Guid> chosen = _selected.Contains(id) ? [.. _selected] : [id];
         IsDragging = true;
         try
         {
-            string[] paths = await hub.TakeAsync(new HashSet<Guid> { id });
+            string[] paths = await hub.TakeAsync(chosen);
             if (paths.Length == 0)
             {
-                _notice = "That file is no longer there.";
+                _notice = chosen.Count == 1 ? "That file is no longer there." : "Those files are no longer there.";
                 ShowMessage();
                 return;
             }
@@ -105,7 +145,11 @@ internal partial class ShelfView : UserControl
             files.AddRange(paths);
             var data = new DataObject();
             data.SetFileDropList(files);
-            Drag(data, Offered);
+            if (Drag(data, Offered) != DragDropEffects.None && _selected.Count > 0)
+            {
+                _selected.Clear(); // They have arrived. Ready for the next ones.
+                ShowSelection();
+            }
         }
         catch (ExternalException)
         {
@@ -120,10 +164,22 @@ internal partial class ShelfView : UserControl
 
     private void ShowMessage() => Message.Text = _hub is null ? string.Empty
         : _over ? "Drop to add"
-        : _notice ?? (_hub.Shelf.Items.Count == 0 ? string.Empty : _hub.Shelf.Describe(PrivacyLevel.Generic)); // The name is on its row already.
+        : _notice ?? (_hub.Shelf.Items.Count == 0 ? string.Empty
+            : _selected.Count > 0 ? $"{_selected.Count} of {_rows.Count} selected"
+            : _hub.Shelf.Describe(PrivacyLevel.Generic)); // The name is on its row already.
 
     private void OnRowDown(object sender, MouseButtonEventArgs e) =>
         _pressed = sender is FrameworkElement { DataContext: ShelfRow row } ? (e.GetPosition(this), row.Id) : null;
+
+    private void OnRowUp(object sender, MouseButtonEventArgs e)
+    {
+        // Still pressed means that it did not become a drag.
+        if (_pressed is { } pressed && sender is FrameworkElement { DataContext: ShelfRow row } && row.Id == pressed.Id)
+        {
+            _pressed = null;
+            Toggle(row.Id);
+        }
+    }
 
     private async void OnListMove(object sender, MouseEventArgs e)
     {
@@ -175,6 +231,21 @@ internal sealed class ShelfRow(ShelfItem item) : System.ComponentModel.INotifyPr
     public string Kind => item.IsFolder ? "Folder" : "File";
 
     public string RemoveName => $"Remove {Title} from the shelf";
+
+    public bool IsSelected { get; private set; }
+
+    public Tone Tone => IsSelected ? Tone.Active : Tone.Neutral;
+
+    public string Status => IsSelected ? "Selected" : string.Empty;
+
+    public void SetSelected(bool selected)
+    {
+        if (IsSelected != selected)
+        {
+            IsSelected = selected;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(string.Empty));
+        }
+    }
 
     public Thickness Gap { get; private set; } = new(0, 0, 0, 6);
 

@@ -323,6 +323,53 @@ public class TimeFilesClipsTests
         Assert.Equal("Drop files here", Find(desk.Open.Shelf.Empty).OfType<TextBlock>().First(t => t.IsVisible && t.FontWeight == FontWeights.SemiBold).Text);
     });
 
+    [Theory]
+    [InlineData(1920)]
+    [InlineData(296)]
+    public void Selected_files_leave_together_and_another_one_alone(int width) => Run(() =>
+    {
+        using var desk = new Desk(width, styled: true, IslandShape.Attached);
+        desk.Shelf.Apply(true);
+        string[] files = desk.Keep("a.txt", "b.txt", "c.txt");
+        desk.Expand(true);
+        Click(desk.Open.ShelfButton);
+        Click(desk.Closed.ShelfButton);
+        ShelfView shelf = desk.Open.Shelf;
+        string[] taken = [];
+        DragDropEffects answer = DragDropEffects.Copy;
+        shelf.Drag = (data, _) =>
+        {
+            taken = [.. data.GetFileDropList().Cast<string>()];
+            return answer;
+        };
+        ShelfRow[] rows = [.. shelf.List.Items.Cast<ShelfRow>()];
+        shelf.Toggle(rows[0].Id);
+        shelf.Toggle(rows[2].Id);
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.Equal(("2 of 3 selected", "Selected", ""), (shelf.Message.Text, rows[0].Status, rows[1].Status));
+        Desk.Finish(shelf.DragOutAsync(rows[1].Id));
+        Assert.Equal([files[1]], taken); // Not one of the selected.
+        Assert.False(rows[0].IsSelected); // Something arrived, so the selection starts again.
+
+        Click(shelf.SelectButton);
+        Assert.Equal(("3 of 3 selected", "Select none"), (shelf.Message.Text, shelf.SelectButton.Content));
+        answer = DragDropEffects.None; // Let go over a place that takes no files.
+        Desk.Finish(shelf.DragOutAsync(rows[1].Id));
+        Assert.Equal(files, taken);
+        Assert.All(rows, r => Assert.True(r.IsSelected));
+        desk.Shelf.Remove(rows[0].Id);
+        Assert.Equal("2 of 2 selected", shelf.Message.Text);
+        Click(shelf.SelectButton);
+        Assert.Equal(("2 files", "Select all"), (shelf.Message.Text, shelf.SelectButton.Content));
+        Assert.False(desk.Closed.Shelf.SelectButton.IsVisible); // Counts only, so there is nothing to choose from.
+
+        shelf.Toggle(rows[1].Id);
+        Click(desk.Open.TasksButton);
+        Click(desk.Open.ShelfButton);
+        Assert.DoesNotContain(shelf.List.Items.Cast<ShelfRow>(), r => r.IsSelected); // A selection does not outlive the page.
+    });
+
     [Fact]
     public void Chosen_item_is_put_back_and_pinned_ones_come_first() => Run(() =>
     {
@@ -495,6 +542,16 @@ public class TimeFilesClipsTests
             Show();
             Assert.False(window.Gap.IsEnabled);
             Assert.NotEmpty(window.GapNote.Text);
+
+            Assert.Equal((0, 1), (window.CornerChoice.SelectedIndex, window.HoverChoice.SelectedIndex));
+            window.CornerChoice.SelectedIndex = 2;
+            window.HoverChoice.SelectedIndex = 2;
+            Assert.Equal((0, 600, 700), (service.Current.CornerRadiusDip, service.Current.HoverOpenMs, service.Current.HoverCloseMs));
+            service.Update(s => s with { CornerRadiusDip = 7, HoverOpenMs = 333 });
+            Show();
+            Assert.Equal((-1, -1), (window.CornerChoice.SelectedIndex, window.HoverChoice.SelectedIndex));
+            window.CornerChoice.SelectedIndex = 1;
+            Assert.Equal((10, 333, 700), (service.Current.CornerRadiusDip, service.Current.HoverOpenMs, service.Current.HoverCloseMs)); // Values written by hand stay.
             window.Close();
         }
         finally

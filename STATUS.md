@@ -158,6 +158,11 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Real app, Release build of `f412cf0`, attached and black: the Music page and its YouTube Music button were pressed through assistive technology. The window opened centred under the island at 125% and showed the website, and its Close button hid it. The active window never changed, so taking the keyboard after a real click is unproven. The engine used 448 MB of private memory in 7 processes, Island itself 104 MB.
 - Not run: signing in to either service (Google can refuse sign-in inside other apps), audible sound, song changes over hours, media keys, a page that crashes, 150% scaling, Narrator, lock and mirroring with the window open.
 
+## Shelf selection and feel
+
+- Several files leave the shelf together. Settings has choices for the corners and for how quickly a card opens. They write the existing keys `cornerRadiusDip`, `hoverOpenMs` and `hoverCloseMs`, and leave values written by hand alone until someone chooses.
+- Tests cover the selection with made-up files and a made-up drop, and the choices. Not run: dragging several real files into Explorer with the mouse.
+
 ## Notes
 
 - A page with a to-do list and a note, and one window to write both. Settings: `notes`.

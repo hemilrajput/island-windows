@@ -8,6 +8,7 @@
             <DockPanel x:Name="Head" DockPanel.Dock="Top" MinHeight="28" Margin="0,0,0,6">
                 <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Clear" Style="{DynamicResource Island.SmallQuietButton}" Margin="8,0,-10,0" VerticalAlignment="Top"
                         ToolTip="Empties the shelf. The files stay where they are." AutomationProperties.Name="Clear the shelf" Click="OnClear" />
+                <Button x:Name="SelectButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallQuietButton}" Margin="8,0,-10,0" VerticalAlignment="Top" Click="OnSelectAll" />
                 <TextBlock x:Name="Message" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}"
                            AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
@@ -28,9 +29,9 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{DynamicResource Island.RowTile}" Padding="7,0,5,0" Margin="{Binding Gap}" ToolTip="{Binding Path}"
-                                MouseLeftButtonDown="OnRowDown">
-                            <DockPanel AutomationProperties.Name="{Binding Title}">
-                                <local:StatusMark DockPanel.Dock="Left" Glyph="{Binding Glyph}" Margin="0,0,12,0" AutomationProperties.Name="{Binding Kind}" />
+                                x:Name="Row" MouseLeftButtonDown="OnRowDown" MouseLeftButtonUp="OnRowUp">
+                            <DockPanel AutomationProperties.Name="{Binding Title}" AutomationProperties.ItemStatus="{Binding Status}">
+                                <local:StatusMark DockPanel.Dock="Left" Glyph="{Binding Glyph}" Tone="{Binding Tone}" Margin="0,0,12,0" AutomationProperties.Name="{Binding Kind}" />
                                 <Button DockPanel.Dock="Right" Content="&#xE711;" ToolTip="Remove from the shelf" FontSize="12" Margin="8,0,0,0" Style="{DynamicResource Island.IconButton}"
                                         AutomationProperties.Name="{Binding RemoveName}" Click="OnRemove" />
                                 <StackPanel VerticalAlignment="Center" Margin="0,0,0,1">
@@ -39,6 +40,12 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Island.Active}" />
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Island.ActiveTint}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

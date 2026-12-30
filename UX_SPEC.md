@@ -173,7 +173,7 @@ Off until turned on in Settings, and only on displays with details, because ever
 
 ## Shelf
 
-Off until turned on in Settings. Hold files over an island and the card opens on this page. Drop them to keep them at hand, then drag them out as a copy or a link, never as a move. Closing Island empties the shelf. With counts only, the page gives the number of files and folders.
+Off until turned on in Settings. Hold files over an island and the card opens on this page. Drop them to keep them at hand, then drag them out as a copy or a link, never as a move. A click selects a file, and **Select all** takes every one. Dragging a selected file takes the whole selection along, dragging another one takes only that. Closing Island empties the shelf. With counts only, the page gives the number of files and folders.
 
 ## Clipboard
 

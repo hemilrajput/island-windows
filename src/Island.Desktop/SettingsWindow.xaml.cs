@@ -21,6 +21,12 @@ internal partial class SettingsWindow : Window
 
     private const double TallestDiagram = 150, LowestDiagram = 64;
 
+    /// <summary>In the order of the choices. The file allows any value in between.</summary>
+    private static readonly int[] Corners = [IslandSettings.RoundestCorner, 10, 0];
+
+    private static readonly (int Open, int Close)[] Hovers =
+        [(120, 200), (IslandSettings.Default.HoverOpenMs, IslandSettings.Default.HoverCloseMs), (600, 700)];
+
     private readonly SettingsService _service;
     private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromSeconds(15) };
     private Topology _topology = Topology.Empty;
@@ -143,6 +149,8 @@ internal partial class SettingsWindow : Window
             ClipsBox.IsChecked = settings.ClipboardHistory;
             ClearClips.IsEnabled = settings.ClipboardHistory;
             SurfaceChoice.SelectedIndex = (int)settings.Surface;
+            CornerChoice.SelectedIndex = Array.IndexOf(Corners, settings.CornerRadiusDip); // Nothing for a value written by hand.
+            HoverChoice.SelectedIndex = Array.IndexOf(Hovers, (settings.HoverOpenMs, settings.HoverCloseMs));
             ShortcutAction[] actions = Enum.GetValues<ShortcutAction>();
             foreach (ShortcutAction action in actions)
             {
@@ -523,6 +531,20 @@ internal partial class SettingsWindow : Window
     {
         ClearClipsRequested?.Invoke();
         ClearedNote.Text = "Cleared. Pinned items are still there.";
+    }
+
+    private void OnFeel(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading)
+        {
+            int corner = CornerChoice.SelectedIndex, hover = HoverChoice.SelectedIndex;
+            _service.Update(s => s with
+            {
+                CornerRadiusDip = corner < 0 ? s.CornerRadiusDip : Corners[corner],
+                HoverOpenMs = hover < 0 ? s.HoverOpenMs : Hovers[hover].Open,
+                HoverCloseMs = hover < 0 ? s.HoverCloseMs : Hovers[hover].Close,
+            });
+        }
     }
 
     private void OnNotes(object sender, RoutedEventArgs e)
