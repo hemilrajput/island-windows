@@ -43,7 +43,7 @@ Work in dependency order. Each ticket produces a testable result. Tick a box onl
 - [ ] **I-17 — Status receiver.** Enforce [SECURITY.md](SECURITY.md), frame limits, local/session identity, deadlines, enablement flags and strict types.
 - [x] **I-18 — CLI.** Implement report, help and dry-run. Provide optional PowerShell wrappers for Laravel tests and Next.js builds that preserve exit status.
 - [x] **I-19 — Provider correlation.** Define the secondary adapter payload and fixture tests for overlapping turns, missing IDs and interrupted sessions. Keep all strings redacted.
-- [ ] **I-20 — Codex pilot.** Verify the installed version with synthetic sessions and user-approved hooks. Start with read-only lifecycle state.
+- **I-20 — Codex pilot.** Dropped on 30 December 2026: the owner does not use Codex. The setting stays unavailable.
 - [ ] **I-21 — Claude Code pilot.** Repeat start, waiting and completion tests, including subagents, tool denial and uninstall. Preserve existing hooks.
 - [ ] **I-22 — Adapter controls.** Report unavailable versions clearly and allow disconnection without changing any unrelated hook.
 
@@ -55,6 +55,43 @@ Work in dependency order. Each ticket produces a testable result. Tick a box onl
 - [ ] **I-24 — Packaging.** Decide the private pilot package and update route. Test clean install, previous-version upgrade, startup opt-in, rollback, uninstall and emergency recovery.
 - [ ] **I-25 — Pilot.** Run a five-day normal-work trial with voluntary, sanitised feedback. Verify at least one three-display case, real or explicitly labelled virtual.
 - [ ] **I-26 — Release review.** Complete the privacy checklist, document unsupported configurations and publish the compatibility matrix with known gaps. Do not distribute publicly until the release channel and signing have been reviewed.
+
+## M6-M11 · Feature parity with NotchPixel
+
+Decided on 30 December 2026: Island should offer the same kinds of features as NotchPixel, using its own code, name, artwork and wording. The list comes from its public site and changelog, read that day (version 0.5.144). Nothing below is built unless ticked. Every feature that reads personal data or uses the network is off until the user turns it on, and nothing personal appears on a counts-only display.
+
+**M6 · Everyday island**
+- [ ] **I-27 — Now playing.** Artwork, title, play/pause, skip and seek for any app that reports media to Windows.
+- [ ] **I-28 — Quick controls.** Volume and output device, brightness, power mode, night light, Wi-Fi and Bluetooth where Windows offers a supported interface.
+- [ ] **I-29 — Microphone.** Mute shortcut, muted notice and a sign that the microphone or camera is in use.
+- [ ] **I-30 — Shortcuts and position.** Change shortcuts in Settings. Island on the left or right side, distance from the top, corner roundness and adjustable open delay.
+- [ ] **I-31 — Looks.** Themes, glass effects, notch or floating shape, fonts.
+
+**M7 · Files, clipboard and time**
+- [ ] **I-32 — Shelf.** Drop files on the island and drag them out again.
+- [ ] **I-33 — Clipboard history.** Text, links, pictures and files, pinned items and snippets. Skip password managers, encrypt on disk and expire.
+- [ ] **I-34 — Timer, reminders and calendar.** Repeats, snooze and the next event from an .ics link.
+- [ ] **I-35 — Screenshot, recording and colour picker.**
+
+**M8 · Widgets and notifications**
+- [ ] **I-36 — Widgets.** Clock, weather, to-do, notes, batteries, PC stats and others, on the island or desktop.
+- [ ] **I-37 — Windows notifications.** Shown briefly, then kept in one list, with rules per app.
+- [ ] **I-38 — Lyrics and web drawer.**
+
+**M9 · Games and streaming**
+- [ ] **I-39 — Game strip.** FPS, CPU, GPU, RAM, temperature and network. Never inject code into a game.
+- [ ] **I-40 — Stream tools.** Twitch and YouTube chat, OBS recording state.
+
+**M10 · Phone and coding agents**
+- [ ] **I-41 — Send to phone.** A short-lived code on the same Wi-Fi, with no account.
+- [ ] **I-42 — Phone remote.** Trackpad, music and launcher. Needs a separate phone app and its own security review.
+- [ ] **I-43 — Agent sessions.** Timelines, summaries and usage for Claude Code. Replies or stopping a session need a new security decision, because Island only reads status today.
+
+**M11 · Taskbar and wallpaper**
+- [ ] **I-44 — Taskbar and Start menu.** Must always restore the Windows taskbar, including after a crash.
+- [ ] **I-45 — Live wallpaper.**
+
+Island already has two things NotchPixel lists as upcoming or does not describe: a separate island on each display, and project names hidden per display.
 
 ## First coding session
 

@@ -58,7 +58,11 @@ M1 is a technical demonstration. V1 should be useful for real daily work. An age
 | Games and creators | GPU/FPS overlay, OBS, capture indicators, stream chat | Device support, capture privacy and fullscreen behaviour need separate testing. |
 | Visual customisation | Themes, wallpapers, optional Skia renderer, taskbar experiments | Measure on integrated graphics and multiple monitors first. A shell replacement has a wider failure impact. |
 
+The owner has since chosen feature parity with NotchPixel. [ROADMAP.md](ROADMAP.md) M6-M11 sets the order.
+
 ### Explicit exclusions for V1
+
+These apply to M1-M5. Clipboard history, screen recording, phone access and a taskbar replacement are now planned for later milestones, each off by default and with its own privacy review.
 
 No arbitrary commands from incoming messages, automatic agent approvals, phone server, clipboard capture, global keystroke collection, desktop recording, taskbar replacement, credential discovery, code injection or cloud analytics. No third-party proprietary assets or copied product branding.
 
