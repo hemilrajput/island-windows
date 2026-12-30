@@ -26,7 +26,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-18 CLI and wrappers | Done. The Laravel and Next.js scripts are thin callers of the tested `island-run.ps1` and were not run against real projects. |
 | I-19 Provider correlation | Done with fixtures. |
 | I-20 Codex | Parser and fixtures only. Disabled in the app: no installed version has been verified. |
-| I-21 Claude Code | Implemented and exercised with simulated hook input. Not connected to a real Claude Code session. |
+| I-21 Claude Code | Connected with approval and run in six real one-shot sessions. A real permission prompt, tool denial, interrupt and API failure are not tested. |
 | I-22 Adapter controls | `island claude` previews, connects and disconnects. No version check yet, and Settings shows on/off but not connection status. |
 | I-23 onwards | Not started. |
 
@@ -43,17 +43,18 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 - That run exposed settings toggles that ignored assistive technology. Fixed, with a regression test.
 - Receiver tests: 100 concurrent senders, 8 stalled clients, oversized frames, a pipe name already taken, an attempt to add a second server, and access rules limited to this logon.
 - Real executable, M4 scripted run with fabricated input: a failing and a passing wrapped command, then an agent turn that waited and finished. One banner each, no focus taken. The wrapper kept exit code 3 and its output. Hook calls printed nothing and took 68-98 ms. Island owned no network sockets, and no task data reached its settings folder.
+- Real Claude Code sessions: one with Island closed and five with it open. All exited with code 0. Each of the five showed a banner, and in the four timed runs it came within 0.6 s of the first `Stop` event. Connecting kept every other setting and made a matching backup.
 
 ## Tested adapters
 
 | Adapter | Windows | Tool version | Tested events | Enabled |
 |---|---|---|---|---|
-| Claude Code | 11 Pro 10.0.26300 | None, simulated input only | Start, waiting, resume, stop, subagent stop | Opt-in, unverified |
+| Claude Code | 11 Pro 10.0.26300 | 2.1.358, one-shot (`-p`) sessions | Real: start, tool use, stop, session end. Simulated only: waiting, subagent stop | Opt-in pilot |
 | Codex | - | None | None | No |
 
 ## Not run
 
-- F07 with another user, session or remote PC. F08 and F10 with a real coding tool, including tool denial. F11 beyond the settings folder and wire format.
+- F07 with another user, session or remote PC. F08 with a real permission prompt, and F10 with a real coding tool. One session was meant to test tool denial, but the harmless command was allowed to run. F11 beyond the settings folder and wire format.
 - Ctrl+C in the wrapper.
 
 - H01-H16 as written. The scripted run covers parts of H01 (at 125% / 100%, not 150%) and of H15.
@@ -67,6 +68,8 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 - A sender's window is found through its parent processes. If that process has several windows, such as Windows Terminal with two open, the source stays unknown and the usual fallback applies.
 - The receiver does not start when Island runs as administrator.
 - One cold start of `island report` with Island closed took 397 ms including process start. The 300 ms limit covers only the connection.
+- In one-shot sessions Claude Code logs the background `Stop` hook as cancelled while it exits. The status still arrived each time, but this is a race and could occasionally be lost.
+- With a background subagent, Claude Code ends the main turn and later starts another, so Island can report a response before the subagent's result is in. Whether the second turn was announced was not confirmed.
 - Codex hook details came from a summary of its documentation and must be checked again before I-20.
 - M1 lists H06 and H08, but they rely on M2 features. Run them together with the M2 checks.
 - Island has no animations yet, so the `motion` setting is stored but has nothing to change.
