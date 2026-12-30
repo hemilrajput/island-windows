@@ -9,7 +9,7 @@ Reviewed code commit `73f80dbb3ec54dd925c4613f006035c3abb90e87`, based on `a6a25
 - Restored with `dotnet restore Island.slnx -p:EnableWindowsTargeting=true --disable-parallel -m:1`.
 - `dotnet build Island.slnx -p:EnableWindowsTargeting=true -c Release --no-restore -m:1` compiled all six projects with zero warnings and errors.
 - `dotnet test tests/Island.Core.Tests/Island.Core.Tests.csproj --configuration Release --no-build` passed all 430 tests. Coverage includes independent review and unread counts, strip geometry at 100% and 150%, explicit placement overrides and the settings round trip.
-- Windows tests compiled only. The new cases cover an attached music card, redaction, a stationary Tasks button, the counts-only board and loss of a personal route during fullscreen use.
+- Windows tests compiled only on Linux. After merging with `5cc1bf9` as `2fb2620`, all 126 window tests and 436 core tests passed on Windows. Pictures drawn off screen in dark and light, with made-up tasks and music, were reviewed for all three styles. Two flaws in the strip: longer notices are cut, and Active can keep its word while Review shortens to a symbol. The new cases cover an attached music card, redaction, a stationary Tasks button, the counts-only board and loss of a personal route during fullscreen use.
 - Still to verify on Windows with fabricated content: live before/after captures, display transitions, focus, Narrator, high contrast, 200% text, resource use and alert latency. No new hardware or performance measurements are claimed. Follow the Issue #2 section of [TEST_PLAN.md](TEST_PLAN.md).
 
 The fixed strip is opt-in. Floating remains the existing default and Attached notch is selectable in Appearance and startup. Leave #2 open for Windows evidence and the choice of default.
@@ -59,7 +59,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 434 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 123 passed. None skipped.
+- `Island.Core.Tests`: 436 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 126 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
