@@ -14,19 +14,27 @@ internal sealed record IslandFeeds(
     /// <summary>
     /// What a display can open now. Without details there is no clipboard page, and a calendar alone leaves nothing to show.
     /// </summary>
-    public CardContent Offers(PrivacyLevel privacy)
+    public CardContent Offers(PrivacyReason reason)
     {
-        bool details = privacy == PrivacyLevel.Details;
+        bool details = reason == PrivacyReason.None;
         return new CardContent
         {
             Home = Pc.IsEnabled,
-            Music = Media.Current is not null,
+            Music = Media.Current is not null || OffersPlayers(reason),
+            Playing = Media.Current is not null,
             Time = Time.IsEnabled || (details && Calendar.IsEnabled),
             Shelf = Shelf.IsEnabled,
             Clipboard = details && Clips.IsEnabled,
             Controls = Controls.IsEnabled,
         };
     }
+
+    /// <summary>
+    /// A player shows an account, so it is not offered on mirrored displays, where others may be watching. While Windows
+    /// may be about to mirror, <see cref="App"/> refuses to open it.
+    /// </summary>
+    public bool OffersPlayers(PrivacyReason reason) =>
+        Media.HasPlayers && reason != PrivacyReason.Mirrored;
 
     /// <summary>Anything left out stays switched off.</summary>
     public static IslandFeeds Create(

@@ -21,23 +21,39 @@ internal partial class NowPlayingView : UserControl
     public NowPlayingView()
     {
         InitializeComponent();
+        foreach (PlayerSite site in PlayerSite.All)
+        {
+            var button = new GlyphButton
+            {
+                Glyph = "\uE8D6", Label = site.Name, Content = $"Open {site.Name}", Margin = new Thickness(4, 0, 4, 8),
+            };
+            button.SetResourceReference(StyleProperty, "Island.InfoTile");
+            button.Click += (_, _) => PlayerRequested?.Invoke(site.Kind);
+            PlayerButtons.Children.Add(button);
+        }
+
         _tick.Tick += (_, _) => ShowPosition();
         IsVisibleChanged += (_, _) => RunTimer();
         Unloaded += (_, _) => _tick.Stop();
     }
 
+    public event Action<PlayerKind>? PlayerRequested;
+
     internal bool IsTicking => _tick.IsEnabled;
 
-    public void Update(MediaHub hub, PrivacyLevel privacy)
+    public void Update(MediaHub hub, PrivacyLevel privacy, bool players = false)
     {
         _hub = hub;
         NowPlaying? media = hub.Current;
+        Block.Visibility = Show(media is not null || !players);
+        Players.Visibility = Show(players);
+        Players.Margin = new Thickness(0, media is null ? 0 : 14, 0, 0);
+        Invitation.Visibility = Show(media is null);
         bool details = _details = media is not null && privacy == PrivacyLevel.Details;
-        TitleText.Text = details ? media!.Title : "Media playing";
+        TitleText.Text = details ? media!.Title : string.Empty; // Arrange fills in the rest.
         ArtistText.Text = details ? media!.Artist : string.Empty;
         ArtistText.Visibility = Show(ArtistText.Text.Length > 0);
         Cover.Visibility = Show(details);
-        Neutral.Visibility = Show(!details);
         Arrange();
         ImageSource? art = details ? hub.Artwork : null;
         if (!ReferenceEquals((Cover.Background as ImageBrush)?.ImageSource, art))
@@ -75,6 +91,14 @@ internal partial class NowPlayingView : UserControl
     private void Arrange()
     {
         bool details = _details, stacked = details && !_wide;
+        PlayerButtons.Columns = _wide ? 2 : 1; // Side by side, a narrow card cuts their names.
+        if (!details)
+        {
+            TitleText.Text = _wide ? "Media playing" : "Music";
+        }
+
+        Neutral.Visibility = Show(!details && _wide);
+
         Cover.Width = Cover.Height = stacked ? 96 : 100;
         Cover.Margin = new Thickness(0, 0, stacked ? 16 : 0, 0);
         Grid.SetRowSpan(Cover, stacked ? 2 : 3);

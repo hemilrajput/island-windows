@@ -1,5 +1,6 @@
 using Island.Core.Displays;
 using Island.Core.Alerts;
+using Island.Core.Media;
 using Island.Core.Settings;
 using Island.Core.Tasks;
 using Island.Windows.Windowing;
@@ -32,6 +33,9 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 
     /// <summary>Someone wants to write a reminder on this display.</summary>
     public event Action<Surface>? ReminderRequested;
+
+    /// <summary>Someone wants a music website on this display.</summary>
+    public event Action<Surface, PlayerKind>? PlayerRequested;
 
     /// <summary>Someone wants a screenshot and asked on this display.</summary>
     public event Action<SurfaceId>? CaptureRequested;
@@ -278,6 +282,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
             host.PersonalRequested += h => PersonalRequested?.Invoke(h.SurfaceId);
             host.ReminderRequested += surface => ReminderRequested?.Invoke(surface);
+            host.PlayerRequested += (surface, kind) => PlayerRequested?.Invoke(surface, kind);
             host.CaptureRequested += h =>
             {
                 CollapseAll();

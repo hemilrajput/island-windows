@@ -1,0 +1,242 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Island.Core.Geometry;
+using Island.Core.Media;
+using Island.Windows.Windowing;
+
+namespace Island.Desktop;
+
+/// <summary>
+/// The music websites, in a window under the island. Closing it only hides it, so the music goes on. An ordinary window,
+/// because the island itself never takes the keyboard and cannot hold a web page.
+/// </summary>
+internal partial class PlayerWindow : Window
+{
+    /// <summary>How long a hidden player stays in memory without making a sound.</summary>
+    internal static readonly TimeSpan Patience = TimeSpan.FromMinutes(15);
+
+    private readonly Func<IPlayerBrowser> _create;
+    private readonly DispatcherTimer _quiet = new() { Interval = Patience };
+    private IPlayerBrowser? _browser;
+    private PlayerSite? _site;
+    private bool _closing;
+
+    public PlayerWindow(Func<IPlayerBrowser> create)
+    {
+        _create = create;
+        InitializeComponent();
+        _quiet.Tick += (_, _) => Release();
+        foreach (PlayerSite site in PlayerSite.All)
+        {
+            var tab = new Button { Content = site.Name, Tag = site, Margin = new Thickness(0, 0, 4, 0) };
+            tab.Click += (_, _) => SiteRequested?.Invoke(site.Kind);
+            Sites.Children.Add(tab);
+        }
+    }
+
+    /// <summary>The other player was chosen. It can need another size, which the owner decides.</summary>
+    public event Action<PlayerKind>? SiteRequested;
+
+    /// <summary>Tests leave the keyboard where it is.</summary>
+    internal bool TakesFocus { get; init; } = true;
+
+    /// <summary>The player is loaded, whether or not anyone can see it.</summary>
+    internal bool IsLoadedInMemory => _browser is not null;
+
+    internal bool IsWaitingToRelease => _quiet.IsEnabled;
+
+    /// <summary>Shows and activates the window. The same player goes on as it was; another one replaces it.</summary>
+    public void Open(PlayerSite site, PixelRect bounds)
+    {
+        nint handle = new WindowInteropHelper(this).EnsureHandle();
+        OverlayWindow.Move(handle, bounds);
+        OverlayWindow.Move(handle, bounds); // Undo any resize suggested while crossing DPI boundaries.
+        _quiet.Stop();
+        ShowActivated = TakesFocus;
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        if (TakesFocus)
+        {
+            Activate(); // Someone asked for it, and wants to type or choose.
+        }
+
+        if (_browser is null || _site != site)
+        {
+            Load(site);
+        }
+        else
+        {
+            _browser.Rest(false);
+            _browser.View.Focus();
+        }
+    }
+
+    /// <summary>Ends the player and what it plays.</summary>
+    public void Release()
+    {
+        _quiet.Stop();
+        if (_browser is { } browser)
+        {
+            _browser = null;
+            _site = null;
+            Page.Children.Remove(browser.View);
+            browser.Dispose();
+        }
+    }
+
+    /// <summary>Closes for good. Closing in any other way only hides the window.</summary>
+    public void End()
+    {
+        _closing = true;
+        Release();
+        Close();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        OverlayWindow.RoundCorners(new WindowInteropHelper(this).Handle);
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (!_closing)
+        {
+            e.Cancel = true;
+            Conceal();
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.Escape && Header.IsKeyboardFocusWithin) // A page uses Escape itself.
+        {
+            e.Handled = true;
+            Conceal();
+        }
+    }
+
+    /// <summary>Takes the window away and leaves the music on.</summary>
+    public void Conceal()
+    {
+        if (IsVisible)
+        {
+            Hide();
+            _browser?.Rest(true);
+            WaitForQuiet();
+        }
+    }
+
+    private async void Load(PlayerSite site)
+    {
+        _site = site;
+        foreach (Button tab in Sites.Children)
+        {
+            bool open = Equals(tab.Tag, site);
+            tab.SetResourceReference(StyleProperty, open ? "Island.SmallButton" : "Island.SmallQuietButton");
+            AutomationProperties.SetItemStatus(tab, open ? "Selected" : string.Empty);
+        }
+
+        HostText.Text = string.Empty;
+        Say($"Opening {site.Name}…");
+        IPlayerBrowser browser = _browser ?? Create();
+        browser.View.Visibility = Visibility.Hidden; // The words show until the page has something.
+        try
+        {
+            await browser.OpenAsync(site);
+        }
+        catch (Exception) // The engine is missing, broken or blocked by a policy, and each fails in its own way.
+        {
+            if (_browser == browser)
+            {
+                Fail($"{site.Name} could not open. Island needs Microsoft Edge WebView2, which is part of Windows 11.");
+            }
+        }
+    }
+
+    private IPlayerBrowser Create()
+    {
+        IPlayerBrowser browser = _browser = _create();
+        browser.PlayingChanged += WaitForQuiet;
+        browser.Moved += address => HostText.Text = _site?.Elsewhere(address) ?? string.Empty;
+        browser.Shown += () =>
+        {
+            if (_browser == browser && browser.View.Visibility != Visibility.Visible)
+            {
+                browser.View.Visibility = Visibility.Visible;
+                MessagePanel.Visibility = Visibility.Collapsed;
+                if (IsActive)
+                {
+                    browser.View.Focus();
+                }
+            }
+        };
+        browser.Failed += () =>
+        {
+            if (_browser == browser)
+            {
+                Fail("The player stopped.");
+            }
+        };
+        Page.Children.Add(browser.View);
+        return browser;
+    }
+
+    private void Fail(string message)
+    {
+        PlayerSite? site = _site;
+        Release();
+        _site = site; // For another try.
+        Say(message);
+        RetryButton.Visibility = Visibility.Visible;
+    }
+
+    private void Say(string message)
+    {
+        Message.Text = message;
+        MessagePanel.Visibility = Visibility.Visible;
+        RetryButton.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>A hidden player that makes no sound for a while gives its memory back.</summary>
+    private void WaitForQuiet()
+    {
+        _quiet.Stop();
+        if (!IsVisible && _browser is { IsPlaying: false })
+        {
+            _quiet.Start();
+        }
+    }
+
+    private void OnHeader(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed)
+        {
+            DragMove();
+        }
+    }
+
+    private void OnBack(object sender, RoutedEventArgs e) => _browser?.Back();
+
+    private void OnReload(object sender, RoutedEventArgs e) => _browser?.Reload();
+
+    private void OnClose(object sender, RoutedEventArgs e) => Conceal();
+
+    private void OnRetry(object sender, RoutedEventArgs e)
+    {
+        if (_site is { } site)
+        {
+            Load(site);
+        }
+    }
+}

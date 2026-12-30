@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Island.Desktop"
              x:ClassModifier="internal" Focusable="False">
+    <StackPanel>
     <Border x:Name="Block" BorderThickness="0">
         <!-- ArrangeFor decides which cell each part takes. -->
         <Grid VerticalAlignment="Center">
@@ -41,4 +42,13 @@
             </StackPanel>
         </Grid>
     </Border>
+    <StackPanel x:Name="Players" Visibility="Collapsed">
+        <StackPanel x:Name="Invitation" Margin="2,4,0,12">
+            <TextBlock Text="Play music" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Island.Secondary}"
+                       Text="Choose a player. It opens here, and the music goes on after you close it." />
+        </StackPanel>
+        <UniformGrid x:Name="PlayerButtons" Columns="2" Margin="-4,0,-4,-8" />
+    </StackPanel>
+    </StackPanel>
 </UserControl>

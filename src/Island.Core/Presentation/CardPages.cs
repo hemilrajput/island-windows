@@ -9,6 +9,9 @@ public sealed record CardContent
 
     public bool Music { get; init; }
 
+    /// <summary>There is a song, not only a way to start one.</summary>
+    public bool Playing { get; init; }
+
     public bool Time { get; init; }
 
     public bool Shelf { get; init; }
@@ -41,7 +44,7 @@ public static class CardPages
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(content);
         return isDue && content.Time && status.Waiting == 0 ? CardPage.Time
-            : content.Music && status is { Active: 0, Waiting: 0, Unread: 0 } ? CardPage.Music
+            : content.Playing && status is { Active: 0, Waiting: 0, Unread: 0 } ? CardPage.Music
             : status.Waiting == 0 ? Resting(content) : CardPage.Tasks;
     }
 

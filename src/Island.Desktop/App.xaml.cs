@@ -9,6 +9,7 @@ using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Alerts;
 using Island.Core.Controls;
+using Island.Core.Media;
 using Island.Core.Settings;
 using Island.Core.Tasks;
 using Island.Windows.Audio;
@@ -34,6 +35,8 @@ public partial class App : Application
     private IdentifyBadges? _badges;
     private SettingsWindow? _settingsWindow;
     private TaskWindow? _taskWindow;
+    private PlayerWindow? _playerWindow;
+    private Surface? _playerScreen;
     private ReminderWindow? _reminderWindow;
     private Topology _topology = Topology.Empty;
     private TaskHub? _tasks;
@@ -142,6 +145,7 @@ public partial class App : Application
             ShowSettingsFor(surface);
         };
         _windows.ReminderRequested += OpenReminder;
+        _windows.PlayerRequested += OpenPlayer;
         _windows.TestRequested += SendTest;
         _windows.CaptureRequested += surface =>
         {
@@ -163,6 +167,7 @@ public partial class App : Application
             _windows.SetRedacted(false);
             _windows.SetReliable(true);
             UpdateTaskWindow();
+            CheckPlayer();
             ReleaseHeldAlerts();
             _ = _wallpaper.RefreshAsync(); // Each display can have its own picture.
         };
@@ -211,6 +216,7 @@ public partial class App : Application
             {
                 // Windows may already be mirroring, so withhold details until a scan confirms.
                 _windows.SetRedacted(true);
+                _playerWindow?.Conceal();
             }
 
             _capture.Close(); // Its still pictures no longer match the displays.
@@ -269,6 +275,7 @@ public partial class App : Application
         _windows?.Dispose();
         _taskWindow?.Close();
         _reminderWindow?.Close();
+        _playerWindow?.End();
         _settingsWindow?.Close();
         _shell?.Dispose();
         _settings?.Dispose();
@@ -291,7 +298,14 @@ public partial class App : Application
         {
             _taskWindow?.Close();
             _reminderWindow?.Close();
+            _playerWindow?.Conceal();
             ClearAlerts();
+        }
+
+        _media!.OfferPlayers(settings.MusicPlayer);
+        if (!settings.MusicPlayer)
+        {
+            EndPlayer();
         }
 
         _microphone!.Apply(settings.Microphone);
@@ -528,6 +542,7 @@ public partial class App : Application
             _capture!.Close();
             _taskWindow?.Close();
             _reminderWindow?.Close();
+            _playerWindow?.Conceal(); // Music goes on, as it does in any player.
             ClearAlerts();
         }
     }
@@ -665,6 +680,78 @@ public partial class App : Application
         _reminderWindow.Open(screen);
     }
 
+    private void OpenPlayer(Surface screen, PlayerKind kind)
+    {
+        EffectiveDisplay display = DisplayPolicy.Resolve(screen, _settings!.Current);
+        PlayerSite site = PlayerSite.Of(kind);
+        if (!_settings.Current.MusicPlayer || !_windows!.IsVisible || _displays!.IsPending || display.Reason == PrivacyReason.Mirrored
+            || display.Beside(screen.Work, screen.Dpi, site.Width, site.Height) is not { } bounds)
+        {
+            return;
+        }
+
+        _windows.CollapseAll();
+        if (_playerWindow is null)
+        {
+            _playerWindow = new PlayerWindow(() => new PlayerBrowser(PlayerFolder));
+            _playerWindow.SiteRequested += chosen =>
+            {
+                if (_playerScreen is { } on)
+                {
+                    OpenPlayer(on, chosen);
+                }
+            };
+        }
+
+        _playerScreen = screen;
+        _playerWindow.Open(site, bounds);
+    }
+
+    /// <summary>The window may now sit in the wrong place, or where others can see it.</summary>
+    private void CheckPlayer()
+    {
+        if (_playerScreen is { } before && !_topology.Screens.Any(s => s.Id == before.Id && s.Work == before.Work && s.Dpi == before.Dpi && !s.IsClone))
+        {
+            _playerWindow?.Conceal();
+            _playerScreen = null;
+        }
+    }
+
+    private void EndPlayer()
+    {
+        _playerWindow?.End();
+        _playerWindow = null;
+        _playerScreen = null;
+    }
+
+    private static string PlayerFolder => Path.Combine(SettingsStore.DefaultDirectory, "player");
+
+    /// <summary>The engine lets go of its files a moment after it ends.</summary>
+    private async Task<bool> ForgetPlayerAsync()
+    {
+        EndPlayer();
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            try
+            {
+                await Task.Run(() =>
+                {
+                    if (Directory.Exists(PlayerFolder))
+                    {
+                        Directory.Delete(PlayerFolder, true);
+                    }
+                });
+                return true;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(500);
+            }
+        }
+
+        return false;
+    }
+
     private void ShowSettings()
     {
         if (_settingsWindow is null)
@@ -672,6 +759,7 @@ public partial class App : Application
             _settingsWindow = new SettingsWindow(_settings!)
             {
                 IsShortcutFree = _shell!.IsHotKeyFree, IsShortcutTaken = IsShortcutTaken, SaveCalendarLink = _calendar!.SetLinkAsync,
+                ForgetPlayer = ForgetPlayerAsync,
             };
             Theme.FollowTitleBar(_settingsWindow);
             _settingsWindow.RefreshRequested += () => RescanDisplays();

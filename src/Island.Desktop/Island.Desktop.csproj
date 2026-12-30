@@ -12,6 +12,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Only PlayerBrowser.cs uses it. The engine itself is part of Windows 11. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <ProjectReference Include="..\Island.Core\Island.Core.csproj" />
     <ProjectReference Include="..\Island.Windows\Island.Windows.csproj" />
     <InternalsVisibleTo Include="Island.Windows.Tests" />

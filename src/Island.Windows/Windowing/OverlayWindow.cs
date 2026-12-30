@@ -108,6 +108,14 @@ public static unsafe partial class OverlayWindow
         _ = DwmSetWindowAttribute(hwnd, UseImmersiveDarkMode, &value, sizeof(int));
     }
 
+    /// <summary>Rounds a window without a title bar and gives it a shadow, as Windows 11 does for its own. Older versions ignore it.</summary>
+    public static void RoundCorners(nint hwnd)
+    {
+        const uint WindowCornerPreference = 33;
+        int round = 2;
+        _ = DwmSetWindowAttribute(hwnd, WindowCornerPreference, &round, sizeof(int));
+    }
+
     /// <summary>Asks Windows to leave a window out of recordings while it stays visible. False when Windows refuses.</summary>
     public static bool ExcludeFromCapture(nint hwnd, bool excluded)
     {

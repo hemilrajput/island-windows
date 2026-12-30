@@ -44,6 +44,9 @@ public sealed record IslandSettings
 
     public bool NowPlaying { get; init; }
 
+    /// <summary>The window with YouTube Music and Spotify.</summary>
+    public bool MusicPlayer { get; init; }
+
     public bool Microphone { get; init; }
 
     public bool SensorUse { get; init; }

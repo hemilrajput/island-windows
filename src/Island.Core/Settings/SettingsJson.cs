@@ -67,7 +67,7 @@ public static class SettingsJson
             // Older versions reject keys they do not know, so write these only when used.
             foreach ((string key, bool on) in new[]
             {
-                ("nowPlaying", settings.NowPlaying), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
+                ("nowPlaying", settings.NowPlaying), ("musicPlayer", settings.MusicPlayer), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
                 ("quickControls", settings.QuickControls), ("shelf", settings.Shelf), ("clipboardHistory", settings.ClipboardHistory),
                 ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("capture", settings.Capture),
             })
@@ -176,6 +176,7 @@ public static class SettingsJson
             LaunchAtSignIn = o.Bool("launchAtSignIn") ?? false,
             Home = o.Bool("home") ?? true,
             NowPlaying = o.Bool("nowPlaying") ?? false,
+            MusicPlayer = o.Bool("musicPlayer") ?? false,
             Microphone = o.Bool("microphone") ?? false,
             SensorUse = o.Bool("sensorUse") ?? false,
             QuickControls = o.Bool("quickControls") ?? false,

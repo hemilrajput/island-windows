@@ -65,6 +65,9 @@ internal partial class SettingsWindow : Window
     /// <summary>Forgets every copied item that is not pinned.</summary>
     public event Action? ClearClipsRequested;
 
+    /// <summary>Stops the player and deletes what its websites stored. False when something is left.</summary>
+    public Func<Task<bool>> ForgetPlayer { get; init; } = () => Task.FromResult(true);
+
     /// <summary>Asks whether the local receiver answers.</summary>
     public event Action? ConnectionTestRequested;
 
@@ -116,6 +119,7 @@ internal partial class SettingsWindow : Window
             Sound.IsChecked = settings.SoundEnabled;
             Startup.IsChecked = settings.LaunchAtSignIn;
             NowPlaying.IsChecked = settings.NowPlaying;
+            MusicPlayerBox.IsChecked = settings.MusicPlayer;
             MicrophoneBox.IsChecked = settings.Microphone;
             SensorBox.IsChecked = settings.SensorUse;
             QuickControlsBox.IsChecked = settings.QuickControls;
@@ -359,6 +363,24 @@ internal partial class SettingsWindow : Window
             bool enabled = NowPlaying.IsChecked == true;
             _service.Update(s => s with { NowPlaying = enabled });
         }
+    }
+
+    private void OnMusicPlayer(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = MusicPlayerBox.IsChecked == true;
+            _service.Update(s => s with { MusicPlayer = enabled });
+        }
+    }
+
+    private async void OnClearPlayer(object sender, RoutedEventArgs e)
+    {
+        ClearPlayer.IsEnabled = false;
+        PlayerNote.Text = "Clearing…";
+        bool cleared = await ForgetPlayer();
+        PlayerNote.Text = cleared ? "Cleared. You are signed out of both." : "Some of it is still in use. Try again in a moment.";
+        ClearPlayer.IsEnabled = true;
     }
 
     private void OnStartup(object sender, RoutedEventArgs e)

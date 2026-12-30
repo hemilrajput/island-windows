@@ -24,6 +24,26 @@ public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyRe
         RestHeight = Compact.Height, RoomHeight = PanelSpec.Expanded.Height,
     };
 
+    /// <summary>
+    /// Where a window that belongs to the island goes: next to it on the side where the card opens, and never larger
+    /// than the room there. Null when the display has no room for an island.
+    /// </summary>
+    public PixelRect? Beside(PixelRect work, int dpi, Dip width, Dip height)
+    {
+        const int Gap = 8;
+        int start = (Compact.Attached ? 0 : Compact.TopGap.Value) + (Compact.OnSide ? Active.Width.Value : Compact.Height.Value) + Gap;
+        long room = ((Compact.OnSide ? work.Width : work.Height) * Dip.BaseDpi / dpi) - start - Gap;
+        int fits = (int)Math.Max(1, room);
+        return PlacementPolicy.CalculateBounds(work, dpi, Compact with
+        {
+            Attached = false,
+            TopGap = new Dip(start),
+            Width = new Dip(Compact.OnSide ? Math.Min(width.Value, fits) : width.Value),
+            Height = new Dip(Compact.OnSide ? height.Value : Math.Min(height.Value, fits)),
+            RestHeight = Compact.Height,
+        });
+    }
+
     public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64), RestHeight = Compact.Height };
 
     /// <summary>How round the drawn shape is.</summary>

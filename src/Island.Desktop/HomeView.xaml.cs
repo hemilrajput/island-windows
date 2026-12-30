@@ -49,7 +49,7 @@ internal partial class HomeView : UserControl
         (_feeds, _details) = (feeds, reason == PrivacyReason.None);
         ShowClock();
         ShowTasks(feeds.Tasks.Snapshot);
-        CardContent offers = feeds.Offers(_details ? PrivacyLevel.Details : PrivacyLevel.Generic);
+        CardContent offers = feeds.Offers(reason);
         TimeRow.Visibility = Show(offers.Time);
         TimerTile.Visibility = Show(feeds.Time.IsEnabled);
         ShowNext();

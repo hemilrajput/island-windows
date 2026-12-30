@@ -153,10 +153,10 @@ internal partial class IslandWindow : Window
     {
         // The strip never opens and never presents anything private, whatever its display allows.
         PrivacyLevel privacy = reason == PrivacyReason.None && !IsStrip ? PrivacyLevel.Details : PrivacyLevel.Generic;
-        _content = IsStrip ? new CardContent() : feeds.Offers(privacy);
+        _content = IsStrip ? new CardContent() : feeds.Offers(reason);
         AllowDrop = feeds.Shelf.IsEnabled && !IsStrip;
         SetTasks(feeds.Tasks, feeds.Tasks.Snapshot, reason, offersPersonal);
-        SetMedia(feeds.Media, privacy);
+        SetMedia(feeds.Media, privacy, feeds.OffersPlayers(reason));
         SetControls(feeds.Controls);
         ShowTabs();
         if (IsOpen(CardPage.Home))
@@ -374,9 +374,9 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private void SetMedia(MediaHub hub, PrivacyLevel privacy)
+    private void SetMedia(MediaHub hub, PrivacyLevel privacy, bool players)
     {
-        Media.Update(hub, privacy);
+        Media.Update(hub, privacy, players);
         _cover = privacy == PrivacyLevel.Details ? hub.Artwork : null; // Its colours would reveal what is playing.
         ShowLook();
     }

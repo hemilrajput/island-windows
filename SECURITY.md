@@ -46,6 +46,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Microphone and camera use | Memory only, while the sign is on. Island reads Windows' own usage records and the mute state. It never opens either device, records, or reads device names. App names are details. |
 | Quick controls | Read while the Controls page is open, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |
 | Battery, network and PC load | Memory only, while Home is on. Battery level, the kind of network and how busy the PC is. Network, program and device names are never kept. |
+| Music players | Off unless the user turns them on. Cookies and other data of the two websites, in Island's `player` folder until the user clears it. See below. |
 | Sound level | While a song plays and its wave can be seen, Windows' own loudness value for the output is read. No sound is recorded or kept. |
 | File shelf | Paths only, in memory, cleared on exit. Island never opens, copies, moves or deletes the files. Paths and names are details. |
 | Timer and reminders | Reminder text and times in one file, encrypted for this Windows account. The timer is memory only. Reminder text is a detail. |
@@ -76,11 +77,23 @@ Encryption for the Windows account protects a copied or stolen file. It does not
 
 An .ics link gives anyone who has it the whole calendar, so it is treated like a password.
 
-- Off by default. This is the only feature so far that uses the network. Island contacts the link's own server and nobody else, and opens no listening port.
+- Off by default. Island contacts the link's own server and nobody else, and opens no listening port.
 - Only `https` and `webcal` links are accepted, and `webcal` is fetched over https. Redirects to plain http are refused. No cookies, stored sign-ins or account names are sent.
 - Settings shows the server name, never the full link. Errors shown or logged never contain the address.
 - Answers are limited to 8 MiB and 30 seconds. Island asks again every 30 minutes while the feature is on, and less often after failures.
 - Event notes, places, people and links are ignored. Event titles are details.
+
+## Music player decision
+
+YouTube Music and Spotify run in Microsoft Edge WebView2, the engine that is part of Windows 11. It gets its own window, because websites are code from someone else.
+
+- Off by default. Only a click on the Music page opens a website. Only this feature and the calendar link use the network.
+- Island does not read, change or script the pages. It sees the address, whether there is sound, and what any player tells Windows: title, artist, artwork and position.
+- Pages cannot use the microphone, camera, location, notifications, clipboard or files, cannot download and cannot open other apps. Passwords and form entries are never saved. Developer tools are off.
+- The window opens `https` addresses only. Signing in can lead through other companies' pages, so any host is allowed and the top bar names it. Links that ask for a new window go to the user's browser, only after a click.
+- The user signs in on the website itself. Island never sees a password. Cookies stay in Island's folder, apart from those of any browser. Other programs the same user runs could read them, as with any browser.
+- **Clear now** in Settings stops the player and deletes that folder. So does uninstalling with `-RemoveSettings`.
+- The websites and the engine follow their own privacy terms. The engine checks addresses with SmartScreen and can send Microsoft diagnostic data. Its crash reports are switched off.
 
 ## Sign-in startup decision
 

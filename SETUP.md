@@ -133,6 +133,8 @@ UI tests must use an STA thread with a live dispatcher. An unattended test envir
 .\scripts\package.ps1
 ```
 
+The app has one NuGet dependency, `Microsoft.Web.WebView2`, for the music players. Restore downloads it. The engine itself comes with Windows 11.
+
 This writes `artifacts\Island-<version>-win-x64.zip` and its SHA-256. The version comes from `Directory.Build.props`. The package is unsigned and meant for a private pilot only. The other PC needs the .NET 10 Desktop Runtime, unless the package was built with `-SelfContained`.
 
 Extract the zip and exit Island before each of these commands. None needs administrator rights:

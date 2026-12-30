@@ -53,6 +53,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-34 Timer, reminders and calendar | Implemented, with a page, a window for new reminders and a Settings section. No real calendar link has been tried, and the reminder window has not been opened in the running app. |
 | I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been checked on a real screen, by mouse or by shortcut. Recording: the engine and its rules exist, but nothing in the app starts it yet. |
 | I-36 Widgets | Part built: the Home page and the resting island with clock, battery, network and PC load. Device batteries, world clock, weather, to-do, notes and desktop widgets are not built. |
+| I-38 Lyrics and web drawer | Part built: YouTube Music and Spotify in a window of Island's own. Lyrics and other sites are not built. |
 | Others in M7-M11 | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
@@ -147,6 +148,14 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Own windows with made-up content, Debug build, attached and black on one display at 60 Hz: 20 opening and closing motions drew 21 frames each on average, median 16.7 ms apart, p95 36 ms, longest 61 ms. The small bars used 0.41% of the whole machine at 20 pictures a second. They now draw 11.
 - Real app, Release build of `de3083b`, attached and black, two unsaved displays at 125% and 100%: Home opened on both, Time and Controls on the first and Tasks on the second, through assistive technology. The active window never changed. 0% CPU over 10 s at rest, 78 MiB private memory.
 - Not run: the bars with real music, the wider island in the running app, 165 Hz, the motion on two displays with different refresh rates.
+
+## Music players
+
+- YouTube Music and Spotify open in a window next to the island, without a browser. Settings: `musicPlayer`.
+- Trial before building, with WebView2 159.0.4402.78, a throwaway profile, no account and the engine's sound off: YouTube Music played a song, went on while its window was hidden, and appeared in Windows' media controls with title, artist, picture and position. Pause, play and next worked from there. Spotify's page loaded, and the copy protection it needs (Widevine) was available. Without an account it plays nothing, so **playback in Spotify is not proven**.
+- Tests use a made-up browser: the page with and without a song at two widths, no offer on mirrored displays, music after closing, unloading after silence, one player at a time, the address while elsewhere, failures and trying again. Core tests cover allowed addresses and the window's place at 100%, 125% and 150% on every edge.
+- The real window with the real websites, off the screen and silent: first content after 1.1 s and 0.4 s, `http` and local files refused, the active window unchanged, stored data deleted 0.6 s after closing.
+- Not run: signing in to either service (Google can refuse sign-in inside other apps), audible sound, song changes over hours, media keys, a page that crashes, 150% scaling, Narrator, lock and mirroring with the window open.
 
 ## Issue #2, part 1
 

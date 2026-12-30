@@ -81,7 +81,7 @@ Project aliases are user-configured and still treated as private. No logs, promp
 
 - Floating tabs show the selected name when the longest name fits, so the header looks the same on every page. An attached notch centres the icons and underlines the current page. Keep the board, microphone when available, and Settings actions together. The board button gives way when the tabs need its room. Only show pages with content. A single page uses a heading.
 - On a protected display offer the relevant setup action and, if available, a personal display. Recheck display identity and visibility before moving. Never choose a hidden fullscreen surface. Do not show project actions on a restricted screen.
-- The card opens on Home, or on Tasks when a task waits or Home is switched off. It opens on Time when a timer or reminder is due and no task waits, and on Shelf while files are held over the island. It opens on Music only while a player is open and no task is active, waiting or unread. When what is behind the open page goes away, the card returns to Home, or to Tasks without it.
+- The card opens on Home, or on Tasks when a task waits or Home is switched off. It opens on Time when a timer or reminder is due and no task waits, and on Shelf while files are held over the island. It opens on Music only while there is a song and no task is active, waiting or unread. When what is behind the open page goes away, the card returns to Home, or to Tasks without it.
 - The small island says one thing, in this order: a waiting task, something due, running tasks, a running timer, the song. With none of them it shows the battery, time, network and, where a song may not be named, a small sound wave. Each part is shown whole or left out, and the time stays longest.
 - The page decides the height. An open card may grow, and never shrinks away from the pointer until it closes, changes page or loses permission to show details.
 - An alert appears below the page, so nothing moves under the pointer.
@@ -109,7 +109,19 @@ On by default, because it holds nothing personal of its own. It can be switched 
 
 Off until turned on in Settings. The Music page has the artwork, a sound wave, title, artist, previous, play/pause, next and a seek bar. The attached notch keeps its neutral background. It can reuse the current artwork as a small thumbnail on trusted displays. At 420 DIPs or wider the artwork, the wave and the controls stand side by side. A narrower card leaves out the wave. The wave follows how loud the sound is. It rests while paused, while hidden and when Windows or `motion` turns animation off. The small island has a small wave that moves in the same way. A floating card takes soft colours from the cover, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
 
-On a display that shows counts only, the page says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. The page goes away when the player closes.
+On a display that shows counts only, the page says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. The page goes away when the player closes, unless the players below are on.
+
+### Players
+
+Off until turned on in Settings. The Music page then has one button each for YouTube Music and Spotify, below the song or in its place when nothing plays. They are side by side at 420 DIPs or wider, and otherwise below each other.
+
+- A button opens the player's own website in a window next to the island, on the side where the card opens. It takes the keyboard, because someone asked for it and will want to type. It never opens by itself.
+- The top bar has Back, both players, Reload and Close. Away from the player's own pages, such as when signing in, it shows the address of the site. The bar moves the window.
+- Closing hides the window and the music goes on. The Music page, the small island and the keyboard's media keys control it. Escape closes the window only from the top bar, because the websites use that key themselves.
+- One player at a time: the other one replaces it, so two never sound at once. A hidden player that stays silent for 15 minutes is unloaded.
+- Session lock, Hide all, a display change and mirroring hide the window. The music goes on.
+- Mirrored displays do not offer the players, because the pages show an account.
+- Links to other sites open in the user's browser.
 
 ## Microphone and camera
 

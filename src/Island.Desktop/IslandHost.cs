@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Island.Core.Alerts;
 using Island.Core.Displays;
 using Island.Core.Geometry;
+using Island.Core.Media;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
@@ -65,6 +66,7 @@ internal sealed class IslandHost : IDisposable
         _window.FilesOver += OnFilesOver;
         _window.FilesDropped += OnFilesDropped;
         _window.Time.ReminderRequested += OnReminder;
+        _window.Media.PlayerRequested += OnPlayer;
         _window.Time.Grown += Grow;
         _window.Tasks.SettingsRequested += OnSettings;
         _window.Tasks.PersonalRequested += OnPersonal;
@@ -94,6 +96,9 @@ internal sealed class IslandHost : IDisposable
 
     /// <summary>Someone wants to write a reminder, which needs a window that can take the keyboard.</summary>
     public event Action<Surface>? ReminderRequested;
+
+    /// <summary>Someone wants a music website, which needs a window of its own.</summary>
+    public event Action<Surface, PlayerKind>? PlayerRequested;
 
     public event Action? TestRequested;
 
@@ -215,7 +220,7 @@ internal sealed class IslandHost : IDisposable
     /// <summary>Falls back to the tasks when what is behind the open page is gone, or may not be shown here any more.</summary>
     private bool KeepPage()
     {
-        CardPage page = CardPages.Keep(_page, _feeds.Offers(Privacy));
+        CardPage page = CardPages.Keep(_page, _feeds.Offers(Reason));
         if (page == _page)
         {
             return false;
@@ -361,6 +366,7 @@ internal sealed class IslandHost : IDisposable
         _window.FilesOver -= OnFilesOver;
         _window.FilesDropped -= OnFilesDropped;
         _window.Time.ReminderRequested -= OnReminder;
+        _window.Media.PlayerRequested -= OnPlayer;
         _window.Time.Grown -= Grow;
         _window.Tasks.SettingsRequested -= OnSettings;
         _window.Tasks.PersonalRequested -= OnPersonal;
@@ -372,6 +378,7 @@ internal sealed class IslandHost : IDisposable
         CaptureRequested = null;
         PersonalRequested = null;
         ReminderRequested = null;
+        PlayerRequested = null;
         TestRequested = null;
         IntegrationsRequested = null;
         CollapseRequested = null;
@@ -423,7 +430,7 @@ internal sealed class IslandHost : IDisposable
         else if (changed)
         {
             ShowPage(_wantsShelf && _feeds.Shelf.IsEnabled ? CardPage.Shelf
-                : CardPages.Opening(_feeds.Tasks.Snapshot.Status, _feeds.Offers(Privacy), _feeds.Time.HasDue));
+                : CardPages.Opening(_feeds.Tasks.Snapshot.Status, _feeds.Offers(Reason), _feeds.Time.HasDue));
             _wantsShelf = false;
         }
 
@@ -613,6 +620,8 @@ internal sealed class IslandHost : IDisposable
     }
 
     private void OnReminder() => ReminderRequested?.Invoke(_surface);
+
+    private void OnPlayer(PlayerKind kind) => PlayerRequested?.Invoke(_surface, kind);
 
     private void OnMouseEnter(object sender, MouseEventArgs e) => StartHover(_hoverOpen, _view == IslandView.Compact);
 

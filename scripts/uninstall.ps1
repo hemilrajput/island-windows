@@ -3,7 +3,8 @@
 Removes Island for the current user.
 .DESCRIPTION
 Removes the program, its Start menu shortcut, its own sign-in entry and its Claude Code hooks. Settings are
-kept unless -RemoveSettings is given. If Claude Code uses another settings folder, set CLAUDE_CONFIG_DIR first.
+kept unless -RemoveSettings is given, which also deletes reminders, pinned clips, the calendar link and the music
+players' sign-in. If Claude Code uses another settings folder, set CLAUDE_CONFIG_DIR first.
 #>
 param(
     [switch]$RemoveSettings,
@@ -33,8 +34,8 @@ foreach ($part in 'app', 'previous', 'incoming', 'install.ps1', 'uninstall.ps1')
 }
 if (-not (Get-ChildItem $Destination -Force)) { Remove-Item $Destination }
 if ($RemoveSettings) {
-    foreach ($file in 'settings.json', 'settings.previous.json') {
-        if (Test-Path "$Settings\$file") { Remove-Item "$Settings\$file" }
+    foreach ($part in 'settings.json', 'settings.previous.json', 'reminders.bin', 'clips.bin', 'calendar.bin', 'player') {
+        if (Test-Path "$Settings\$part") { Remove-Item "$Settings\$part" -Recurse }
     }
 }
 Write-Output 'Island was removed.'

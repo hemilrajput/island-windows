@@ -14,6 +14,9 @@ internal sealed class MediaHub(TimeProvider clock)
 
     public event Action<MediaCommand, TimeSpan>? Requested;
 
+    /// <summary>YouTube Music and Spotify can be opened in Island.</summary>
+    public bool HasPlayers { get; private set; }
+
     public NowPlaying? Current { get; private set; }
 
     public ImageSource? Artwork { get; private set; }
@@ -26,6 +29,15 @@ internal sealed class MediaHub(TimeProvider clock)
         {
             Current = current;
             Artwork = artwork;
+            Changed?.Invoke();
+        }
+    }
+
+    public void OfferPlayers(bool offered)
+    {
+        if (HasPlayers != offered)
+        {
+            HasPlayers = offered;
             Changed?.Invoke();
         }
     }

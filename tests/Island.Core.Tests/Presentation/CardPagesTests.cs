@@ -12,7 +12,7 @@ public class CardPagesTests
     [InlineData(0, 1, 0, true, CardPage.Tasks)]
     [InlineData(0, 0, 1, true, CardPage.Tasks)]
     public void Music_opens_first_only_when_no_task_needs_a_look(int active, int waiting, int unread, bool media, CardPage expected) =>
-        Assert.Equal(expected, CardPages.Opening(new IslandStatus(active, waiting, unread), new CardContent { Music = media, Time = true }, false));
+        Assert.Equal(expected, CardPages.Opening(new IslandStatus(active, waiting, unread), new CardContent { Music = true, Playing = media, Time = true }, false));
 
     [Theory]
     [InlineData(0, 0, true, CardPage.Time)]
@@ -20,7 +20,7 @@ public class CardPagesTests
     [InlineData(0, 1, true, CardPage.Tasks)]
     [InlineData(0, 0, false, CardPage.Music)]
     public void Something_due_opens_first_unless_a_task_waits(int active, int waiting, bool time, CardPage expected) =>
-        Assert.Equal(expected, CardPages.Opening(new IslandStatus(active, waiting, 2 * active), new CardContent { Music = true, Time = time }, true));
+        Assert.Equal(expected, CardPages.Opening(new IslandStatus(active, waiting, 2 * active), new CardContent { Music = true, Playing = true, Time = time }, true));
 
     [Theory]
     [InlineData(0, 0, 0, false, false, CardPage.Home)]
@@ -29,7 +29,7 @@ public class CardPagesTests
     [InlineData(0, 1, 0, true, true, CardPage.Tasks)]
     [InlineData(1, 0, 0, true, true, CardPage.Time)]
     public void Overview_opens_when_nothing_asks_for_attention(int active, int waiting, int unread, bool media, bool due, CardPage expected) =>
-        Assert.Equal(expected, CardPages.Opening(new IslandStatus(active, waiting, unread), new CardContent { Home = true, Music = media, Time = true }, due));
+        Assert.Equal(expected, CardPages.Opening(new IslandStatus(active, waiting, unread), new CardContent { Home = true, Music = true, Playing = media, Time = true }, due));
 
     [Fact]
     public void Page_falls_back_to_tasks_when_its_content_is_gone()
