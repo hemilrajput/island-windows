@@ -164,7 +164,11 @@ internal partial class IslandWindow : Window
         _content = IsStrip ? new CardContent() : feeds.Offers(reason);
         AllowDrop = feeds.Shelf.IsEnabled && !IsStrip;
         SetTasks(feeds.Tasks, feeds.Tasks.Snapshot, reason, offersPersonal);
-        SetMedia(feeds.Media, privacy, feeds.OffersPlayers(reason), IsOpen(CardPage.Music) ? feeds.Lyrics : null);
+        PrivacyLevel song = IsStrip ? PrivacyLevel.Generic : feeds.SongPrivacy(reason);
+        Media.Update(
+            feeds.Media, song, feeds.OffersPlayers(reason), IsOpen(CardPage.Music) ? feeds.Lyrics : null, feeds.Controls, IslandFeeds.MayNameSongs(reason));
+        _cover = song == PrivacyLevel.Details ? feeds.Media.Artwork : null; // Its colours would reveal what is playing.
+        ShowLook();
         SetControls(feeds.Controls);
         ShowTabs();
         if (IsOpen(CardPage.Home))
@@ -214,7 +218,7 @@ internal partial class IslandWindow : Window
 
         if (!IsStrip)
         {
-            SetSummary(feeds, privacy);
+            SetSummary(feeds, privacy, song);
         }
 
         SetMicrophone(feeds.Microphone, feeds.Sensors.Current, privacy);
@@ -258,6 +262,8 @@ internal partial class IslandWindow : Window
         AutomationProperties.SetName(this, $"Island. {ActiveLabel.Text}. {ReviewLabel.Text}. {status.Unread} unread.");
     }
 
+    public bool Offers(CardPage page) => _content.Has(page);
+
     private bool IsOpen(CardPage page) => _view == IslandView.Expanded && _page == page && _content.Has(page);
 
     public void SetTasks(TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false)
@@ -277,11 +283,11 @@ internal partial class IslandWindow : Window
     }
 
     /// <summary>The small island has room for one thing. Personal words appear only with details.</summary>
-    private void SetSummary(IslandFeeds feeds, PrivacyLevel privacy)
+    private void SetSummary(IslandFeeds feeds, PrivacyLevel privacy, PrivacyLevel songPrivacy)
     {
         IslandStatus status = feeds.Tasks.Snapshot.Status;
         TimeHub time = feeds.Time;
-        string? song = privacy == PrivacyLevel.Details && feeds.Media.Current is { Playing: true } playing ? playing.Title : null;
+        string? song = songPrivacy == PrivacyLevel.Details && feeds.Media.Current is { Playing: true } playing ? playing.Title : null;
         IslandSignal signal = SmallIsland.Choose(
             status, time.HasDue, time is { IsTimerOver: false, Timer.IsPaused: false }, song is not null);
         string text = status.GenericText; // Too narrow for project names, so always neutral.
@@ -411,13 +417,6 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private void SetMedia(MediaHub hub, PrivacyLevel privacy, bool players, LyricsHub? lyrics)
-    {
-        Media.Update(hub, privacy, players, lyrics);
-        _cover = privacy == PrivacyLevel.Details ? hub.Artwork : null; // Its colours would reveal what is playing.
-        ShowLook();
-    }
-
     /// <summary>Adds to the window's name, so it comes last. Muted and in use are not personal, so every display shows them. The app's name is.</summary>
     private void SetMicrophone(MicrophoneHub microphone, SensorUse use, PrivacyLevel privacy)
     {
@@ -499,7 +498,7 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private GlyphButton[] TabButtons => [HomeButton, TasksButton, MusicButton, TimeButton, NotesButton, ShelfButton, ClipboardButton, ControlsButton];
+    private GlyphButton[] TabButtons => [MusicButton, HomeButton, TasksButton, TimeButton, NotesButton, ShelfButton, ClipboardButton, ControlsButton];
 
     /// <summary>
     /// Takes out what a display does not offer. Windows tells assistive technology about hidden parts too, so hiding
@@ -593,21 +592,21 @@ internal partial class IslandWindow : Window
 
     public void RefreshBackdrop() => ShowLook();
 
-    /// <summary>Only floating Music takes the cover colours. An attached notch keeps its own surface.</summary>
+    /// <summary>The Music page takes the colours of the cover, whatever the surface is otherwise.</summary>
     private void ShowLook()
     {
-        Color surface = (GetValue(SurfaceProperty) as SolidColorBrush)?.Color ?? Theme.Dark.Surface;
+        bool black = _black && !SystemParameters.HighContrast;
+        Color surface = black ? Theme.Black.Surface : (GetValue(SurfaceProperty) as SolidColorBrush)?.Color ?? Theme.Dark.Surface;
         var tone = new Rgb(surface.R, surface.G, surface.B);
         CoverLook? cover = null;
         ImageSource? frost = null;
         if (!SystemParameters.HighContrast)
         {
-            cover = !_black && !_attached && _view == IslandView.Expanded && _page == CardPage.Music ? CoverLook.For(_cover, surface) : null;
+            cover = _view == IslandView.Expanded && _page == CardPage.Music ? CoverLook.For(_cover, surface) : null;
             frost = !_black && cover is null ? _backdrop?.Invoke(tone) : null;
         }
 
-        bool black = _black && !SystemParameters.HighContrast;
-        object? look = black ? (_view == IslandView.Compact ? BlackAtRest : BlackOpen) : cover is not null ? cover : frost;
+        object? look = cover is not null ? cover : black ? (_view == IslandView.Compact ? BlackAtRest : BlackOpen) : frost;
         if (_look == look)
         {
             return;
@@ -616,13 +615,11 @@ internal partial class IslandWindow : Window
         bool wasBlack = _look == BlackAtRest || _look == BlackOpen;
         _look = look;
         _frost = null;
-        if (black)
+        if (black && cover is null)
         {
             if (!wasBlack)
             {
-                var colours = new ResourceDictionary();
-                Theme.Publish(colours, Theme.Black);
-                Body.Resources = colours;
+                Body.Resources = BlackColours();
                 Shape.Background = Brushes.Black;
             }
 
@@ -631,7 +628,9 @@ internal partial class IslandWindow : Window
         }
 
         bool dark = tone.Luminance < 0.5;
-        Body.Resources = cover?.Resources ?? (frost is null ? [] : Glass.Colours(dark)); // Suits the colours behind.
+        Body.Resources = cover is null ? frost is null ? [] : Glass.Colours(dark) // Suits the colours behind.
+            : black ? new ResourceDictionary { MergedDictionaries = { BlackColours(), cover.Resources } } // The theme below may be light.
+            : cover.Resources;
         if (cover is not null)
         {
             Shape.Background = cover.Background;
@@ -649,6 +648,13 @@ internal partial class IslandWindow : Window
             Shape.SetResourceReference(Border.BackgroundProperty, "Island.Surface");
             Shape.SetResourceReference(Border.BorderBrushProperty, "Island.Border");
         }
+    }
+
+    private static ResourceDictionary BlackColours()
+    {
+        var colours = new ResourceDictionary();
+        Theme.Publish(colours, Theme.Black);
+        return colours;
     }
 
     private void PlaceFrost()

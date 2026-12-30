@@ -45,6 +45,9 @@ public sealed record IslandSettings
 
     public bool NowPlaying { get; init; }
 
+    /// <summary>Titles and covers also on displays that hide project names. Never on mirrored ones.</summary>
+    public bool SongsEverywhere { get; init; }
+
     /// <summary>Asks a website for the words of the song on the Music page.</summary>
     public bool Lyrics { get; init; }
 

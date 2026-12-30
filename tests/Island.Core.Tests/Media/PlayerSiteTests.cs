@@ -138,5 +138,7 @@ public class PlayerSiteTests
         Assert.False(IslandSettings.Default.MusicPlayer);
         Assert.DoesNotContain("musicPlayer", System.Text.Encoding.UTF8.GetString(SettingsJson.Write(IslandSettings.Default)));
         Assert.True(SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { MusicPlayer = true })).Settings!.MusicPlayer);
+        Assert.DoesNotContain("songsEverywhere", System.Text.Encoding.UTF8.GetString(SettingsJson.Write(IslandSettings.Default)));
+        Assert.True(SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { SongsEverywhere = true })).Settings!.SongsEverywhere);
     }
 }

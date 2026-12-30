@@ -33,7 +33,7 @@ namespace Island.Windows.Tests;
 public class CardPageTests
 {
     [Fact]
-    public void Card_opens_on_music_until_a_task_needs_a_look_and_leaves_with_the_song() => Run(() =>
+    public void Card_opens_on_music_unless_a_task_waits_and_leaves_with_the_song() => Run(() =>
     {
         using var desk = new Desk();
         desk.Play(null);
@@ -50,6 +50,10 @@ public class CardPageTests
         desk.Expand(false);
         desk.Play(null);
         desk.Tasks.SendTest(null);
+        desk.Expand(true);
+        Assert.Equal(CardPage.Music, desk.Details.Page); // A result can wait.
+        desk.Expand(false);
+        Report(desk.Tasks, "one", TaskState.Waiting);
         desk.Expand(true);
         Assert.Equal(CardPage.Tasks, desk.Details.Page);
         Assert.True(desk.Open.MusicButton.IsVisible);
@@ -145,7 +149,7 @@ public class CardPageTests
         desk.Expand(true);
         Assert.Equal(hasWave, desk.Open.Media.Wave.IsVisible);
         Assert.False(desk.Closed.Media.Wave.IsVisible);
-        Assert.False(desk.Open.IsTinted);
+        Assert.Equal((!SystemParameters.HighContrast, false), (desk.Open.IsTinted, desk.Closed.IsTinted));
         Assert.Equal(HorizontalAlignment.Center, desk.Open.Header.HorizontalAlignment);
         Fits(desk.Details);
         Fits(desk.Counts);
@@ -153,6 +157,81 @@ public class CardPageTests
         Assert.Null(desk.Open.MiniCover.Background);
         Assert.Null(desk.Open.Media.Cover.Background);
         Assert.DoesNotContain("secret", desk.Open.Summary.Text);
+    });
+
+    /// <summary>The black notch keeps its own colours for everything the cover does not decide, also under a light theme.</summary>
+    [Fact]
+    public void Black_notch_takes_the_covers_colours_and_gives_them_back() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Attached);
+        Theme.Apply(desk.Open.Resources, IslandTheme.Light);
+        desk.Windows.Apply(desk.Applied.Topology, desk.Applied.Settings with { Surface = IslandSurface.Black });
+        desk.Play(Cover());
+        desk.Expand(true);
+        Assert.Equal(!SystemParameters.HighContrast, desk.Open.IsTinted);
+        Assert.Equal(((SolidColorBrush)desk.Open.Body.FindResource("Island.Active")).Color, ((SolidColorBrush)desk.Open.Media.Toggle.Background).Color);
+        Click(desk.Open.TasksButton);
+        Assert.Equal((false, true), (desk.Open.IsTinted, desk.Open.IsBlack));
+        Assert.Equal(Theme.Black.Text, ((SolidColorBrush)desk.Open.Body.FindResource("Island.Text")).Color);
+    });
+
+    [Theory]
+    [InlineData(PrivacyReason.None, true, true)]
+    [InlineData(PrivacyReason.Unsaved, false, true)]
+    [InlineData(PrivacyReason.CountsOnly, false, true)]
+    [InlineData(PrivacyReason.Mirrored, false, false)] // Others may be watching.
+    [InlineData(PrivacyReason.Unverified, false, false)] // Also while Windows is still changing its displays, and while locked.
+    public void Songs_can_be_allowed_where_names_are_hidden(PrivacyReason reason, bool usually, bool allowed) => Run(() =>
+    {
+        using var desk = new Desk();
+        IslandFeeds feeds = IslandFeeds.Create(desk.Tasks, desk.Media);
+        Assert.Equal(usually, feeds.SongPrivacy(reason) == PrivacyLevel.Details);
+        desk.Media.NameEverywhere(true);
+        Assert.Equal(allowed, feeds.SongPrivacy(reason) == PrivacyLevel.Details);
+        Assert.Equal(allowed && !usually, IslandFeeds.MayNameSongs(reason));
+    });
+
+    [Fact]
+    public void Showing_songs_names_the_song_and_nothing_else() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Attached);
+        (Topology topology, IslandSettings settings) = desk.Applied;
+        settings = SettingsEditor.UpdateProfile(settings, settings.Profiles[0].Id, p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Generic } });
+        desk.Windows.Apply(DisplayPolicy.MatchProfiles(topology, settings), settings);
+        desk.Report("secret-project");
+        desk.FillPersonal();
+        desk.Play(Cover());
+        int asked = 0;
+        desk.Windows.SongNamesRequested += () => asked++;
+        desk.Expand(true);
+        Click(desk.Open.MusicButton); // It opened on what is due.
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.True(desk.Open.Media.NamesRow.IsVisible);
+        Assert.DoesNotContain("secret", Tree(desk.Open));
+        Assert.False(desk.Closed.Media.NamesRow.IsVisible); // This one is not settled, so the choice would change nothing.
+        Click(desk.Open.Media.NamesButton);
+        Assert.Equal(1, asked);
+
+        desk.Media.NameEverywhere(true);
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.Equal(("secret-song", "secret-artist"), (desk.Open.Media.TitleText.Text, desk.Open.Media.ArtistText.Text));
+        Assert.True(desk.Open.Media.Cover.IsVisible && desk.Open.Media.Seek.IsVisible);
+        Assert.False(desk.Open.Media.NamesRow.IsVisible);
+        Assert.DoesNotContain("secret", Tree(desk.Closed));
+        foreach (CardPage page in (CardPage[])[CardPage.Home, CardPage.Tasks, CardPage.Time, CardPage.Shelf])
+        {
+            Click(Tab(desk.Open, page));
+            string words = Words(desk.Open);
+            Assert.All((string[])["secret-project", "secret-reminder", "secret-event", "secret-file"], w => Assert.DoesNotContain(w, words));
+        }
+
+        desk.Expand(false);
+        desk.Time.Apply(false); // What is due would come first.
+        Assert.Equal("secret-song", desk.Open.Summary.Text);
+        desk.Windows.SetRedacted(true);
+        Assert.DoesNotContain("secret", Words(desk.Open));
     });
 
     [Fact]

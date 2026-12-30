@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
@@ -6,6 +7,7 @@ using System.Windows.Threading;
 using Island.Core.Controls;
 using Island.Core.Displays;
 using Island.Core.Geometry;
+using Island.Core.Media;
 using Island.Core.Settings;
 using Island.Desktop;
 using Island.Windows.Audio;
@@ -59,6 +61,37 @@ public class ControlsTests
         Assert.True(window.Tasks.IsVisible); // Opens on tasks again.
         Assert.Equal(tasksHeight, Height(host));
         CardPageTests.Fits(host);
+    });
+
+    [Fact]
+    public void Music_page_has_the_volume_and_leaves_everything_else_alone() => Run(() =>
+    {
+        var pc = new FakePc();
+        ControlsHub hub = pc.Hub();
+        var media = new MediaHub(TimeProvider.System);
+        using WindowCoordinator windows = Show(hub, out IslandHost host, out IslandWindow window, media);
+        media.Publish(new NowPlaying("a", "b", true, true, true, true, true, TimeSpan.Zero, TimeSpan.FromMinutes(3), media.Now), null);
+        host.TrySetExpanded(true);
+        Assert.True(window.Media.IsVisible);
+        Assert.False(window.Media.VolumePart.IsVisible); // Quick controls are off.
+        hub.Apply(true);
+        window.UpdateLayout();
+        Assert.True(window.Media.VolumePart.IsVisible);
+        Assert.Equal((1, 40), (pc.Open, (int)window.Media.VolumeSlider.Value)); // No brightness, radios or plans.
+        pc.Volume.Set(new VolumeState(55, false));
+        WaitFor(() => window.Media.VolumeSlider.Value == 55);
+        Assert.Empty(pc.Volume.Sent);
+        window.Media.VolumeSlider.Value = 30;
+        Assert.Equal([30], pc.Volume.Sent);
+        Click(window.Media.VolumeButton);
+        WaitFor(() => hub.Volume!.Muted && AutomationProperties.GetName(window.Media.VolumeButton) == "Unmute sound");
+
+        Click(window.ControlsButton);
+        WaitFor(() => pc.Open == 4);
+        Click(window.MusicButton);
+        WaitFor(() => pc.Open == 1);
+        host.TrySetExpanded(false);
+        WaitFor(() => pc.Open == 0);
     });
 
     [Fact]
@@ -165,13 +198,25 @@ public class ControlsTests
         Assert.Null(brightness.Read());
     });
 
-    private static WindowCoordinator Show(ControlsHub hub, out IslandHost host, out IslandWindow window)
+    /// <summary>With music, the display may name the song.</summary>
+    private static WindowCoordinator Show(ControlsHub hub, out IslandHost host, out IslandWindow window, MediaHub? media = null)
     {
         var tasks = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
-        var windows = new WindowCoordinator(IslandFeeds.Create(tasks, controls: hub));
+        var windows = new WindowCoordinator(IslandFeeds.Create(tasks, media, controls: hub));
         hub.Changed += windows.RefreshControls;
         windows.SetReliable(true);
-        windows.Apply(new Topology(1, [Screen()]), IslandSettings.Default with { Motion = MotionMode.Off });
+        IslandSettings settings = IslandSettings.Default with { Motion = MotionMode.Off };
+        Surface screen = Screen();
+        if (media is not null)
+        {
+            media.Changed += windows.Refresh;
+            var id = new ProfileId(Guid.NewGuid());
+            screen = screen with { Identity = new DisplayIdentity("f", "m") };
+            settings = SettingsEditor.UpdateProfile(
+                SettingsEditor.AddProfile(settings, screen.Identity, id, "Laptop"), id, p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } });
+        }
+
+        windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [screen]), settings), settings);
         host = windows.Hosts.Single();
         window = (IslandWindow)HwndSource.FromHwnd(host.Handle).RootVisual;
         return windows;

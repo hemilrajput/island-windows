@@ -288,9 +288,16 @@
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
                                 <StackPanel>
+                                    <CheckBox x:Name="SongsBox" Content="Show songs on displays that hide names" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnSongs" Unchecked="OnSongs" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Titles, artwork and lyrics then appear on every display, also one you connect later. Mirrored displays still show just the controls. Project names stay hidden." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
                                     <CheckBox x:Name="LyricsBox" Content="Show synced lyrics" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnLyrics" Unchecked="OnLyrics" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="While the Music page is open, Island sends the song's title, artist and length to lrclib.net, a free lyrics website, and nothing else. Only displays set to Show project names show lyrics." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="While the Music page is open, Island sends the song's title, artist and length to lrclib.net, a free lyrics website, and nothing else. Lyrics appear where song titles do." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
@@ -388,7 +395,7 @@
                         <StackPanel>
                             <Border Style="{DynamicResource Island.FirstRow}">
                                 <StackPanel>
-                                    <CheckBox x:Name="HomeBox" Content="Start with a Home page" MinHeight="32"
+                                    <CheckBox x:Name="HomeBox" Content="Show a Home page" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnHome" Unchecked="OnHome" />
                                     <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="The time, battery, network and how busy your PC is. The small island shows the first three while nothing is running. Your PC is measured only while you look at the page." />
                                 </StackPanel>

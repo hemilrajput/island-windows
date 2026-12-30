@@ -16,15 +16,12 @@
             <TextBlock x:Name="DateText" FontSize="13" VerticalAlignment="Bottom" Margin="10,0,8,5" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource Island.Secondary}" />
         </DockPanel>
-        <local:GlyphButton x:Name="TasksTile" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE9D5;" Click="OnTasks" />
-        <Grid x:Name="TimeRow" Margin="0,8,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <local:GlyphButton x:Name="NextTile" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE787;" Label="Next:" Margin="0,0,8,0" Click="OnTime" />
-            <local:GlyphButton x:Name="TimerTile" Grid.Column="1" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE916;" Click="OnTimer" />
-        </Grid>
+        <local:SquareGrid x:Name="Tiles">
+            <local:GlyphButton x:Name="TasksTile" Style="{DynamicResource Island.SquareTile}" Glyph="&#xE9D5;" Click="OnTasks" />
+            <local:GlyphButton x:Name="NextTile" Style="{DynamicResource Island.SquareTile}" Glyph="&#xE787;" Label="Next" Click="OnTime" />
+            <local:GlyphButton x:Name="TimerTile" Style="{DynamicResource Island.SquareTile}" Glyph="&#xE916;" Click="OnTimer" />
+            <local:GlyphButton x:Name="DropZone" Style="{DynamicResource Island.SquareDrop}" Click="OnShelf" />
+        </local:SquareGrid>
         <!-- Always the same height, so nothing below moves when the weather arrives. -->
         <Border x:Name="WeatherRow" Style="{DynamicResource Island.Block}" Margin="0,8,0,0" Padding="12,0" Height="56" ToolTip="Weather from Open-Meteo.com">
             <DockPanel>
@@ -39,54 +36,45 @@
         </Border>
         <!-- One row for the most that can be added. Fewer keep the same size. -->
         <UniformGrid x:Name="SitesRow" Rows="1" Columns="6" Margin="-3,8,-3,0" />
-        <Grid x:Name="PcRow" Margin="0,14,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition />
-                <ColumnDefinition />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <UniformGrid x:Name="Stats" Columns="2" Margin="4,0,0,0" VerticalAlignment="Center">
-                <StackPanel x:Name="ProcessorPart" Orientation="Horizontal" Margin="0,0,0,10">
-                    <local:Dial x:Name="ProcessorDial" Width="38" Height="38" Glyph="&#xEEA1;" />
-                    <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
-                        <TextBlock Text="CPU" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
-                        <TextBlock x:Name="ProcessorText" FontSize="15" FontWeight="SemiBold" />
+        <local:SquareGrid x:Name="Stats" Margin="0,8,0,0">
+            <Border x:Name="ProcessorPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
+                <StackPanel VerticalAlignment="Center">
+                    <local:Dial x:Name="ProcessorDial" Width="44" Height="44" Glyph="&#xEEA1;" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
+                        <TextBlock x:Name="ProcessorLabel" Text="CPU" FontSize="12" Margin="0,0,5,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="ProcessorText" FontSize="14" FontWeight="SemiBold" />
                     </StackPanel>
                 </StackPanel>
-                <StackPanel x:Name="MemoryPart" Orientation="Horizontal" Margin="0,0,0,10">
-                    <local:Dial x:Name="MemoryDial" Width="38" Height="38" Glyph="&#xEEA0;" Brush="{DynamicResource Island.FlowEnd}" />
-                    <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
-                        <TextBlock Text="RAM" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
-                        <TextBlock x:Name="MemoryText" FontSize="15" FontWeight="SemiBold" />
+            </Border>
+            <Border x:Name="MemoryPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
+                <StackPanel VerticalAlignment="Center">
+                    <local:Dial x:Name="MemoryDial" Width="44" Height="44" Glyph="&#xEEA0;" Brush="{DynamicResource Island.FlowEnd}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
+                        <TextBlock x:Name="MemoryLabel" Text="RAM" FontSize="12" Margin="0,0,5,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="MemoryText" FontSize="14" FontWeight="SemiBold" />
                     </StackPanel>
                 </StackPanel>
-                <StackPanel x:Name="GraphicsPart" Orientation="Horizontal">
-                    <local:Dial x:Name="GraphicsDial" Width="38" Height="38" Glyph="&#xE7F4;" Brush="{DynamicResource Island.FlowMiddle}" />
-                    <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
-                        <TextBlock Text="GPU" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
-                        <TextBlock x:Name="GraphicsText" FontSize="15" FontWeight="SemiBold" />
+            </Border>
+            <Border x:Name="GraphicsPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
+                <StackPanel VerticalAlignment="Center">
+                    <local:Dial x:Name="GraphicsDial" Width="44" Height="44" Glyph="&#xE7F4;" Brush="{DynamicResource Island.FlowMiddle}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
+                        <TextBlock x:Name="GraphicsLabel" Text="GPU" FontSize="12" Margin="0,0,5,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="GraphicsText" FontSize="14" FontWeight="SemiBold" />
                     </StackPanel>
                 </StackPanel>
-                <!-- The temperature where the PC tells, otherwise how full its drive is. -->
-                <StackPanel x:Name="LastPart" Orientation="Horizontal">
-                    <local:Dial x:Name="LastDial" Width="38" Height="38" />
-                    <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
-                        <TextBlock x:Name="LastLabel" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
-                        <TextBlock x:Name="LastText" FontSize="15" FontWeight="SemiBold" />
+            </Border>
+            <!-- The temperature where the PC tells, otherwise how full its drive is. -->
+            <Border x:Name="LastPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
+                <StackPanel VerticalAlignment="Center">
+                    <local:Dial x:Name="LastDial" Width="44" Height="44" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
+                        <TextBlock x:Name="LastLabel" FontSize="12" Margin="0,0,5,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="LastText" FontSize="14" FontWeight="SemiBold" />
                     </StackPanel>
                 </StackPanel>
-            </UniformGrid>
-            <Button x:Name="DropZone" Grid.Column="1" Style="{DynamicResource Island.DropZone}" MinHeight="92" Margin="8,0,0,0" Click="OnShelf">
-                <StackPanel>
-                    <TextBlock Text="&#xE8A5;" x:Name="DropGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="DropText" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="{DynamicResource Island.Text}" />
-                    <TextBlock x:Name="DropNote" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-                </StackPanel>
-            </Button>
-        </Grid>
+            </Border>
+        </local:SquareGrid>
         <!-- What this display leaves out, in one quiet line. -->
         <DockPanel x:Name="PrivacyRow" Margin="4,10,0,0">
             <Button x:Name="PrivacyButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallQuietButton}" Click="OnSettings" />

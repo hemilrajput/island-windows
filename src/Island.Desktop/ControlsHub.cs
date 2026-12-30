@@ -20,6 +20,8 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
     private IRadios? _radios;
     private IPowerPlans? _plans;
     private BrightnessLink? _brightness;
+    private readonly HashSet<object> _listeners = [];
+    private bool _open;
     private int _queued;
 
     public event Action? Changed;
@@ -41,6 +43,7 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
         if (IsEnabled != enabled)
         {
             IsEnabled = enabled;
+            _listeners.Clear();
             Close();
             Changed?.Invoke();
         }
@@ -55,30 +58,31 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
             return;
         }
 
+        _open = true;
         _brightness = new BrightnessLink(() => sources.Brightness(monitor), dispatcher, Raise);
         _plans = sources.Plans();
         _plans.Changed += OnPlans;
         Plans = _plans.Read();
-        try
-        {
-            _volume = sources.Volume();
-            _volume.Changed += OnVolume;
-            Volume = _volume.Read();
-        }
-        catch (COMException)
-        {
-            CloseVolume();
-        }
-
+        FollowVolume();
         _radios = sources.Radios();
         _radios.Changed += OnRadios;
         ReadRadios();
         Raise();
     }
 
+    /// <summary>The volume alone, for a page that needs nothing else.</summary>
+    public void SetVolumeViewer(object viewer, bool watching)
+    {
+        if (watching && IsEnabled ? _listeners.Add(viewer) : _listeners.Remove(viewer))
+        {
+            FollowVolume();
+        }
+    }
+
     public void Close()
     {
-        CloseVolume();
+        _open = false;
+        FollowVolume();
         _radios?.Dispose();
         _radios = null;
         _brightness?.Dispose();
@@ -89,7 +93,11 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
         Plans = [];
     }
 
-    public void Dispose() => Close();
+    public void Dispose()
+    {
+        _listeners.Clear();
+        Close();
+    }
 
     public void SetVolume(int percent)
     {
@@ -136,6 +144,28 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
     }
 
     public void OpenPage(WindowsPage page) => PageRequested?.Invoke(page);
+
+    private void FollowVolume()
+    {
+        bool wanted = IsEnabled && (_open || _listeners.Count > 0);
+        if (!wanted || sources is null)
+        {
+            CloseVolume();
+        }
+        else if (_volume is null)
+        {
+            try
+            {
+                _volume = sources.Volume();
+                _volume.Changed += OnVolume;
+                Volume = _volume.Read();
+            }
+            catch (COMException)
+            {
+                CloseVolume();
+            }
+        }
+    }
 
     private void CloseVolume()
     {

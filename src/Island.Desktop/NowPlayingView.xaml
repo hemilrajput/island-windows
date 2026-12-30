@@ -5,10 +5,9 @@
              x:ClassModifier="internal" Focusable="False">
     <StackPanel>
     <Border x:Name="Block" BorderThickness="0">
-        <!-- ArrangeFor decides which cell each part takes. -->
+        <!-- On a narrow card the buttons go below the words. Arrange decides. -->
         <Grid VerticalAlignment="Center">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
@@ -17,31 +16,46 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Border x:Name="Cover" Width="96" Height="96" CornerRadius="12" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality">
-                <Border x:Name="NoCover" CornerRadius="12" BorderThickness="1" Background="{DynamicResource Island.Tile}" BorderBrush="{DynamicResource Island.TileEdge}">
+            <Border x:Name="Cover" Width="92" Height="92" CornerRadius="16" Margin="0,0,16,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality">
+                <Border x:Name="NoCover" CornerRadius="16" BorderThickness="1" Background="{DynamicResource Island.Tile}" BorderBrush="{DynamicResource Island.TileEdge}">
                     <ContentControl Style="{DynamicResource Island.Glyph}" Content="&#xE8D6;" FontSize="32" Foreground="{DynamicResource Island.Secondary}" />
                 </Border>
             </Border>
             <!-- Stands in where the song must stay private. -->
             <local:StatusMark x:Name="Neutral" Glyph="&#xE8D6;" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Music" />
-            <local:Waveform x:Name="Wave" Grid.Column="1" Grid.RowSpan="3" Width="106" Height="84" Margin="14,0,0,0" VerticalAlignment="Center" />
-            <StackPanel x:Name="Words" Grid.Column="2">
-                <TextBlock x:Name="TitleText" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="ArtistText" FontSize="13" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+            <StackPanel x:Name="Words" Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock x:Name="TitleText" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="ArtistText" FontSize="14" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                <local:Waveform x:Name="Wave" Bar="2" Width="78" Height="22" Margin="0,8,0,0" HorizontalAlignment="Left" />
             </StackPanel>
-            <Slider x:Name="Seek" Style="{DynamicResource Island.FineSlider}" Minimum="0" IsMoveToPointEnabled="True" SmallChange="5" LargeChange="15" VerticalAlignment="Center"
+            <StackPanel x:Name="Transport" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Button x:Name="Previous" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xF8AC;" AutomationProperties.Name="Previous" Click="OnPrevious" />
+                <Button x:Name="Toggle" Style="{DynamicResource Island.PlayButton}" Margin="6,0" Click="OnToggle" />
+                <Button x:Name="Next" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xF8AD;" AutomationProperties.Name="Next" Click="OnNext" />
+            </StackPanel>
+            <Slider x:Name="Seek" Grid.Row="2" Grid.ColumnSpan="3" Style="{DynamicResource Island.SongSlider}" Margin="0,12,0,0" Minimum="0" IsMoveToPointEnabled="True" SmallChange="5" LargeChange="15"
                     AutomationProperties.Name="Position in song" ValueChanged="OnSeek"
                     Thumb.DragStarted="OnDragStarted" Thumb.DragCompleted="OnDragCompleted" />
-            <TextBlock x:Name="Elapsed" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}" />
-            <TextBlock x:Name="Total" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Island.Secondary}" />
-            <StackPanel x:Name="Transport" Orientation="Horizontal">
-                <Button x:Name="Previous" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xE892;" AutomationProperties.Name="Previous" Click="OnPrevious" />
-                <Button x:Name="Toggle" Style="{DynamicResource Island.PlayButton}" Margin="6,0" Click="OnToggle" />
-                <Button x:Name="Next" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xE893;" AutomationProperties.Name="Next" Click="OnNext" />
-            </StackPanel>
+            <DockPanel x:Name="Foot" Grid.Row="3" Grid.ColumnSpan="3" Margin="0,2,0,0">
+                <TextBlock x:Name="Elapsed" DockPanel.Dock="Left" FontSize="12" MinWidth="44" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource Island.Secondary}" />
+                <TextBlock x:Name="Total" DockPanel.Dock="Right" FontSize="12" MinWidth="44" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource Island.Secondary}" />
+                <StackPanel x:Name="VolumePart" Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button x:Name="VolumeButton" Style="{DynamicResource Island.IconButton}" Width="28" Height="28" FontSize="14" Click="OnVolumeButton" />
+                    <Slider x:Name="VolumeSlider" Style="{DynamicResource Island.FineSlider}" Width="130" Maximum="100" SmallChange="2" LargeChange="10" IsMoveToPointEnabled="True" Margin="4,0,0,0"
+                            AutomationProperties.Name="Volume" ValueChanged="OnVolume" />
+                </StackPanel>
+            </DockPanel>
         </Grid>
     </Border>
+    <!-- One click, because nobody expects a player without a title. -->
+    <DockPanel x:Name="NamesRow" Margin="4,8,0,0" Visibility="Collapsed">
+        <Button x:Name="NamesButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallButton}" Content="Show songs"
+                ToolTip="Show titles and covers on every display that is not mirrored. Project names stay hidden." Click="OnNames" />
+        <ContentControl Style="{DynamicResource Island.Glyph}" DockPanel.Dock="Left" Content="&#xE72E;" FontSize="13" Margin="0,0,8,0" Foreground="{DynamicResource Island.Secondary}" />
+        <TextBlock Text="Song names are hidden here" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+    </DockPanel>
     <!-- Always the same height, so nothing below moves from line to line. -->
     <Grid x:Name="LyricsPart" Height="82" Margin="2,14,2,0" Visibility="Collapsed">
         <Grid.RowDefinitions>

@@ -159,6 +159,14 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Real app, Release build of `f412cf0`, attached and black: the Music page and its YouTube Music button were pressed through assistive technology. The window opened centred under the island at 125% and showed the website, and its Close button hid it. The active window never changed, so taking the keyboard after a real click is unproven. The engine used 448 MB of private memory in 7 processes, Island itself 104 MB.
 - Not run: signing in to either service (Google can refuse sign-in inside other apps), audible sound, song changes over hours, media keys, a page that crashes, 150% scaling, Narrator, lock and mirroring with the window open.
 
+## Player and square tiles
+
+- After screenshots from the user: Music is the first tab and the page a card opens on. The page is a full player with a progress wave, time left and volume, and has the colours of the cover on every surface. Home is made of squares.
+- Both of the user's displays hide names, so the page only said "Media playing". Songs now have a switch of their own: **Show songs** on the page, or Settings → Music. Setting: `songsEverywhere`.
+- Tests: where songs may be named for every kind of display, that nothing else is named with them, the volume alone being opened and let go, the black notch taking the cover's colours and giving them back under a light theme, square tiles and full rows, and the card taking a new height when a song starts. Pictures were reviewed in black at 460 and 280 DIPs.
+- Real app, Release build, attached and black, 125%, on a display that hides names, with a silent made-up song in Windows' media controls: the card opened on Music with title, artist, cover, its colours, the time and the volume, and paused the song. The small island named it 0.4 s after it started, five times out of five. One earlier try missed it. That was the first start of a freshly built test program, which is the likely reason. YouTube Music opened from the page and listed songs without an account.
+- Not run: the volume slider on real sound, 150%, Narrator, a song played in Island's own player by the user.
+
 ## Agent timelines
 
 - The Tasks window shows when each task ran and when it waited for you, as one bar and in words. A line below sums up everything that ended since Island started. The card only says how long a task took.

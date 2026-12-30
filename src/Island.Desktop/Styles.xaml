@@ -396,6 +396,71 @@
     </Style>
 
     <!-- Where files can be dropped. Dashed, as everywhere. -->
+    <!-- A square on the Home page: a symbol above, what it says below, and what it is about in the last line. -->
+    <Style x:Key="Island.SquareTile" TargetType="local:GlyphButton" BasedOn="{StaticResource Island.InfoTile}">
+        <Setter Property="Height" Value="NaN" />
+        <Setter Property="Padding" Value="11,10,9,9" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:GlyphButton">
+                    <Border CornerRadius="14" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <DockPanel>
+                            <TextBlock x:Name="Symbol" DockPanel.Dock="Top" Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" />
+                            <StackPanel VerticalAlignment="Bottom">
+                                <TextBlock x:Name="Words" Text="{TemplateBinding State}" FontSize="13" FontWeight="SemiBold" LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="32"
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{TemplateBinding Label}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsLow" Value="True">
+                            <Setter TargetName="Words" Property="MaxHeight" Value="16" />
+                        </Trigger>
+                        <Trigger Property="IsOn" Value="False">
+                            <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource Island.Active}" />
+                        </Trigger>
+                        <!-- Something waits or is due. The words say what. -->
+                        <Trigger Property="IsOn" Value="True">
+                            <Setter TargetName="Symbol" Property="Foreground" Value="{DynamicResource Island.Waiting}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A place for files, with the same parts. -->
+    <Style x:Key="Island.SquareDrop" TargetType="local:GlyphButton" BasedOn="{StaticResource Island.SquareTile}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:GlyphButton">
+                    <Grid>
+                        <Rectangle x:Name="Dashes" RadiusX="14" RadiusY="14" Fill="{DynamicResource Island.Tile}" Stroke="{DynamicResource Island.Edge}" StrokeThickness="1" StrokeDashArray="4,3" />
+                        <DockPanel Margin="12,11,10,10">
+                            <TextBlock DockPanel.Dock="Top" Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Island.Active}" />
+                            <StackPanel VerticalAlignment="Bottom">
+                                <TextBlock x:Name="Words" Text="{TemplateBinding State}" FontSize="13" FontWeight="SemiBold" LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="32"
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{TemplateBinding Label}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsLow" Value="True">
+                            <Setter TargetName="Words" Property="MaxHeight" Value="16" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Dashes" Property="Stroke" Value="{DynamicResource Island.Active}" />
+                            <Setter TargetName="Dashes" Property="Fill" Value="{DynamicResource Island.TileHover}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="Island.DropZone" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
         <Setter Property="Foreground" Value="{DynamicResource Island.Secondary}" />
@@ -531,6 +596,68 @@
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="Core" Property="Width" Value="14" />
                                                     <Setter TargetName="Core" Property="Height" Value="14" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <!-- A player that cannot seek gets a plain progress bar. -->
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Knob" Property="Opacity" Value="0" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The song: a wave up to the knob and a straight line after it. -->
+    <Style x:Key="Island.SongSlider" TargetType="Slider">
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid Background="Transparent">
+                        <Track x:Name="PART_Track">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False" IsTabStop="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Grid Background="Transparent">
+                                                <local:WaveLine Brush="{DynamicResource Island.Active}" />
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False" IsTabStop="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Grid Background="Transparent">
+                                                <Border Height="4" CornerRadius="2" Background="{DynamicResource Island.Edge}" Opacity="0.6" />
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb x:Name="Knob">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Grid Width="12" Height="24" Background="Transparent">
+                                                <Rectangle x:Name="Core" Width="4" Height="16" RadiusX="2" RadiusY="2" Fill="{DynamicResource Island.Text}" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Core" Property="Width" Value="6" />
+                                                    <Setter TargetName="Core" Property="Height" Value="20" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>

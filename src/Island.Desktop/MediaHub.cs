@@ -17,6 +17,9 @@ internal sealed class MediaHub(TimeProvider clock)
     /// <summary>YouTube Music and Spotify can be opened in Island.</summary>
     public bool HasPlayers { get; private set; }
 
+    /// <summary>The user lets every display name the song, except mirrored ones.</summary>
+    public bool NamesEverywhere { get; private set; }
+
     public NowPlaying? Current { get; private set; }
 
     public ImageSource? Artwork { get; private set; }
@@ -38,6 +41,15 @@ internal sealed class MediaHub(TimeProvider clock)
         if (HasPlayers != offered)
         {
             HasPlayers = offered;
+            Changed?.Invoke();
+        }
+    }
+
+    public void NameEverywhere(bool named)
+    {
+        if (NamesEverywhere != named)
+        {
+            NamesEverywhere = named;
             Changed?.Invoke();
         }
     }

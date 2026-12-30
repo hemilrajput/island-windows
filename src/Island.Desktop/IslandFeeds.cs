@@ -22,7 +22,6 @@ internal sealed record IslandFeeds(
         {
             Home = Pc.IsEnabled,
             Music = Media.Current is not null || OffersPlayers(reason),
-            Playing = Media.Current is not null,
             Time = Time.IsEnabled || Time.Clocks.Count > 0 || (details && Calendar.IsEnabled),
             Notes = details && Notes?.IsEnabled == true,
             Shelf = Shelf.IsEnabled,
@@ -37,6 +36,16 @@ internal sealed record IslandFeeds(
     /// </summary>
     public bool OffersPlayers(PrivacyReason reason) =>
         Media.HasPlayers && reason != PrivacyReason.Mirrored;
+
+    /// <summary>
+    /// A song names no project, so the user can allow it on displays that hide names. A mirrored display and one that is
+    /// not settled yet stay out of that, because others may be watching.
+    /// </summary>
+    public PrivacyLevel SongPrivacy(PrivacyReason reason) =>
+        reason == PrivacyReason.None || (Media.NamesEverywhere && MayNameSongs(reason)) ? PrivacyLevel.Details : PrivacyLevel.Generic;
+
+    /// <summary>Whether the choice makes a difference on such a display.</summary>
+    public static bool MayNameSongs(PrivacyReason reason) => reason is PrivacyReason.Unsaved or PrivacyReason.CountsOnly;
 
     /// <summary>Anything left out stays switched off.</summary>
     public static IslandFeeds Create(

@@ -62,7 +62,7 @@ internal partial class HomeView : UserControl
         ShowClock();
         ShowTasks(feeds.Tasks.Snapshot);
         CardContent offers = feeds.Offers(reason);
-        TimeRow.Visibility = Show(feeds.Time.IsEnabled || (_details && feeds.Calendar.IsEnabled));
+        NextTile.Visibility = Show(feeds.Time.IsEnabled || (_details && feeds.Calendar.IsEnabled));
         TimerTile.Visibility = Show(feeds.Time.IsEnabled);
         ShowNext();
         ShowTimer();
@@ -102,23 +102,33 @@ internal partial class HomeView : UserControl
         _digits.Restart();
     }
 
-    /// <summary>On a narrow card the files go below the numbers.</summary>
+    private (Dial Dial, TextBlock Label, TextBlock Text)[] Numbers =>
+    [
+        (ProcessorDial, ProcessorLabel, ProcessorText), (MemoryDial, MemoryLabel, MemoryText),
+        (GraphicsDial, GraphicsLabel, GraphicsText), (LastDial, LastLabel, LastText),
+    ];
+
+    /// <summary>A narrow card has two tiles in a row.</summary>
     public void SetNarrow(bool narrow)
     {
         _narrow = narrow;
         ShowTimer();
         WeatherDays.Visibility = Show(!narrow);
         ShowSites(_sites);
-        bool alone = narrow || DropZone.Visibility != Visibility.Visible;
-        Grid.SetColumnSpan(Stats, alone ? 2 : 1);
-        Stats.Columns = alone && !narrow ? 4 : 2;
-        Grid.SetRow(DropZone, narrow ? 1 : 0);
-        Grid.SetColumn(DropZone, narrow ? 0 : 1);
-        Grid.SetColumnSpan(DropZone, narrow ? 2 : 1);
-        DropZone.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(8, 0, 0, 0);
         DateText.Visibility = Show(!narrow);
-        double below = Stats.Columns == 4 ? 0 : 10;
-        ProcessorPart.Margin = MemoryPart.Margin = new Thickness(0, 0, 0, below);
+        Tiles.Columns = narrow ? 2 : 4;
+        Tiles.Tallest = narrow ? 78 : double.PositiveInfinity;
+        foreach (GlyphButton tile in Tiles.Children)
+        {
+            tile.IsLow = narrow;
+        }
+
+        foreach ((Dial dial, TextBlock label, TextBlock text) in Numbers)
+        {
+            dial.Width = dial.Height = narrow ? 28 : 44; // Its symbol stands for the name where that has no room.
+            label.Visibility = Show(!narrow);
+            text.FontSize = narrow ? 12 : 14;
+        }
     }
 
     private void ShowClock()
@@ -142,12 +152,13 @@ internal partial class HomeView : UserControl
         {
             (status.Waiting, "waiting"), (status.Active, "running"), (status.Unread, "unread"),
         }.Where(c => c.Item1 > 0).Select(c => $"{c.Item1} {c.Item2}"));
+        string most = string.Join(" · ", counts.Split(" · ").Take(2)); // A square has no room for all three.
         TasksTile.IsOn = status.Waiting > 0;
         TasksTile.Glyph = status.Waiting > 0 ? StatusMark.Attention : "\uE9D5";
-        TasksTile.Label = first is null ? "Tasks:" : $"{first.Project}:";
+        TasksTile.Label = first is null ? "Tasks" : first.Project;
         TasksTile.State = first is not null ? $"{TaskText.Describe(first)}{(snapshot.Items.Count > 1 ? $" · {snapshot.Items.Count - 1} more" : string.Empty)}"
-            : counts.Length > 0 ? counts : "Nothing running";
-        AutomationProperties.SetName(TasksTile, $"{TasksTile.Label} {TasksTile.State}. Show tasks");
+            : counts.Length > 0 ? most : "Nothing running";
+        AutomationProperties.SetName(TasksTile, $"{TasksTile.Label}: {(first is null && counts.Length > 0 ? counts : TasksTile.State)}. Show tasks");
     }
 
     private void ShowNext()
@@ -162,23 +173,24 @@ internal partial class HomeView : UserControl
         CalendarEvent? meeting = _details && feeds.Calendar.IsEnabled ? feeds.Calendar.Next : null;
         (Reminder Reminder, DateTimeOffset Due, bool IsDue)[] reminders = time.IsEnabled ? [.. time.Upcoming] : [];
         bool due = reminders.Any(r => r.IsDue);
-        string text;
+        string text, when = string.Empty;
         if (!_details)
         {
             text = reminders.Length == 0 ? "Nothing planned" : reminders.Length == 1 ? "1 reminder" : $"{reminders.Length} reminders";
         }
         else if (reminders.Length > 0 && (meeting is null || due || reminders[0].Due <= meeting.Start))
         {
-            text = $"{reminders[0].Reminder.Text} • {(reminders[0].IsDue ? "now" : When(reminders[0].Due))}";
+            (text, when) = (reminders[0].Reminder.Text, reminders[0].IsDue ? "Now" : When(reminders[0].Due));
         }
         else
         {
-            text = meeting is null ? "Nothing planned" : $"{meeting.Title} • {When(meeting.Start)}";
+            (text, when) = meeting is null ? ("Nothing planned", string.Empty) : (meeting.Title, When(meeting.Start));
         }
 
         NextTile.State = text;
+        NextTile.Label = when.Length > 0 ? when : "Next";
         NextTile.IsOn = due;
-        AutomationProperties.SetName(NextTile, $"Next: {text}. Show time");
+        AutomationProperties.SetName(NextTile, $"Next: {text}{(when.Length > 0 ? $", {when}" : string.Empty)}. Show time");
 
         string When(DateTimeOffset at) => TimeText.Day(at, time.Zone) == TimeText.Day(time.Now, time.Zone)
             ? TimeText.Clock(at, time.Zone) : TimeText.When(at, time.Now, time.Zone);
@@ -192,7 +204,8 @@ internal partial class HomeView : UserControl
         }
 
         TimerTile.IsOn = time.IsTimerOver;
-        TimerTile.Label = time.IsTimerOver ? "Time’s up" : time.Timer is { } timer ? timer.TextAt(time.Now) : _narrow ? "Focus" : "Focus timer";
+        TimerTile.State = time.IsTimerOver ? "Time’s up" : time.Timer is { } timer ? timer.TextAt(time.Now) : "Focus";
+        TimerTile.Label = time.Timer is null && !time.IsTimerOver ? "25 min" : "Timer";
         TimerTile.ToolTip = time.Timer is null ? "Start 25 minutes" : "Show timer";
         AutomationProperties.SetName(TimerTile, time.Timer is null ? "Start a focus timer of 25 minutes" : "Show timer");
     }
@@ -217,18 +230,19 @@ internal partial class HomeView : UserControl
         }
 
         PcLoad? load = pc.Load;
-        Set(ProcessorDial, ProcessorText, load?.Processor, "%");
-        Set(MemoryDial, MemoryText, load?.Memory, "%");
-        Set(GraphicsDial, GraphicsText, load?.Graphics, "%");
+        Set(ProcessorPart, ProcessorDial, ProcessorText, "CPU", load?.Processor, "%");
+        Set(MemoryPart, MemoryDial, MemoryText, "RAM", load?.Memory, "%");
+        Set(GraphicsPart, GraphicsDial, GraphicsText, "GPU", load?.Graphics, "%");
         bool warm = load?.Celsius is not null;
         int? last = warm ? load!.Celsius : load?.Disk;
         LastLabel.Text = warm ? "Temp" : "Disk";
         LastDial.Glyph = warm ? "\uE9CA" : "\uEDA2";
         LastDial.SetResourceReference(Dial.BrushProperty, last >= (warm ? 85 : 90) ? "Island.Waiting" : "Island.Good");
-        Set(LastDial, LastText, last, warm ? "°C" : "%");
+        Set(LastPart, LastDial, LastText, LastLabel.Text, last, warm ? "°C" : "%");
 
-        static void Set(Dial dial, TextBlock text, int? value, string unit)
+        static void Set(Border part, Dial dial, TextBlock text, string name, int? value, string unit)
         {
+            part.ToolTip = name;
             dial.Value = value ?? double.NaN;
             text.Text = value is null ? "–" : $"{value}{unit}";
         }
@@ -306,10 +320,11 @@ internal partial class HomeView : UserControl
     private void ShowShelf(bool offered, int count)
     {
         DropZone.Visibility = Show(offered && !IsWidget);
-        DropGlyph.Text = count > 0 ? "\uE8F1" : "\uE72D";
-        DropText.Text = count > 0 ? $"{count} on the shelf" : "Drop files here";
-        DropNote.Text = count > 0 ? "Drop more, or open it" : "They wait on the shelf";
-        AutomationProperties.SetName(DropZone, $"{DropText.Text}. Show shelf");
+        DropZone.Glyph = count > 0 ? "\uE8F1" : "\uE72D";
+        DropZone.State = count == 0 ? "Drop files" : count == 1 ? "1 item" : $"{count} items";
+        DropZone.Label = "Shelf";
+        DropZone.ToolTip = count > 0 ? "Drop more, or open it" : "They wait on the shelf";
+        AutomationProperties.SetName(DropZone, count > 0 ? $"{DropZone.State} on the shelf. Show shelf" : "Drop files here. Show shelf");
     }
 
     private void OnTasks(object sender, RoutedEventArgs e) => PageRequested?.Invoke(CardPage.Tasks);

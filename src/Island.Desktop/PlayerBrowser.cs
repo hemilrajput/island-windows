@@ -66,7 +66,11 @@ internal sealed class PlayerBrowser(string folder) : IPlayerBrowser
         if (_view.CoreWebView2 is null)
         {
             CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(
-                null, folder, new CoreWebView2EnvironmentOptions { IsCustomCrashReportingEnabled = true }); // Crash reports are not sent.
+                null, folder, new CoreWebView2EnvironmentOptions
+                {
+                    IsCustomCrashReportingEnabled = true, // Crash reports are not sent.
+                    ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay, // Thin ones, because the window is small.
+                });
             if (_disposed)
             {
                 return;

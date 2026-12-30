@@ -9,9 +9,6 @@ public sealed record CardContent
 
     public bool Music { get; init; }
 
-    /// <summary>There is a song, not only a way to start one.</summary>
-    public bool Playing { get; init; }
-
     public bool Time { get; init; }
 
     public bool Notes { get; init; }
@@ -39,20 +36,18 @@ public sealed record CardContent
 public static class CardPages
 {
     /// <summary>
-    /// A waiting task comes first, then whatever is due. A song only when there is nothing to know about tasks.
-    /// Otherwise the overview, which also counts the tasks.
+    /// A waiting task comes first, then whatever is due. Otherwise music, playing or not, and without it the overview.
     /// </summary>
     public static CardPage Opening(IslandStatus status, CardContent content, bool isDue)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(content);
         return isDue && content.Time && status.Waiting == 0 ? CardPage.Time
-            : content.Playing && status is { Active: 0, Waiting: 0, Unread: 0 } ? CardPage.Music
             : status.Waiting == 0 ? Resting(content) : CardPage.Tasks;
     }
 
     /// <summary>Where nothing in particular is asked for.</summary>
-    private static CardPage Resting(CardContent content) => content.Home ? CardPage.Home : CardPage.Tasks;
+    private static CardPage Resting(CardContent content) => content.Music ? CardPage.Music : content.Home ? CardPage.Home : CardPage.Tasks;
 
     /// <summary>Keeps the page unless what it shows is gone.</summary>
     public static CardPage Keep(CardPage page, CardContent content)

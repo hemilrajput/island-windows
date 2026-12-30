@@ -27,8 +27,8 @@ public class HomeTests
         desk.Report("one"); // Failed, so unread.
         desk.Expand(true);
         Assert.Equal((CardPage.Home, CardPage.Home), (desk.Details.Page, desk.Counts.Page));
-        Assert.Equal("one:", desk.Open.Home.TasksTile.Label);
-        Assert.Equal(("Tasks:", "1 unread"), (desk.Closed.Home.TasksTile.Label, desk.Closed.Home.TasksTile.State));
+        Assert.Equal("one", desk.Open.Home.TasksTile.Label);
+        Assert.Equal(("Tasks", "1 unread"), (desk.Closed.Home.TasksTile.Label, desk.Closed.Home.TasksTile.State));
         Assert.False(desk.Open.Home.PrivacyRow.IsVisible);
         Assert.True(desk.Closed.Home.PrivacyRow.IsVisible); // One line, and everything else is still there.
         Click(desk.Open.Home.TasksTile);
@@ -53,16 +53,37 @@ public class HomeTests
         Settle(desk);
         Fits(desk.Details);
         Fits(desk.Counts);
-        Assert.False(desk.Open.Home.TimeRow.IsVisible || desk.Open.Home.DropZone.IsVisible);
+        Assert.False(desk.Open.Home.NextTile.IsVisible || desk.Open.Home.DropZone.IsVisible);
 
         desk.FillPersonal();
         Settle(desk);
         Fits(desk.Details);
-        Assert.True(desk.Open.Home.TimeRow.IsVisible && desk.Open.Home.DropZone.IsVisible);
-        Assert.Equal("1 on the shelf", desk.Open.Home.DropText.Text);
+        Assert.True(desk.Open.Home.NextTile.IsVisible && desk.Open.Home.DropZone.IsVisible);
+        Assert.Equal("1 item", desk.Open.Home.DropZone.State);
         Assert.Equal("2 reminders", desk.Closed.Home.NextTile.State);
         Click(desk.Open.Home.DropZone);
         Assert.Equal(CardPage.Shelf, desk.Details.Page);
+    });
+
+    [Fact]
+    public void Tiles_are_square_and_every_row_is_full() => Run(() =>
+    {
+        Assert.Equal([1, 1, 1, 1], SquareGrid.Spans(4, 4));
+        Assert.Equal([2, 1, 1], SquareGrid.Spans(3, 4));
+        Assert.Equal([2, 2], SquareGrid.Spans(2, 4));
+        Assert.Equal([4], SquareGrid.Spans(1, 4));
+        Assert.Equal([1, 1, 2], SquareGrid.Spans(3, 2));
+        Assert.Empty(SquareGrid.Spans(0, 4));
+
+        using var desk = new Desk(styled: true, shape: IslandShape.Attached);
+        desk.Pc.Apply(true);
+        desk.FillPersonal();
+        desk.Expand(true);
+        Click(desk.Open.HomeButton);
+        Settle(desk);
+        FrameworkElement[] tiles = [.. desk.Open.Home.Tiles.Children.Cast<FrameworkElement>(), .. desk.Open.Home.Stats.Children.Cast<FrameworkElement>()];
+        Assert.Equal(8, tiles.Length);
+        Assert.All(tiles, t => Assert.Equal(t.ActualWidth, t.ActualHeight, 1.0));
     });
 
     [Fact]
@@ -73,9 +94,9 @@ public class HomeTests
         desk.Windows.Refresh();
         desk.Expand(true);
         Click(desk.Open.Home.TimerTile);
-        Assert.Equal((CardPage.Home, "25:00"), (desk.Details.Page, desk.Open.Home.TimerTile.Label));
+        Assert.Equal((CardPage.Home, "25:00"), (desk.Details.Page, desk.Open.Home.TimerTile.State));
         desk.Clock.Now += TimeSpan.FromSeconds(5);
-        Until(() => desk.Open.Home.TimerTile.Label == "24:55"); // By itself.
+        Until(() => desk.Open.Home.TimerTile.State == "24:55"); // By itself.
         Click(desk.Open.Home.TimerTile);
         Assert.Equal(CardPage.Time, desk.Details.Page);
         Assert.False(desk.Open.Home.HasTimer);

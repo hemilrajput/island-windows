@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Island.Core.Controls;
 using Island.Core.Media;
 using Island.Core.Settings;
 
@@ -15,6 +16,7 @@ internal partial class NowPlayingView : UserControl
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Ticker _lines;
     private MediaHub? _hub;
+    private ControlsHub? _controls;
     private LyricSheet? _sheet;
     private bool _updating;
     private bool _dragging;
@@ -28,7 +30,7 @@ internal partial class NowPlayingView : UserControl
         {
             var button = new GlyphButton
             {
-                Glyph = "\uE8D6", Label = site.Name, Content = $"Open {site.Name}", Margin = new Thickness(4, 0, 4, 8),
+                Label = site.Name, Content = $"Open {site.Name}", Margin = new Thickness(4, 0, 4, 8),
             };
             button.SetResourceReference(StyleProperty, "Island.InfoTile");
             button.Click += (_, _) => PlayerRequested?.Invoke(site);
@@ -36,17 +38,30 @@ internal partial class NowPlayingView : UserControl
         }
 
         _tick.Tick += (_, _) => ShowPosition();
-        IsVisibleChanged += (_, _) => RunTimer();
-        Unloaded += (_, _) => _tick.Stop();
+        IsVisibleChanged += (_, _) =>
+        {
+            RunTimer();
+            ShowVolume();
+        };
+        Unloaded += (_, _) =>
+        {
+            _tick.Stop();
+            _controls?.SetVolumeViewer(this, false);
+        };
     }
 
     public event Action<PlayerSite>? PlayerRequested;
 
+    /// <summary>Someone wants to see songs on displays that hide names.</summary>
+    public event Action? NamesRequested;
+
     internal bool IsTicking => _tick.IsEnabled;
 
-    public void Update(MediaHub hub, PrivacyLevel privacy, bool players = false, LyricsHub? lyrics = null)
+    /// <summary>Offers to name songs where that choice is open.</summary>
+    public void Update(
+        MediaHub hub, PrivacyLevel privacy, bool players = false, LyricsHub? lyrics = null, ControlsHub? controls = null, bool offersNames = false)
     {
-        _hub = hub;
+        (_hub, _controls) = (hub, controls);
         NowPlaying? media = hub.Current;
         Block.Visibility = Show(media is not null || !players);
         Players.Visibility = Show(players);
@@ -55,8 +70,10 @@ internal partial class NowPlayingView : UserControl
         bool details = _details = media is not null && privacy == PrivacyLevel.Details;
         TitleText.Text = details ? media!.Title : string.Empty; // Arrange fills in the rest.
         ArtistText.Text = details ? media!.Artist : string.Empty;
+        TitleText.ToolTip = details ? media!.Title : null; // A long one is cut.
         ArtistText.Visibility = Show(ArtistText.Text.Length > 0);
         Cover.Visibility = Show(details);
+        NamesRow.Visibility = Show(media is not null && !details && offersNames);
         Arrange();
         ImageSource? art = details ? hub.Artwork : null;
         if (!ReferenceEquals((Cover.Background as ImageBrush)?.ImageSource, art))
@@ -67,16 +84,18 @@ internal partial class NowPlayingView : UserControl
         NoCover.Visibility = Show(art is null);
         _hasPosition = details && media!.Duration > TimeSpan.Zero;
         Seek.Visibility = Elapsed.Visibility = Total.Visibility = Show(_hasPosition);
+        WaveLine.SetIsWavy(Seek, media?.Playing == true);
         Wave.Update(details && media!.Playing, AllowsMotion ? hub.Meter : null);
         Previous.IsEnabled = media?.CanPrevious == true;
         Next.IsEnabled = media?.CanNext == true;
         Toggle.IsEnabled = media?.CanToggle == true;
-        Toggle.Content = media?.Playing == true ? "\uE769" : "\uE768";
+        Toggle.Content = media?.Playing == true ? "\uF8AE" : "\uF5B0";
         AutomationProperties.SetName(Toggle, media?.Playing == true ? "Pause" : "Play");
         Seek.IsEnabled = media?.CanSeek == true;
         _sheet = _hasPosition ? lyrics?.For(media!) : null; // Without a position nobody knows which line it is.
         LyricsPart.Visibility = Show(_sheet is not null);
         ShowPosition();
+        ShowVolume();
         RunTimer();
         ShowLine();
         _lines.Restart();
@@ -104,7 +123,7 @@ internal partial class NowPlayingView : UserControl
     /// <summary>Whether the wave may follow the sound.</summary>
     public bool AllowsMotion { get; set; } = true;
 
-    /// <summary>A wide card has the wave between the cover and everything else.</summary>
+    /// <summary>A wide card has the buttons beside the words, and room for a wave.</summary>
     public void SetWide(bool wide)
     {
         if (_wide != wide)
@@ -117,42 +136,29 @@ internal partial class NowPlayingView : UserControl
     private void Arrange()
     {
         bool details = _details, stacked = details && !_wide;
-        PlayerButtons.Columns = _wide ? 2 : 1; // Side by side, a narrow card cuts their names.
+        // Side by side, a narrow card has room for the names or the symbols. Below a song the height counts.
+        bool bare = !_wide && Invitation.Visibility != Visibility.Visible;
+        PlayerButtons.Columns = _wide || bare ? 2 : 1;
+        foreach (GlyphButton player in PlayerButtons.Children)
+        {
+            player.Glyph = bare ? string.Empty : "\uE8D6";
+        }
+
         if (!details)
         {
             TitleText.Text = _wide ? "Media playing" : "Music";
         }
 
         Neutral.Visibility = Show(!details && _wide);
-
-        Cover.Width = Cover.Height = stacked ? 96 : 100;
-        Cover.Margin = new Thickness(0, 0, stacked ? 16 : 0, 0);
-        Grid.SetRowSpan(Cover, stacked ? 2 : 3);
+        Cover.Width = Cover.Height = stacked ? 72 : 92;
         Wave.Visibility = Show(details && _wide);
-        Words.Margin = new Thickness(details && _wide ? 16 : 0, 0, 0, 0);
-        Words.VerticalAlignment = details ? VerticalAlignment.Top : VerticalAlignment.Center;
-        TitleText.FontSize = details ? 17 : 16;
-
-        // Beside the cover: the buttons right under the words, and the song's position across the whole card.
-        // On a wide card everything shares the last column, with the times on both sides of the buttons.
-        int transport = stacked ? 1 : details ? 2 : 0;
-        Grid.SetRow(Transport, transport);
-        Grid.SetColumn(Transport, details ? 2 : 3);
-        Transport.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        Transport.VerticalAlignment = stacked ? VerticalAlignment.Bottom : VerticalAlignment.Center;
-        Transport.Margin = new Thickness(stacked ? -10 : details ? 16 : 8, 0, 0, 0);
-        Grid.SetRow(Seek, stacked ? 2 : 1);
-        Grid.SetColumn(Seek, stacked ? 0 : 2);
-        Grid.SetColumnSpan(Seek, stacked ? 4 : 1);
-        Seek.Margin = stacked ? new Thickness(42, 12, 42, 0) : new Thickness(16, 2, 0, 0);
-        foreach (TextBlock time in (TextBlock[])[Elapsed, Total])
-        {
-            Grid.SetRow(time, 2);
-            Grid.SetColumn(time, stacked ? 0 : 2);
-            Grid.SetColumnSpan(time, stacked ? 4 : 1);
-            time.Margin = stacked ? new Thickness(0, 12, 0, 0) : new Thickness(16, 0, 0, 0);
-        }
-
+        TitleText.FontSize = !details ? 16 : stacked ? 17 : 19;
+        Grid.SetColumnSpan(Words, stacked ? 2 : 1);
+        Grid.SetRow(Transport, stacked ? 1 : 0);
+        Grid.SetColumn(Transport, stacked ? 0 : 2);
+        Grid.SetColumnSpan(Transport, stacked ? 3 : 1);
+        Transport.Margin = new Thickness(stacked ? 0 : 8, stacked ? 12 : 0, 0, 0);
+        VolumeSlider.Width = stacked ? 96 : 130;
         Block.Height = details ? double.NaN : 64;
         Block.Padding = new Thickness(details ? 0 : 12, 0, details ? 0 : 12, 0);
         Block.BorderThickness = new Thickness(details ? 0 : 1);
@@ -165,6 +171,38 @@ internal partial class NowPlayingView : UserControl
             Block.SetResourceReference(StyleProperty, "Island.Block");
         }
     }
+
+    /// <summary>The volume of the PC. Read only while this page can be seen.</summary>
+    public void ShowVolume()
+    {
+        _controls?.SetVolumeViewer(this, _details && IsVisible);
+        VolumeState? volume = _details ? _controls?.Volume : null;
+        VolumePart.Visibility = Show(volume is not null);
+        Foot.Visibility = Show(_hasPosition || volume is not null);
+        if (volume is null)
+        {
+            return;
+        }
+
+        _updating = true;
+        VolumeSlider.Value = volume.Percent;
+        _updating = false;
+        VolumeButton.Content = volume.Muted ? "\uE74F" : volume.Percent == 0 ? "\uE992" : volume.Percent < 50 ? "\uE994" : "\uE995";
+        VolumeButton.ToolTip = volume.Muted ? "Unmute" : "Mute";
+        AutomationProperties.SetName(VolumeButton, volume.Muted ? "Unmute sound" : "Mute sound");
+    }
+
+    private void OnVolume(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_updating)
+        {
+            _controls?.SetVolume((int)Math.Round(e.NewValue));
+        }
+    }
+
+    private void OnVolumeButton(object sender, RoutedEventArgs e) => _controls?.ToggleVolume();
+
+    private void OnNames(object sender, RoutedEventArgs e) => NamesRequested?.Invoke();
 
     /// <summary>Nothing ticks unless a moving position can be seen.</summary>
     private void RunTimer() => _tick.IsEnabled =
@@ -184,7 +222,7 @@ internal partial class NowPlayingView : UserControl
         Seek.Value = position.TotalSeconds;
         _updating = false;
         Elapsed.Text = media is null ? string.Empty : NowPlaying.Clock(position);
-        Total.Text = media is null ? string.Empty : NowPlaying.Clock(media.Duration);
+        Total.Text = media is null ? string.Empty : Left(media.Duration - position);
     }
 
     private void OnPrevious(object sender, RoutedEventArgs e) => _hub?.Send(MediaCommand.Previous);
@@ -203,6 +241,7 @@ internal partial class NowPlayingView : UserControl
         if (_dragging)
         {
             Elapsed.Text = NowPlaying.Clock(TimeSpan.FromSeconds(e.NewValue));
+            Total.Text = Left(TimeSpan.FromSeconds(Seek.Maximum - e.NewValue));
         }
         else
         {
@@ -217,6 +256,8 @@ internal partial class NowPlayingView : UserControl
         _dragging = false;
         _hub?.Send(MediaCommand.Seek, TimeSpan.FromSeconds(Seek.Value)); // One request, not one per pixel.
     }
+
+    private static string Left(TimeSpan time) => $"-{NowPlaying.Clock(time)}";
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 }

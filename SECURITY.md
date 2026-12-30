@@ -41,6 +41,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Data | Retention |
 |---|---|
 | Preferences | Local app folder until reset. Versioned backup with identical permissions. |
+| Song titles and artwork | Memory only. Shown on displays set to show details. The user can also allow them on displays that hide names (`songsEverywhere`). A display connected later is then included, a mirrored or unverified one never. Lock and Hide all apply. |
 | Tasks, their timelines, sender associations and dedupe records | Memory only, with the caps in [INTEGRATIONS.md](INTEGRATIONS.md). Clear on exit. |
 | Song title, artist and artwork | Memory only, while now playing is on. Never logged or sent anywhere. Treated as untrusted text, and artwork over 8 MiB is ignored. |
 | Microphone and camera use | Memory only, while the sign is on. Island reads Windows' own usage records and the mute state. It never opens either device, records, or reads device names. App names are details. |

@@ -72,7 +72,8 @@ This example represents two displays after the laptop has been confirmed by the 
 | `routing` | `sourceFirst`, `foregroundFirst` or `primaryOnly`. This changes banner placement, not which screens show islands. |
 | `soundEnabled`, `launchAtSignIn`, `presentationHidden` | Booleans. Default false. Restore an explicit presentation hide across restarts. `launchAtSignIn` adds or removes one value named `Island` under the current user's `Run` key. Island never changes the separate on/off switch in Windows' Startup apps, and leaves an entry that points to another copy of Island. |
 | `nowPlaying` | Boolean. Default false. Reads the current media session from Windows while on. Written only when true, because versions before it reject unknown keys: turn it off before going back to one. |
-| `lyrics` | Boolean. Default false. Shows synced lyrics on the Music page, on displays set to show details. Needs `nowPlaying`. Sends the title, artist and length of the song to lrclib.net while the page is open. Written only when true. |
+| `songsEverywhere` | Boolean. Default false. Shows song titles, artwork and lyrics also on displays that hide project names. Mirrored and unverified displays stay generic. Written only when true, like `nowPlaying`. |
+| `lyrics` | Boolean. Default false. Shows synced lyrics on the Music page, wherever song titles may be shown. Needs `nowPlaying`. Sends the title, artist and length of the song to lrclib.net while the page is open. Written only when true. |
 | `musicPlayer` | Boolean. Default false. Offers YouTube Music and Spotify on the Music page, in a window of Island's own. Turning it off stops the player and keeps its sign-in. **Clear now** in Settings deletes that. Written only when true, like `nowPlaying`. |
 | `microphone` | Boolean. Default false. Shows the mute button and turns on the `shortcuts.microphone` binding. Written only when true, like `nowPlaying`. |
 | `sensorUse` | Boolean. Default false. Shows when an app uses the microphone or camera. Written only when true, like `nowPlaying`. |
@@ -105,7 +106,7 @@ Treat settings as input. Cap file size at 256 KiB and JSON nesting at eight leve
 
 1. Start from built-in safe defaults. Merge validated user defaults.
 2. Match the current surface according to [MULTI_MONITOR.md](MULTI_MONITOR.md). Apply overrides only from a unique, confirmed profile.
-3. New, remote, cloned or ambiguous surfaces cannot display details. Do not inherit `details` from the primary screen. Apply effective display mode and `enabled`.
+3. New, remote, cloned or ambiguous surfaces cannot display details. The one exception is `songsEverywhere`, for songs on new displays only. Do not inherit `details` from the primary screen. Apply effective display mode and `enabled`.
 4. Apply global hide, lock, fullscreen and geometry restrictions before rendering any text. Runtime restrictions never overwrite persisted preferences.
 5. Recalculate geometry from current DPI and work area. Discard historic pixel coordinates.
 

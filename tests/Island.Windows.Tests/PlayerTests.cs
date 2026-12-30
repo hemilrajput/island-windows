@@ -71,9 +71,9 @@ public class PlayerTests
         using var desk = new Desk();
         desk.Media.OfferPlayers(true);
         IslandFeeds feeds = IslandFeeds.Create(desk.Tasks, desk.Media);
-        Assert.Equal((offered, false), (feeds.Offers(reason).Music, feeds.Offers(reason).Playing));
+        Assert.Equal(offered, feeds.Offers(reason).Music);
         desk.Play(null);
-        Assert.Equal((true, true), (feeds.Offers(reason).Music, feeds.Offers(reason).Playing));
+        Assert.True(feeds.Offers(reason).Music);
     });
 
     [Fact]

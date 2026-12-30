@@ -174,6 +174,7 @@ public partial class App : Application
         };
         _windows.ReminderRequested += OpenReminder;
         _windows.NotesRequested += OpenNotes;
+        _windows.SongNamesRequested += () => _settings!.Update(s => s with { SongsEverywhere = true });
         _windows.PlayerRequested += (surface, site) => (site.Kind is null ? _sitesDoor! : _players!).Open(surface, site);
         _windows.TestRequested += SendTest;
         _windows.CaptureRequested += (surface, kind) =>
@@ -348,6 +349,7 @@ public partial class App : Application
         _time!.SetClocks(settings.WorldClocks);
         _lyrics!.Apply(settings.Lyrics && settings.NowPlaying);
         _media!.OfferPlayers(settings.MusicPlayer);
+        _media.NameEverywhere(settings.SongsEverywhere);
         if (!settings.MusicPlayer)
         {
             _players!.End();

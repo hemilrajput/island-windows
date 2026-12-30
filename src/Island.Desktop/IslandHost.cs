@@ -38,6 +38,7 @@ internal sealed class IslandHost : IDisposable
     private bool _motion;
     private bool _hasRoom;
     private CardPage _page = CardPage.Tasks;
+    private (bool Playing, PrivacyLevel Privacy) _song;
     private int _cardHeight; // In DIPs. Only grows while a page is open, so it never shrinks away from the pointer.
     private int _controlsHeight; // From last time, because some controls answer late.
     private bool _filesOver; // Windows reports no ordinary pointer moves during a drag.
@@ -70,6 +71,7 @@ internal sealed class IslandHost : IDisposable
         _window.FilesDropped += OnFilesDropped;
         _window.Time.ReminderRequested += OnReminder;
         _window.Media.PlayerRequested += OnPlayer;
+        _window.Media.NamesRequested += OnNames;
         _window.Home.SiteRequested += OnPlayer;
         _window.Time.Grown += Grow;
         _window.Notes.Grown += Grow;
@@ -111,6 +113,8 @@ internal sealed class IslandHost : IDisposable
 
     /// <summary>Someone wants a music website, which needs a window of its own.</summary>
     public event Action<Surface, PlayerSite>? PlayerRequested;
+
+    public event Action? SongNamesRequested;
 
     public event Action? TestRequested;
 
@@ -162,6 +166,13 @@ internal sealed class IslandHost : IDisposable
         if (!KeepPage())
         {
             bool busy = _window.IsBusy;
+            (bool, PrivacyLevel) song = (_feeds.Media.Current is not null, _feeds.SongPrivacy(Reason));
+            if (_page == CardPage.Music && _song != song)
+            {
+                _cardHeight = 0; // A different page in all but name, so it takes the height it needs.
+            }
+
+            _song = song;
             Fill();
             Grow();
             if (busy != _window.IsBusy && _view == IslandView.Compact && !_window.IsStrip)
@@ -182,6 +193,10 @@ internal sealed class IslandHost : IDisposable
         {
             _window.SetControls(_feeds.Controls); // Often while a slider moves.
             Grow();
+        }
+        else if (_page == CardPage.Music && _feeds.Controls.IsEnabled && _window.Offers(CardPage.Controls))
+        {
+            _window.Media.ShowVolume(); // The same.
         }
         else
         {
@@ -396,6 +411,7 @@ internal sealed class IslandHost : IDisposable
         _window.FilesDropped -= OnFilesDropped;
         _window.Time.ReminderRequested -= OnReminder;
         _window.Media.PlayerRequested -= OnPlayer;
+        _window.Media.NamesRequested -= OnNames;
         _window.Home.SiteRequested -= OnPlayer;
         _window.Time.Grown -= Grow;
         _window.Notes.Grown -= Grow;
@@ -413,6 +429,7 @@ internal sealed class IslandHost : IDisposable
         ReminderRequested = null;
         NotesRequested = null;
         PlayerRequested = null;
+        SongNamesRequested = null;
         TestRequested = null;
         IntegrationsRequested = null;
         CollapseRequested = null;
@@ -657,6 +674,8 @@ internal sealed class IslandHost : IDisposable
     private void OnReminder() => ReminderRequested?.Invoke(_surface);
 
     private void OnWrite() => NotesRequested?.Invoke(_surface);
+
+    private void OnNames() => SongNamesRequested?.Invoke();
 
     private void OnPlayer(PlayerSite site) => PlayerRequested?.Invoke(_surface, site);
 
