@@ -58,7 +58,7 @@ Work in dependency order. Each ticket produces a testable result. Tick a box onl
 
 ## M6-M11 · Feature parity with NotchPixel
 
-Decided on 30 December 2026: Island should offer the same kinds of features as NotchPixel, using its own code, name, artwork and wording. The list comes from its public site and changelog, read that day (version 0.5.144). Nothing below is built unless ticked. Every feature that reads personal data or uses the network is off until the user turns it on, and nothing personal appears on a counts-only display.
+Decided on 30 December 2026: Island should offer the same kinds of features as NotchPixel, using its own code, name, artwork and wording. The list comes from its public site and changelog, read that day (version 0.5.144). [FEATURE_PLAN.md](FEATURE_PLAN.md) describes each ticket, its limits and the build order. Nothing below is built unless ticked. Every feature that reads personal data or uses the network is off until the user turns it on, and nothing personal appears on a counts-only display.
 
 **M6 · Everyday island**
 - [ ] **I-27 — Now playing.** Artwork, title, play/pause, skip and seek for any app that reports media to Windows.
