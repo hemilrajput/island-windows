@@ -72,6 +72,8 @@ Use `(source, runId)` as the subject key. Pin the original project and activity 
 | Any | Previously seen event ID | Return `duplicate` without another transition. |
 | Any | Old or conflicting sequence | Return `ignored`. Do not rewind the task. |
 
+A request for attention is withdrawn, or dropped from the queue, as soon as its run stops waiting. A later wait is a new request.
+
 A terminal agent turn may be `finished`, `failed` or `cancelled` based on the underlying tool’s event. Only an explicit successful build/test exit produces `succeeded`. A finished AI response says nothing about the correctness of proposed code.
 
 A bounded V1 store can keep 64 active jobs, 512 recent terminal state markers and the most recent 50 visible outcomes. Keep active jobs outside the visible-history cap. Marking read or dismissing a row updates every display at once. Coalesce progress for rendering. Status events older than five seconds can update the inbox but do not interrupt the user. Use receipt time from a monotonic clock for queue expiry.
@@ -123,7 +125,7 @@ The adapter channel uses the same framing, limits and access rules on a second p
 
 Replies use the format above without an `eventId`. The project alias of an agent turn is always the tool's name.
 
-Define and test that secondary contract before implementing hooks. Only accept an allowlisted provider, opaque local session key, optional turn key and a lifecycle enum. No raw prompt or tool parameters. If a reliable unique turn key is unavailable and two active turns overlap, mark status uncertain and suppress completion. Never guess the project.
+Define and test that secondary contract before implementing hooks. Only accept an allowlisted provider, opaque local session key, optional turn key and a lifecycle enum. No raw prompt or tool parameters. If a reliable unique turn key is unavailable and two active turns overlap, mark status uncertain and suppress completion. Never guess the project. Remember every identified turn that has closed, however it closed, for ten minutes and at most 2,048 turns, so a late event cannot reopen it.
 
 ### Connection lifecycle
 

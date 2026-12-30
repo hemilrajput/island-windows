@@ -28,14 +28,15 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-20 Codex | Parser and fixtures only. Disabled in the app: no installed version has been verified. |
 | I-21 Claude Code | Connected with approval and run in six real one-shot sessions. A real permission prompt, tool denial, interrupt and API failure are not tested. |
 | I-22 Adapter controls | `island claude` previews, connects and disconnects. No version check yet, Settings shows when Claude Code last reported since Island started, not whether its hooks are installed. |
-| I-23 onwards | Not started. |
+| I-23 Performance | Script and first results below. Hover, Tasks window, topology change and launch after sign-in still open. |
+| I-24 onwards | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
 
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 186 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 38 passed. None skipped.
+- `Island.Core.Tests`: 196 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 47 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -45,6 +46,30 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 - Real executable, M4 scripted run with fabricated input: a failing and a passing wrapped command, then an agent turn that waited and finished. One banner each, no focus taken. The wrapper kept exit code 3 and its output. Hook calls printed nothing and took 68-98 ms. Island owned no network sockets, and no task data reached its settings folder.
 - Real Claude Code sessions: one with Island closed and five with it open. All exited with code 0. Each of the five showed a banner, and in the four timed runs it came within 0.6 s of the first `Stop` event. Connecting kept every other setting and made a matching backup.
 - The user reported both screens working in normal use on 30 December 2026. No individual manual check was itemised.
+
+## Issue #1 review
+
+Commit 4de516b. Each new test was also run against the old behaviour and failed there.
+
+| Item | Evidence | Still open |
+|---|---|---|
+| 1 Move or resize | Unit test. Screen capture of display 2 during 180 programmatic moves: 0 of 849 frames showed details, against 11 of 835 with the old code. | Mouse drag, keyboard snap, 150% scaling and disconnecting while open, by hand. |
+| 2 Partial display query | Injected paths in both orders, recovery to mirror and then extend, bounded retry. | Real Extend, Duplicate, Extend. |
+| 3 One outcome per turn | The four sequences in the issue, plus a forgotten session. | - |
+| 4 Obsolete waiting alerts | The timeline in the issue, second wait, display loss, late receipt. | - |
+| 5 Idle task lists | No timer, rows or source checks with 50 finished tasks and no open list. | - |
+| 6 Claude Code status | Off, unavailable, listening and received, through a second enablement. | - |
+| 7 Measurements | Script validates counters, saves samples and checks the display of each alert. Tried with a 260 DIP width. | Full runs. 150% scaling is not available here: this PC uses 125%. |
+
+## Performance
+
+Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High performance plan. The PC was in normal use, not still as the plan asks.
+
+| Measure | Goal | Result |
+|---|---|---|
+| Idle CPU, whole machine, before the issue #1 changes | under 0.5% | mean 0.065%, highest second 2.3%, 600 samples |
+| Private working set, same run | under 120 MiB | median 47 MiB, peak 55 MiB |
+| Warm launch, five times | 2 s | median 1.1 s; one of the first five took 2.06 s |
 
 ## Tested adapters
 
@@ -65,7 +90,8 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Assumptions and limits
 
 - Project names need a saved display set to show them. The compact island always stays neutral.
-- A task window dragged onto a protected display is redacted once it arrives, so a brief glimpse is possible.
+- If Windows rearranges or mirrors displays without moving the task window, details can stay until Island hears about the change.
+- While any active output cannot be identified, every display shows counts only. Island retries the scan three times.
 - A sender's window is found through its parent processes. If that process has several windows, such as Windows Terminal with two open, the source stays unknown and the usual fallback applies.
 - The receiver does not start when Island runs as administrator.
 - One cold start of `island report` with Island closed took 397 ms including process start. The 300 ms limit covers only the connection.

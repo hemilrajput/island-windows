@@ -11,6 +11,28 @@ public class TaskReducerTests
     public TaskReducerTests() => _reducer = new TaskReducer(_clock);
 
     [Fact]
+    public void Next_stale_deadline_follows_only_silent_active_runs()
+    {
+        var run = new TaskReport(
+            Guid.NewGuid(), Guid.NewGuid(), 1, TaskSource.Synthetic, "web", TaskActivity.Build, TaskState.Running, _clock.GetUtcNow());
+        Assert.Null(_reducer.NextStale);
+        _reducer.Apply(run, out _);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(TimeSpan.FromMinutes(10), _reducer.NextStale);
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(TimeSpan.Zero, _reducer.NextStale);
+        Assert.True(_reducer.MarkStale());
+        Assert.Null(_reducer.NextStale);
+
+        // A late update revives the run and its deadline. A result ends both.
+        _reducer.Apply(run with { EventId = Guid.NewGuid(), Sequence = 2, OccurredAt = _clock.GetUtcNow() }, out _);
+        Assert.Equal(TaskReducer.StaleAfter, _reducer.NextStale);
+        _reducer.Apply(
+            run with { EventId = Guid.NewGuid(), Sequence = 3, State = TaskState.Succeeded, ExitCode = 0, OccurredAt = _clock.GetUtcNow() }, out _);
+        Assert.Null(_reducer.NextStale);
+    }
+
+    [Fact]
     public void Build_runs_then_fails_once()
     {
         TaskReport start = Report(TaskState.Running, 1);

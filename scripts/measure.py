@@ -20,6 +20,7 @@ k.CreateFileW.restype = W.HANDLE
 k.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p, W.DWORD, W.DWORD, W.HANDLE]
 k.WriteFile.argtypes = k.ReadFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.POINTER(W.DWORD), C.c_void_p]
 k.CloseHandle.argtypes = [W.HANDLE]
+g.GetDeviceCaps.argtypes = [W.HDC, C.c_int]
 PROC = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
 clock = time.perf_counter
 k.timeBeginPeriod = C.windll.winmm.timeBeginPeriod; k.timeBeginPeriod(1)
