@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
@@ -337,6 +338,11 @@ public class PlayerTests
         int close = desk.Applied.Settings.HoverCloseMs;
         desk.Windows.OpenSite(screen, window, music);
         Assert.Empty(taken); // A click alone leaves the keyboard where it is.
+        over = false;
+        WritingTests.Wait(2 * close + 200);
+        Assert.Equal(screen, desk.Windows.Expanded); // Opened without the pointer, so there is none to wait for.
+        over = true;
+        desk.Open.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseLeaveEvent });
         WritingTests.Wait(2 * close + 200);
         Assert.Equal(screen, desk.Windows.Expanded); // The pointer is on the website.
         over = false;

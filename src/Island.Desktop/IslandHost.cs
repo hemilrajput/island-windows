@@ -761,8 +761,6 @@ internal sealed class IslandHost : IDisposable
             _siteTakesKeyboard = false;
             _ = KeyboardAccess.Take(site.Window.Handle);
         }
-
-        StartHover(_hoverClose, !_window.IsMouseOver);
     }
 
     /// <summary>Takes the website away. The card is about to show something else.</summary>
