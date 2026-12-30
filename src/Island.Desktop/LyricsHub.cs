@@ -1,4 +1,3 @@
-using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -12,10 +11,10 @@ namespace Island.Desktop;
 /// </summary>
 internal sealed class LyricsHub : IDisposable
 {
-    private const int MaximumBytes = 1024 * 1024, MaximumKept = 30;
+    private const int MaximumKept = 30;
 
     private static readonly Uri Service = new("https://lrclib.net/api/get");
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15), Again = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Again = TimeSpan.FromMinutes(1);
 
     private readonly TimeProvider _clock;
     private readonly HttpClient _client;
@@ -28,12 +27,7 @@ internal sealed class LyricsHub : IDisposable
     public LyricsHub(TimeProvider clock, HttpMessageHandler? handler = null)
     {
         _clock = clock;
-        // Without cookies, a referrer or a name for this app. Redirects would send the song somewhere else.
-        _client = new HttpClient(handler ?? new SocketsHttpHandler
-        {
-            UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All,
-        })
-        { Timeout = Patience, MaxResponseContentBufferSize = MaximumBytes };
+        _client = WebAnswers.Open(handler);
     }
 
     /// <summary>The words that were asked for are here.</summary>
@@ -101,30 +95,15 @@ internal sealed class LyricsHub : IDisposable
 
     private async Task LoadAsync(LyricsQuery query, CancellationToken stop)
     {
-        LyricSheet? sheet = null;
-        bool answered = false;
         await Task.Yield(); // The page that asked is still being drawn, so even an instant answer comes after it.
-        try
-        {
-            using HttpResponseMessage response = await _client.GetAsync(new Uri(Service, query.ToQueryString()), stop);
-            answered = response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound;
-            if (response.IsSuccessStatusCode)
-            {
-                sheet = Read(await response.Content.ReadAsByteArrayAsync(stop));
-            }
-        }
-        catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException or JsonException)
-        {
-            // The message can contain the name of the song, so it is dropped here.
-        }
-
+        (HttpStatusCode Status, byte[]? Body)? answer = await _client.AskAsync(new Uri(Service, query.ToQueryString()), stop);
         if (stop.IsCancellationRequested)
         {
             return; // Another song took over.
         }
 
         _asked = null;
-        if (!answered)
+        if (answer is null)
         {
             _failed = (query, _clock.GetUtcNow());
             return;
@@ -135,6 +114,7 @@ internal sealed class LyricsHub : IDisposable
             _ = _known.Remove(_order.Dequeue());
         }
 
+        LyricSheet? sheet = answer.Value.Body is { } body ? Read(body) : null;
         _known[query] = sheet;
         _order.Enqueue(query);
         if (sheet is not null)
@@ -145,9 +125,16 @@ internal sealed class LyricsHub : IDisposable
 
     private static LyricSheet? Read(byte[] json)
     {
-        using JsonDocument document = JsonDocument.Parse(json);
-        return document.RootElement.ValueKind == JsonValueKind.Object
-            && document.RootElement.TryGetProperty("syncedLyrics", out JsonElement words) && words.ValueKind == JsonValueKind.String
-                ? LyricSheet.Parse(words.GetString()) : null;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("syncedLyrics", out JsonElement words) && words.ValueKind == JsonValueKind.String
+                    ? LyricSheet.Parse(words.GetString()) : null;
+        }
+        catch (JsonException)
+        {
+            return null; // The message can contain the words.
+        }
     }
 }

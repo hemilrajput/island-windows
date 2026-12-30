@@ -376,7 +376,7 @@ public class CardPageTests
         private readonly string _folder = Directory.CreateTempSubdirectory("IslandTests-").FullName;
         private ClipboardContent? _copied;
 
-        public Desk(int width = 1920, bool styled = false, IslandShape shape = IslandShape.Floating, LyricsHub? lyrics = null)
+        public Desk(int width = 1920, bool styled = false, IslandShape shape = IslandShape.Floating, LyricsHub? lyrics = null, WeatherHub? weather = null)
         {
             Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
             Tasks = new TaskHub(TimeProvider.System, dispatcher);
@@ -393,7 +393,7 @@ public class CardPageTests
             Pc = new PcHub(new PcSources(() => Computer, () => new Sampler(this)), dispatcher);
             Windows = new WindowCoordinator(IslandFeeds.Create(
                 Tasks, Media, sensors: sensors, controls: Controls, time: Time, shelf: Shelf, clips: Clips, calendar: Calendar, pc: Pc,
-                recording: Recording = new RecordingHub(new RecordingTests.Recorder(), Path.Combine(_folder, "videos"), RecordingClock, dispatcher), lyrics: lyrics));
+                recording: Recording = new RecordingHub(new RecordingTests.Recorder(), Path.Combine(_folder, "videos"), RecordingClock, dispatcher), lyrics: lyrics, weather: weather));
             Recording.Changed += Windows.RefreshRecording;
             Pc.Changed += Windows.Refresh;
             Time.Changed += Windows.Refresh;

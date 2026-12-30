@@ -52,9 +52,21 @@ internal partial class TimeView : UserControl
 
     internal int RowCount => _rows.Count;
 
+    public static readonly DependencyProperty WorldColumnsProperty =
+        DependencyProperty.Register(nameof(WorldColumns), typeof(int), typeof(TimeView), new PropertyMetadata(2));
+
+    /// <summary>One below the other on a narrow card.</summary>
+    public int WorldColumns
+    {
+        get => (int)GetValue(WorldColumnsProperty);
+        set => SetValue(WorldColumnsProperty, value);
+    }
+
     protected override Size MeasureOverride(Size constraint)
     {
-        SetValue(TaskListView.IsNarrowProperty, constraint.Width < 360); // As in the task list.
+        bool narrow = constraint.Width < 360; // As in the task list.
+        SetValue(TaskListView.IsNarrowProperty, narrow);
+        WorldColumns = narrow ? 1 : 2;
         return base.MeasureOverride(constraint);
     }
 
@@ -110,6 +122,7 @@ internal partial class TimeView : UserControl
         {
             ShowReminders(_time);
             ShowCalendar(_time);
+            ShowWorld(_time);
         }
     }
 
@@ -172,6 +185,18 @@ internal partial class TimeView : UserControl
         CalendarNote.Margin = new Thickness(0, EventBox.Visibility == Visibility.Visible ? 8 : 0, 0, 0);
     }
 
+    /// <summary>A place on Earth is nothing personal, so every display shows them.</summary>
+    private void ShowWorld(TimeHub time)
+    {
+        WorldPart.Visibility = Show(time.Clocks.Count > 0);
+        WorldHeading.Margin = new Thickness(0, time.IsEnabled || CalendarPart.Visibility == Visibility.Visible ? 14 : 0, 0, 8);
+        WorldRow[] rows = [.. time.Clocks.Select(c => new WorldRow(c.City, TimeText.Clock(time.Now, c.Zone), c.Describe(time.Now, time.Zone)))];
+        if (World.ItemsSource is not WorldRow[] old || !old.SequenceEqual(rows))
+        {
+            World.ItemsSource = rows;
+        }
+    }
+
     /// <summary>The titles start at the same place, whichever way this PC writes the time.</summary>
     private double WidthOf(string text)
     {
@@ -197,14 +222,14 @@ internal partial class TimeView : UserControl
     /// <summary>Until "in 25 min" is wrong, an event starts or ends, or tomorrow becomes today.</summary>
     private TimeSpan? NextWords()
     {
-        if (_time is not { } time || (_rows.Count == 0 && CalendarPart.Visibility != Visibility.Visible))
+        if (_time is not { } time || (_rows.Count == 0 && time.Clocks.Count == 0 && CalendarPart.Visibility != Visibility.Visible))
         {
             return null;
         }
 
         DateTimeOffset now = time.Now;
         DateTime local = TimeZoneInfo.ConvertTime(now, time.Zone).DateTime;
-        TimeSpan wait = local.Date.AddDays(1) - local;
+        TimeSpan wait = time.Clocks.Count > 0 ? TimeText.UntilNextMinute(now) : local.Date.AddDays(1) - local;
         if (CalendarPart.Visibility == Visibility.Visible)
         {
             CalendarEvent? next = NextUntil.Text.Length > 0 ? _calendar!.Next : null;
@@ -254,6 +279,11 @@ internal partial class TimeView : UserControl
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+}
+
+internal sealed record WorldRow(string City, string Time, string Note)
+{
+    public string Name => $"{City} {Time}, {Note}";
 }
 
 internal sealed record EventRow(string Time, string Title, double TimeWidth);

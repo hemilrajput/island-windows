@@ -8,6 +8,7 @@ using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
 using Island.Core.Time;
+using Island.Core.Weather;
 
 namespace Island.Desktop;
 
@@ -28,7 +29,11 @@ internal partial class HomeView : UserControl
         InitializeComponent();
         _clock = new Ticker(this, () => _feeds is null ? null : TimeText.UntilNextMinute(_feeds.Time.Now), ShowClock);
         _digits = new Ticker(this, () => _feeds?.Time is { IsTimerOver: false, Timer: { } timer } time ? timer.NextChangeAt(time.Now) : null, ShowTimer);
-        IsVisibleChanged += (_, _) => _feeds?.Pc.SetViewer(this, IsVisible);
+        IsVisibleChanged += (_, _) =>
+        {
+            _feeds?.Pc.SetViewer(this, IsVisible);
+            _feeds?.Weather?.SetViewer(this, IsVisible);
+        };
     }
 
     /// <summary>Someone wants to see more of one thing.</summary>
@@ -50,18 +55,20 @@ internal partial class HomeView : UserControl
         ShowClock();
         ShowTasks(feeds.Tasks.Snapshot);
         CardContent offers = feeds.Offers(reason);
-        TimeRow.Visibility = Show(offers.Time);
+        TimeRow.Visibility = Show(feeds.Time.IsEnabled || (_details && feeds.Calendar.IsEnabled));
         TimerTile.Visibility = Show(feeds.Time.IsEnabled);
         ShowNext();
         ShowTimer();
         ShowStatus(feeds.Pc.Status);
         ShowLoad();
         ShowShelf(offers.Shelf, feeds.Shelf.Shelf.Items.Count);
+        ShowWeather();
         PrivacyRow.Visibility = Show(!_details);
         PrivacyButton.Content = reason == PrivacyReason.Unsaved ? "Set up" : "Settings";
         AutomationProperties.SetName(PrivacyButton, PrivacyText.Action(reason));
         PrivacyRow.ToolTip = PrivacyText.Message(reason);
         feeds.Pc.SetViewer(this, IsVisible);
+        feeds.Weather?.SetViewer(this, IsVisible);
         _clock.Restart();
         _digits.Restart();
     }
@@ -75,11 +82,13 @@ internal partial class HomeView : UserControl
         }
 
         feeds.Pc.SetViewer(this, false);
+        feeds.Weather?.SetViewer(this, false);
         feeds.Pc.Sampled -= ShowLoad;
         _feeds = null;
-        TasksTile.State = NextTile.State = string.Empty;
+        TasksTile.State = NextTile.State = WeatherNote.Text = string.Empty;
         AutomationProperties.SetName(TasksTile, string.Empty);
         AutomationProperties.SetName(NextTile, string.Empty);
+        AutomationProperties.SetName(WeatherRow, string.Empty);
         _clock.Restart();
         _digits.Restart();
     }
@@ -89,6 +98,7 @@ internal partial class HomeView : UserControl
     {
         _narrow = narrow;
         ShowTimer();
+        WeatherDays.Visibility = Show(!narrow);
         bool alone = narrow || DropZone.Visibility != Visibility.Visible;
         Grid.SetColumnSpan(Stats, alone ? 2 : 1);
         Stats.Columns = alone && !narrow ? 4 : 2;
@@ -211,6 +221,43 @@ internal partial class HomeView : UserControl
         {
             dial.Value = value ?? double.NaN;
             text.Text = value is null ? "–" : $"{value}{unit}";
+        }
+    }
+
+    /// <summary>The weather names nobody, but the place says where the user is, so only a display with details names it.</summary>
+    private void ShowWeather()
+    {
+        WeatherHub? weather = _feeds?.Weather;
+        WeatherRow.Visibility = Show(weather?.Place is not null);
+        WeatherDays.Children.Clear();
+        if (weather?.Place is not { } place)
+        {
+            WeatherNote.Text = string.Empty;
+            return;
+        }
+
+        WeatherReport? report = weather.Report;
+        bool metric = RegionInfo.CurrentRegion.IsMetric;
+        WeatherSky.Sky = report is null ? Sky.Cloudy : WeatherText.SkyOf(report.Code);
+        WeatherSky.IsNight = report?.IsNight == true;
+        WeatherNow.Visibility = Show(report is not null);
+        WeatherNow.Text = report is null ? string.Empty : WeatherText.Degrees(report.Celsius, metric);
+        WeatherWords.Text = report is null ? "Weather" : WeatherText.Describe(report.Code);
+        WeatherDay? today = report?.Days.FirstOrDefault();
+        string range = today is null ? string.Empty : $"{WeatherText.Degrees(today.High, metric)} / {WeatherText.Degrees(today.Low, metric)}";
+        WeatherNote.Text = report is null ? weather.HasFailed ? "Not available right now" : "Loading…"
+            : string.Join(" · ", new[] { _details ? place.Name : string.Empty, range }.Where(p => p.Length > 0));
+        AutomationProperties.SetName(WeatherRow, $"{WeatherWords.Text} {WeatherNow.Text} {WeatherNote.Text}");
+        foreach (WeatherDay day in report?.Days.Skip(1) ?? [])
+        {
+            string high = WeatherText.Degrees(day.High, metric);
+            var column = new StackPanel { Width = 42, ToolTip = $"{day.Day.ToString("dddd", CultureInfo.InvariantCulture)}: {WeatherText.Describe(day.Code)}, {high} / {WeatherText.Degrees(day.Low, metric)}" };
+            var name = new TextBlock { Text = day.Day.ToString("ddd", CultureInfo.InvariantCulture), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center };
+            name.SetResourceReference(ForegroundProperty, "Island.Secondary");
+            column.Children.Add(name);
+            column.Children.Add(new WeatherMark { Sky = WeatherText.SkyOf(day.Code), Width = 16, Height = 16, Margin = new Thickness(0, 1, 0, 0) });
+            column.Children.Add(new TextBlock { Text = high, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
+            WeatherDays.Children.Add(column);
         }
     }
 

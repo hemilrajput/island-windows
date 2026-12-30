@@ -57,6 +57,7 @@
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE80F;" Content="Home" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE9E9;" Content="Quick controls" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE916;" Content="Time" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE706;" Content="Weather" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8F1;" Content="Files" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xF0E3;" Content="Clipboard history" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE790;" Content="Appearance and startup" />
@@ -416,7 +417,43 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <local:SettingRow>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="World clocks" />
+                                            <TextBlock x:Name="ClocksNote" Style="{DynamicResource Island.Note}" Text="Up to four cities on the Time page." />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ComboBox x:Name="CityChoice" Width="220" MinHeight="32" AutomationProperties.Name="City" />
+                                            <Button x:Name="AddCity" Style="{DynamicResource Island.Button}" Content="Add" MinHeight="32" Margin="8,0,0,0" AutomationProperties.Name="Add world clock" Click="OnAddCity" />
+                                        </StackPanel>
+                                    </local:SettingRow>
+                                    <WrapPanel x:Name="ClockList" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Weather" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <Border Style="{DynamicResource Island.FirstRow}">
+                            <StackPanel>
+                                <local:SettingRow>
+                                    <TextBlock x:Name="WeatherStatus" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                                    <Button x:Name="RemoveWeather" Style="{DynamicResource Island.Button}" Content="Remove" MinHeight="32" AutomationProperties.Name="Remove weather" Click="OnRemoveWeather" />
+                                </local:SettingRow>
+                                <TextBlock Style="{DynamicResource Island.Note}" Margin="0,4,56,4" Text="Shown on the Home page. Island never looks for where you are. It sends the city you type, and then its position to about a kilometre, to open-meteo.com. Only displays set to Show project names name the city." />
+                                <WrapPanel Margin="0,4,0,0">
+                                    <TextBox x:Name="PlaceBox" MaxLength="80" Width="280" MinHeight="32" VerticalContentAlignment="Center" Margin="0,4,8,4" AutomationProperties.Name="City for the weather" KeyDown="OnPlaceKey" />
+                                    <Button x:Name="FindPlace" Style="{DynamicResource Island.PrimaryButton}" Content="Search" MinHeight="32" Margin="0,4" AutomationProperties.Name="Search for a city" Click="OnFindPlace" />
+                                </WrapPanel>
+                                <TextBlock x:Name="PlaceNote" Style="{DynamicResource Island.Note}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+                                <StackPanel x:Name="PlaceList" />
+                            </StackPanel>
+                        </Border>
                     </Border>
                 </StackPanel>
 

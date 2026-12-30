@@ -54,6 +54,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Screenshots | Off unless the user turns them on. The still pictures of the displays are in memory only until an area or colour is chosen. The chosen area is saved to the Island folder in Pictures and copied to the clipboard. Backup software may upload that folder. Islands are left out of the picture. The Tasks window is not. |
 | Recordings | Off with the same switch. One display as a video without sound, saved to the Island folder in Videos, where backup software may upload it. Everything on that display is in it, except the islands. It never starts by itself, and every island shows it with a way to stop it. |
 | Wallpaper | Only with the frosted surface: a 640 pixel wide copy in memory. The path is used to open the file and is never saved, shown or logged. |
+| Weather | Off until the user picks a city. Island never asks Windows where the PC is. The typed city goes to open-meteo.com once, then its position to about a kilometre at most every half hour, and only while a Home page is open. No account, cookies, app name or redirects. As with any website, it sees the address of the PC. The city is in the settings file, readable like the rest of it. |
 | Calendar | The .ics link in one file, encrypted for this Windows account. Events stay in memory. See below. |
 | Clipboard history | Off unless the user turns it on. See below. |
 | Diagnostic logs | Rotate at 1 MiB. Keep at most three files and remove records older than seven days. Include counters, error categories and timings only. |
@@ -89,7 +90,7 @@ An .ics link gives anyone who has it the whole calendar, so it is treated like a
 
 YouTube Music and Spotify run in Microsoft Edge WebView2, the engine that is part of Windows 11. It gets its own window, because websites are code from someone else.
 
-- Off by default. Only a click on the Music page opens a website. Only this feature, lyrics and the calendar link use the network.
+- Off by default. Only a click on the Music page opens a website. Only this feature, lyrics, weather and the calendar link use the network.
 - Island does not read, change or script the pages. It sees the address, whether there is sound, and what any player tells Windows: title, artist, artwork and position.
 - Pages cannot use the microphone, camera, location, notifications, clipboard or files, cannot download and cannot open other apps. Passwords and form entries are never saved. Developer tools are off.
 - The window opens `https` addresses only. Signing in can lead through other companies' pages, so any host is allowed and the top bar names it. Links that ask for a new window go to the user's browser, only after a click.

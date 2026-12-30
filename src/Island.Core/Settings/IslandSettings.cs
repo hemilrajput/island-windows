@@ -1,5 +1,6 @@
 using Island.Core.Displays;
 using Island.Core.Geometry;
+using Island.Core.Weather;
 
 namespace Island.Core.Settings;
 
@@ -96,6 +97,12 @@ public sealed record IslandSettings
         ShortcutAction.Screenshot or ShortcutAction.ColorPicker or ShortcutAction.Record => Capture,
         _ => true,
     };
+
+    /// <summary>Null while the weather is off.</summary>
+    public WeatherPlace? Weather { get; init; }
+
+    /// <summary>Zones for the Time page, in the order they are shown.</summary>
+    public IReadOnlyList<string> WorldClocks { get; init; } = [];
 
     public DisplayDefaults Defaults { get; init; } = new();
 

@@ -92,6 +92,7 @@ On by default, because it holds nothing personal of its own. It can be switched 
 
 - **Top row.** Time, date, battery and network. A PC without a battery leaves it out. The network's name is never read.
 - **Tiles.** Tasks, what comes next and a 25-minute focus timer. Each opens its page, and the timer starts with one click. A tile appears only when its feature is on.
+- **Weather.** Only after the user picks a city in Settings. One row with the sky, the temperature, today's range and, at 420 DIPs or wider, the next three days. The row keeps its height while it loads or when the service does not answer. Every display shows it, but only one with details names the city. Degrees follow the Windows region. The sky is drawn by Island, because the icon font of Windows has a sun, a moon and one cloud.
 - **Rings.** Processor, memory, graphics, and temperature on a PC that lets apps read it. Other PCs show how full the system drive is. They are measured every two seconds, and only while a Home page can be seen.
 - **Drop zone.** Shows what is on the shelf and opens it. Files can be dropped anywhere on the island.
 - With counts only, tasks and reminders become numbers, and one line at the bottom says that names are hidden and leads to the setting. It does not replace the page.
@@ -158,6 +159,7 @@ Timer and reminders are one switch in Settings, the calendar another. Both are o
 - **Timer.** Start 5, 15, 25 or 45 minutes with one click, add 5, pause or stop. The digits run in the small island too, and redraw only while someone can see them.
 - **Reminders.** The next ones, each with its day and repeat. A due one can be snoozed for 10 minutes or marked done. **New reminder** opens a small window, because writing needs the keyboard and an island never takes it.
 - **Calendar.** The next event with the time left, then what follows. A calendar that cannot be reached says so.
+- **World clocks.** Up to four cities, each with its time and how far it is from here, such as "Tomorrow, +9 h". They need none of the other two and show on every display, because they say nothing about the user's plans.
 - With counts only, the timer stays, reminders become a number and the calendar is left out.
 
 ## Shelf
@@ -188,7 +190,7 @@ Off until turned on in Settings. Each has its own shortcut and a tile on the Con
 
 ## Settings experience
 
-One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Capture, Quick controls, Time, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
+One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Capture, Home, Quick controls, Time, Weather, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
 
 - **Displays** shows the arrangement scaled from virtual desktop coordinates. Translate by the minimum X and Y for the diagram only. Preserve aspect ratio, primary indicator and negative offsets. Show each display’s resolution and scaling.
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.

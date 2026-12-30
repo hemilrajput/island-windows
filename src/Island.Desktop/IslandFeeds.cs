@@ -10,7 +10,7 @@ namespace Island.Desktop;
 internal sealed record IslandFeeds(
     TaskHub Tasks, MediaHub Media, MicrophoneHub Microphone, SensorHub Sensors, ControlsHub Controls,
     TimeHub Time, ShelfHub Shelf, ClipboardHub Clips, CalendarHub Calendar, WallpaperHub Wallpaper, PcHub Pc,
-    RecordingHub? Recording = null, LyricsHub? Lyrics = null)
+    RecordingHub? Recording = null, LyricsHub? Lyrics = null, WeatherHub? Weather = null)
 {
     /// <summary>
     /// What a display can open now. Without details there is no clipboard page, and a calendar alone leaves nothing to show.
@@ -23,7 +23,7 @@ internal sealed record IslandFeeds(
             Home = Pc.IsEnabled,
             Music = Media.Current is not null || OffersPlayers(reason),
             Playing = Media.Current is not null,
-            Time = Time.IsEnabled || (details && Calendar.IsEnabled),
+            Time = Time.IsEnabled || Time.Clocks.Count > 0 || (details && Calendar.IsEnabled),
             Shelf = Shelf.IsEnabled,
             Clipboard = details && Clips.IsEnabled,
             Controls = Controls.IsEnabled,
@@ -42,7 +42,7 @@ internal sealed record IslandFeeds(
         TaskHub tasks, MediaHub? media = null, MicrophoneHub? microphone = null, SensorHub? sensors = null,
         ControlsHub? controls = null, TimeHub? time = null, ShelfHub? shelf = null, ClipboardHub? clips = null,
         CalendarHub? calendar = null, WallpaperHub? wallpaper = null, PcHub? pc = null, RecordingHub? recording = null,
-        LyricsHub? lyrics = null)
+        LyricsHub? lyrics = null, WeatherHub? weather = null)
     {
         Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
         var nowhere = new ProtectedFile(Path.Combine(Path.GetTempPath(), "Island-unused"));
@@ -54,6 +54,6 @@ internal sealed record IslandFeeds(
             time ?? new TimeHub(TimeProvider.System, dispatcher, nowhere), shelf ?? new ShelfHub(),
             clips ?? new ClipboardHub(TimeProvider.System, dispatcher, nowhere),
             calendar ?? new CalendarHub(TimeProvider.System, dispatcher, nowhere), wallpaper ?? new WallpaperHub(),
-            pc ?? new PcHub(null, dispatcher), recording, lyrics);
+            pc ?? new PcHub(null, dispatcher), recording, lyrics, weather);
     }
 }

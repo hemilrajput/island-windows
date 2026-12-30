@@ -42,6 +42,9 @@ internal sealed class TimeHub : IDisposable
     /// <summary>The timer reached zero and nobody has dismissed it yet.</summary>
     public bool IsTimerOver { get; private set; }
 
+    /// <summary>Other places on the Time page. They need no timer or reminders.</summary>
+    public IReadOnlyList<WorldClock> Clocks { get; private set; } = [];
+
     public DateTimeOffset Now => _clock.GetUtcNow();
 
     public TimeZoneInfo Zone => _clock.LocalTimeZone;
@@ -73,6 +76,16 @@ internal sealed class TimeHub : IDisposable
         _reminders = enabled ? Load() : ReminderList.Empty; // The file stays for next time.
         Refresh();
         Changed?.Invoke();
+    }
+
+    /// <summary>Zones this PC does not know are left out.</summary>
+    public void SetClocks(IReadOnlyList<string> zones)
+    {
+        if (!Clocks.Select(c => c.Id).SequenceEqual(zones))
+        {
+            Clocks = [.. zones.Select(WorldClock.Find).OfType<WorldClock>()];
+            Changed?.Invoke();
+        }
     }
 
     public void StartTimer(TimeSpan duration) => SetTimer(Countdown.Start(duration, Now));

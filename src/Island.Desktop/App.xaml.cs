@@ -55,6 +55,7 @@ public partial class App : Application
     private CaptureHub? _capture;
     private RecordingHub? _recording;
     private LyricsHub? _lyrics;
+    private WeatherHub? _weather;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<Alert> _held = [];
@@ -110,11 +111,13 @@ public partial class App : Application
         _wallpaper = new WallpaperHub();
         _pc = new PcHub(new PcSources(() => new PcWatcher(), () => new PcSampler()), Dispatcher);
         _lyrics = new LyricsHub(TimeProvider.System);
+        _weather = new WeatherHub(TimeProvider.System, Dispatcher);
         _recording = new RecordingHub(
             new WindowsRecorder(), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Island"),
             TimeProvider.System, Dispatcher);
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather));
+        _weather.Changed += _windows.Refresh;
         _lyrics.Changed += _windows.Refresh;
         _recording.Changed += _windows.RefreshRecording;
         _recording.Finished += (surface, complete) => OnAlert(new NoticeAlert(
@@ -268,6 +271,7 @@ public partial class App : Application
 #endif
         _windowsMedia?.Dispose();
         _lyrics?.Dispose();
+        _weather?.Dispose();
         _microphone?.Dispose();
         _sensors?.Dispose();
         _pc?.Dispose();
@@ -315,6 +319,8 @@ public partial class App : Application
             ClearAlerts();
         }
 
+        _weather!.Apply(settings.Home ? settings.Weather : null);
+        _time!.SetClocks(settings.WorldClocks);
         _lyrics!.Apply(settings.Lyrics && settings.NowPlaying);
         _media!.OfferPlayers(settings.MusicPlayer);
         if (!settings.MusicPlayer)
@@ -810,7 +816,7 @@ public partial class App : Application
         {
             _settingsWindow = new SettingsWindow(_settings!)
             {
-                IsShortcutFree = _shell!.IsHotKeyFree, IsShortcutTaken = IsShortcutTaken, SaveCalendarLink = _calendar!.SetLinkAsync,
+                IsShortcutFree = _shell!.IsHotKeyFree, IsShortcutTaken = IsShortcutTaken, SaveCalendarLink = _calendar!.SetLinkAsync, FindPlaces = _weather!.SearchAsync,
                 ForgetPlayer = ForgetPlayerAsync,
             };
             Theme.FollowTitleBar(_settingsWindow);

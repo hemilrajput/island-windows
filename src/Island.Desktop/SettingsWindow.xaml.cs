@@ -8,6 +8,8 @@ using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Settings;
+using Island.Core.Time;
+using Island.Core.Weather;
 
 namespace Island.Desktop;
 
@@ -78,6 +80,9 @@ internal partial class SettingsWindow : Window
     /// <summary>Whether Windows refused the shortcut chosen for an action.</summary>
     public Func<ShortcutAction, bool> IsShortcutTaken { get; init; } = _ => false;
 
+    /// <summary>Asks the weather service for cities with a name. Null when it did not answer.</summary>
+    public Func<string, Task<IReadOnlyList<FoundPlace>?>> FindPlaces { get; init; } = _ => Task.FromResult<IReadOnlyList<FoundPlace>?>([]);
+
     /// <summary>Takes a new calendar link, or an empty text to remove it. False when it is not a secure link.</summary>
     public Func<string, Task<bool>> SaveCalendarLink { get; init; } = _ => Task.FromResult(false);
 
@@ -130,6 +135,9 @@ internal partial class SettingsWindow : Window
             RemindersBox.IsChecked = settings.Reminders;
             CalendarBox.IsChecked = settings.Calendar;
             CalendarPanel.Visibility = settings.Calendar ? Visibility.Visible : Visibility.Collapsed;
+            ShowClocks(settings.WorldClocks);
+            WeatherStatus.Text = settings.Weather is { } place ? $"Weather for {place.Name}" : "Off. Search for a city to turn it on.";
+            RemoveWeather.Visibility = settings.Weather is null ? Visibility.Collapsed : Visibility.Visible;
             ShelfBox.IsChecked = settings.Shelf;
             ClipsBox.IsChecked = settings.ClipboardHistory;
             ClearClips.IsEnabled = settings.ClipboardHistory;
@@ -515,6 +523,80 @@ internal partial class SettingsWindow : Window
         ClearClipsRequested?.Invoke();
         ClearedNote.Text = "Cleared. Pinned items are still there.";
     }
+
+    private void ShowClocks(IReadOnlyList<string> zones)
+    {
+        ClockList.Children.Clear();
+        foreach (string zone in zones)
+        {
+            string city = WorldClock.Find(zone)?.City ?? zone;
+            var remove = new Button { Content = $"{city}  ✕", MinHeight = 32, Margin = new Thickness(0, 4, 8, 4) };
+            remove.SetResourceReference(StyleProperty, "Island.Button");
+            AutomationProperties.SetName(remove, $"Remove {city}");
+            remove.Click += (_, _) => _service.Update(s => s with { WorldClocks = [.. s.WorldClocks.Where(z => z != zone)] });
+            ClockList.Children.Add(remove);
+        }
+
+        if (CityChoice.Items.Count == 0)
+        {
+            foreach ((string id, string city, string country) in WorldClock.Cities.OrderBy(c => c.City, StringComparer.InvariantCulture))
+            {
+                CityChoice.Items.Add(new ComboBoxItem { Content = $"{city}, {country}", Tag = id });
+            }
+
+            CityChoice.SelectedIndex = 0;
+        }
+
+        AddCity.IsEnabled = zones.Count < WorldClock.Maximum;
+        ClocksNote.Text = AddCity.IsEnabled ? "Up to four cities on the Time page." : "That is all four. Remove one to add another.";
+    }
+
+    private void OnAddCity(object sender, RoutedEventArgs e)
+    {
+        if (CityChoice.SelectedItem is ComboBoxItem { Tag: string zone })
+        {
+            _service.Update(s => s.WorldClocks.Count >= WorldClock.Maximum || s.WorldClocks.Contains(zone) ? s : s with { WorldClocks = [.. s.WorldClocks, zone] });
+        }
+    }
+
+    private void OnPlaceKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            OnFindPlace(sender, e);
+        }
+    }
+
+    private async void OnFindPlace(object sender, RoutedEventArgs e)
+    {
+        PlaceList.Children.Clear();
+        PlaceNote.Text = "Searching…";
+        FindPlace.IsEnabled = false;
+        IReadOnlyList<FoundPlace>? found = await FindPlaces(PlaceBox.Text);
+        FindPlace.IsEnabled = true;
+        PlaceNote.Text = found is null ? "The weather service didn't answer. Try again later."
+            : found.Count == 0 ? "No city with that name. Try the English spelling." : "Which one?";
+        foreach (FoundPlace place in found ?? [])
+        {
+            var choose = new Button
+            {
+                Content = new TextBlock { Text = place.Region.Length > 0 ? $"{place.Place.Name}, {place.Region}" : place.Place.Name, TextTrimming = TextTrimming.CharacterEllipsis },
+                MinHeight = 32, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-14, 2, 0, 0),
+            };
+            choose.SetResourceReference(StyleProperty, "Island.QuietButton");
+            choose.Click += (_, _) =>
+            {
+                PlaceList.Children.Clear();
+                PlaceNote.Text = string.Empty;
+                PlaceBox.Clear();
+                _service.Update(s => s with { Weather = place.Place });
+            };
+            PlaceList.Children.Add(choose);
+        }
+    }
+
+    private void OnRemoveWeather(object sender, RoutedEventArgs e) => _service.Update(s => s with { Weather = null });
 
     private void OnCalendarKey(object sender, KeyEventArgs e)
     {

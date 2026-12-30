@@ -25,6 +25,18 @@
             <local:GlyphButton x:Name="NextTile" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE787;" Label="Next:" Margin="0,0,8,0" Click="OnTime" />
             <local:GlyphButton x:Name="TimerTile" Grid.Column="1" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE916;" Click="OnTimer" />
         </Grid>
+        <!-- Always the same height, so nothing below moves when the weather arrives. -->
+        <Border x:Name="WeatherRow" Style="{DynamicResource Island.Block}" Margin="0,8,0,0" Padding="12,0" Height="56" ToolTip="Weather from Open-Meteo.com">
+            <DockPanel>
+                <local:WeatherMark x:Name="WeatherSky" DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,10,0" />
+                <TextBlock x:Name="WeatherNow" DockPanel.Dock="Left" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,1" />
+                <UniformGrid x:Name="WeatherDays" DockPanel.Dock="Right" Rows="1" VerticalAlignment="Center" Margin="8,0,-6,0" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="WeatherWords" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="WeatherNote" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
         <Grid x:Name="PcRow" Margin="0,14,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />

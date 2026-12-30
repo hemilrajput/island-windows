@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Island.Core.Displays;
 using Island.Core.Geometry;
+using Island.Core.Time;
+using Island.Core.Weather;
 
 namespace Island.Core.Settings;
 
@@ -101,6 +103,26 @@ public static class SettingsJson
                 w.WriteNumber("cornerRadiusDip", settings.CornerRadiusDip); // As above.
             }
 
+            if (settings.Weather is { } place)
+            {
+                w.WriteStartObject("weather"); // As above.
+                w.WriteString("name", place.Name);
+                w.WriteNumber("latitude", place.Latitude);
+                w.WriteNumber("longitude", place.Longitude);
+                w.WriteEndObject();
+            }
+
+            if (settings.WorldClocks.Count > 0)
+            {
+                w.WriteStartArray("worldClocks"); // As above.
+                foreach (string zone in settings.WorldClocks)
+                {
+                    w.WriteStringValue(zone);
+                }
+
+                w.WriteEndArray();
+            }
+
             w.WriteNumber("hoverOpenMs", settings.HoverOpenMs);
             w.WriteNumber("hoverCloseMs", settings.HoverCloseMs);
 
@@ -192,6 +214,8 @@ public static class SettingsJson
             Shape = o.Enum<IslandShape>("shape") ?? d.Shape,
             Surface = o.Enum<IslandSurface>("surface") ?? d.Surface,
             CornerRadiusDip = o.Int("cornerRadiusDip", 0, IslandSettings.RoundestCorner) ?? d.CornerRadiusDip,
+            Weather = o.Object("weather") is { } w ? ReadWeather(w) : null,
+            WorldClocks = ReadWorldClocks(o.Take("worldClocks")),
             HoverOpenMs = o.Int("hoverOpenMs", 100, 1500) ?? d.HoverOpenMs,
             HoverCloseMs = o.Int("hoverCloseMs", 100, 2000) ?? d.HoverCloseMs,
             Shortcuts = o.Object("shortcuts") is { } s ? ReadShortcuts(s) : d.Shortcuts,
@@ -233,6 +257,28 @@ public static class SettingsJson
         return Enum.GetValues<ShortcutAction>().Any(a => result.FindOther(a, result[a]) is not null)
             ? throw new SettingsFormatException("shortcuts must be distinct.")
             : result;
+    }
+
+    private static WeatherPlace ReadWeather(ObjectReader o)
+    {
+        var place = new WeatherPlace(o.Text("name", WeatherPlace.MaximumName), o.Number("latitude", 90), o.Number("longitude", 180));
+        o.RejectUnknown();
+        return place;
+    }
+
+    private static string[] ReadWorldClocks(JsonElement? value)
+    {
+        if (value is not { } array)
+        {
+            return [];
+        }
+
+        // Zones this PC does not know are left out where they are shown, because the file may come from another one.
+        string[]? zones = array.ValueKind == JsonValueKind.Array && array.GetArrayLength() <= WorldClock.Maximum
+            ? [.. array.EnumerateArray().Select(z => z.ValueKind == JsonValueKind.String ? z.GetString()! : string.Empty)] : null;
+        return zones is not null && zones.Distinct(StringComparer.Ordinal).Count() == zones.Length
+            && zones.All(z => SettingsEditor.IsPrintable(z, WorldClock.MaximumId))
+                ? zones : throw new SettingsFormatException("worldClocks must be an array of at most 4 distinct time zones.");
     }
 
     private static DisplayDefaults ReadDefaults(ObjectReader o)
@@ -379,6 +425,11 @@ public static class SettingsJson
             : value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number)
                 && number >= minimum && number <= maximum ? number
             : throw Bad(key, $"must be an integer from {minimum} to {maximum}");
+
+        /// <summary>From minus the limit to the limit.</summary>
+        public double Number(string key, double limit) =>
+            Take(key) is { ValueKind: JsonValueKind.Number } value && value.TryGetDouble(out double number) && Math.Abs(number) <= limit
+                ? number : throw Bad(key, $"must be a number from -{limit} to {limit}");
 
         public T? Enum<T>(string key) where T : struct, Enum
         {

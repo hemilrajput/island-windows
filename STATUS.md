@@ -52,7 +52,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-33 Clipboard history | Implemented, with a page and a switch in Settings. Not tried with the real clipboard, a password manager or a picture from a browser. |
 | I-34 Timer, reminders and calendar | Implemented, with a page, a window for new reminders and a Settings section. No real calendar link has been tried, and the reminder window has not been opened in the running app. |
 | I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been checked on a real screen, by mouse or by shortcut. Recording is implemented with a sign on every island, tiles, a shortcut and a tray entry. No real display has been recorded yet. |
-| I-36 Widgets | Part built: the Home page and the resting island with clock, battery, network and PC load. Device batteries, world clock, weather, to-do, notes and desktop widgets are not built. |
+| I-36 Widgets | Part built: the Home page and the resting island with clock, battery, network and PC load. Weather and world clocks are built. Device batteries, to-do, notes and desktop widgets are not. |
 | I-38 Lyrics and web drawer | Part built: YouTube Music and Spotify in a window of Island's own, and synced lyrics. Other sites are not built. |
 | Others in M7-M11 | Not started. |
 
@@ -157,6 +157,13 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - The real window with the real websites, off the screen and silent: first content after 1.1 s and 0.4 s, `http` and local files refused, the active window unchanged, stored data deleted 0.6 s after closing.
 - Real app, Release build of `f412cf0`, attached and black: the Music page and its YouTube Music button were pressed through assistive technology. The window opened centred under the island at 125% and showed the website, and its Close button hid it. The active window never changed, so taking the keyboard after a real click is unproven. The engine used 448 MB of private memory in 7 processes, Island itself 104 MB.
 - Not run: signing in to either service (Google can refuse sign-in inside other apps), audible sound, song changes over hours, media keys, a page that crashes, 150% scaling, Narrator, lock and mirroring with the window open.
+
+## Weather and world clocks
+
+- Home shows the weather for a city from Settings (`weather`), the Time page up to four other cities (`worldClocks`).
+- Tests use a made-up service: what the questions contain and that they have no headers, one question for both displays, none while nobody looks, half an hour between questions and five minutes after a failure, old weather dropped after three hours, broken and impossible answers, no city name without details, a row that keeps its height. Clocks: every offered city against this PC's zones, summer time, day changes, half-hour zones. Settings: search, choosing, removing and the limit of four. Pictures were reviewed at 460 and 280 DIPs and in Settings at two widths.
+- The real service answered Island's own code for London: six places, then a report with four days.
+- Not run: the row in the running app over a whole day, a PC set to Fahrenheit, Narrator.
 
 ## Lyrics
 
