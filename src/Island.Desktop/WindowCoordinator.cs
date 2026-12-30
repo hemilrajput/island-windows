@@ -21,6 +21,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     private bool _locked;
     private bool _reliable;
     private bool _excluded;
+    private DesktopWidgets? _widgets;
 
     public int HostCount => _hosts.Count;
 
@@ -63,6 +64,8 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     public bool IsVisible => _reliable && !_locked && !_settings.PresentationHidden;
 
     internal IReadOnlyCollection<IslandHost> Hosts => _hosts.Values;
+
+    internal DesktopWidgets Widgets => _widgets ??= CreateWidgets();
 
     /// <summary>Reconciles windows with a snapshot whose profiles were matched against these settings.</summary>
     public void Apply(Topology topology, IslandSettings settings)
@@ -109,6 +112,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         }
 
         RefreshVisibility();
+        Widgets.Apply(enabled, settings);
     }
 
     /// <summary>Surfaces currently covered by another application's fullscreen window.</summary>
@@ -148,7 +152,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     /// <summary>Runs something short while no island is on the screen, such as taking a picture of it.</summary>
     public void WithoutIslands(Action action)
     {
-        nint[] shown = [.. _hosts.Values.Where(h => h.IsShown).Select(h => h.Handle)];
+        nint[] shown = [.. _hosts.Values.Where(h => h.IsShown).Select(h => h.Handle), .. Widgets.Shown];
         try
         {
             foreach (nint handle in shown)
@@ -187,6 +191,8 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         {
             Guard(host, host.Refresh); // An open card may grow with its list.
         }
+
+        Widgets.Refresh();
     }
 
     /// <summary>While a recording runs, islands stay on the screen and out of the file.</summary>
@@ -201,6 +207,11 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             }
 
             Guard(host, () => host.RefreshRecording(status));
+        }
+
+        if (_excluded != status.IsActive)
+        {
+            Widgets.ExcludeFromCapture(status.IsActive);
         }
 
         _excluded = status.IsActive;
@@ -222,6 +233,8 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         {
             host.SetRedacted(redacted);
         }
+
+        Widgets.SetRedacted(redacted);
     }
 
     public IReadOnlyList<RoutingScreen> GetRoutingScreens() =>
@@ -252,6 +265,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 
     public void Dispose()
     {
+        _widgets?.Dispose();
         foreach (IslandHost host in _hosts.Values)
         {
             Release(host);
@@ -357,8 +371,34 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         host.Dispose();
     }
 
+    private DesktopWidgets CreateWidgets()
+    {
+        var widgets = new DesktopWidgets(feeds);
+        widgets.PageRequested += (id, page) =>
+        {
+            if (_hosts.TryGetValue(id, out IslandHost? host))
+            {
+                RequestExpand(host, deliberate: true);
+                if (_expanded == host)
+                {
+                    Guard(host, () => host.OpenPage(page));
+                }
+            }
+        };
+        widgets.SettingsRequested += id => SettingsRequested?.Invoke(id);
+        widgets.SiteRequested += (id, site) =>
+        {
+            if (_topology.Screens.FirstOrDefault(s => s.Id == id) is { } screen)
+            {
+                PlayerRequested?.Invoke(screen, site);
+            }
+        };
+        return widgets;
+    }
+
     private void RefreshVisibility()
     {
+        Widgets.SetVisible(IsVisible);
         if (_expanded is not null && !IsShown(_expanded))
         {
             CollapseAll();

@@ -45,6 +45,9 @@ internal partial class HomeView : UserControl
 
     public event Action<PlayerSite>? SiteRequested;
 
+    /// <summary>On the desktop, files belong to the desktop itself.</summary>
+    public bool IsWidget { get; set; }
+
     internal bool HasTimer => _clock.IsRunning || _digits.IsRunning;
 
     /// <summary>Call only while the page is open.</summary>
@@ -302,7 +305,7 @@ internal partial class HomeView : UserControl
 
     private void ShowShelf(bool offered, int count)
     {
-        DropZone.Visibility = Show(offered);
+        DropZone.Visibility = Show(offered && !IsWidget);
         DropGlyph.Text = count > 0 ? "\uE8F1" : "\uE72D";
         DropText.Text = count > 0 ? $"{count} on the shelf" : "Drop files here";
         DropNote.Text = count > 0 ? "Drop more, or open it" : "They wait on the shelf";

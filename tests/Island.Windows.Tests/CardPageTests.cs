@@ -435,7 +435,8 @@ public class CardPageTests
                 SettingsEditor.AddProfile(IslandSettings.Default, identity, id, "Laptop"), id,
                 p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } }) with { Motion = MotionMode.Off, Shape = shape };
             Surface other = saved with { Id = new SurfaceId(Guid.NewGuid()), Primary = false, Identity = null };
-            Windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, other]), settings), settings);
+            Applied = (DisplayPolicy.MatchProfiles(new Topology(1, [saved, other]), settings), settings);
+            Windows.Apply(Applied.Topology, settings);
             Details = Windows.Hosts.Single(h => h.SurfaceId == saved.Id);
             Counts = Windows.Hosts.Single(h => h.SurfaceId == other.Id);
             if (styled)
@@ -450,6 +451,8 @@ public class CardPageTests
         }
 
         public WindowCoordinator Windows { get; }
+
+        public (Topology Topology, IslandSettings Settings) Applied { get; }
 
         public TaskHub Tasks { get; }
 

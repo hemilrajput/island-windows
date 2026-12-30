@@ -160,6 +160,22 @@ internal static class Theme
         }
     }
 
+    /// <summary>Gives a window the black colours in every theme, or the ones of the theme again. High contrast always wins.</summary>
+    public static void SetBlack(FrameworkElement root, bool black)
+    {
+        black &= !SystemParameters.HighContrast;
+        if (black != root.Resources.Contains("Island.Surface"))
+        {
+            var colours = new ResourceDictionary();
+            if (black)
+            {
+                Publish(colours, Black);
+            }
+
+            root.Resources = colours;
+        }
+    }
+
     internal static void Publish(ResourceDictionary r, Palette p)
     {
         r["Island.Surface"] = Frozen(p.Surface);

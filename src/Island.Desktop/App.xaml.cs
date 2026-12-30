@@ -362,7 +362,7 @@ public partial class App : Application
 
         _microphone!.Apply(settings.Microphone);
         _sensors!.Apply(settings.SensorUse);
-        _pc!.Apply(settings.Home && settings.Shape != IslandShape.TaskStrip); // The strip only counts tasks.
+        _pc!.Apply(settings.Home && (settings.Shape != IslandShape.TaskStrip || settings.DesktopWidget != WidgetCorner.None)); // The strip only counts tasks.
         _controls!.Apply(settings.QuickControls);
         _time!.Apply(settings.Reminders);
         if (!settings.Notes)
@@ -427,8 +427,12 @@ public partial class App : Application
         UpdateSettingsWindow();
     }
 
-    private bool UpdateOccupied() =>
-        _windows!.SetOccupied(FullscreenPolicy.FindOccupied(DesktopObserver.ReadWindows(), _topology.Screens));
+    private bool UpdateOccupied()
+    {
+        IReadOnlyList<DesktopWindow> windows = DesktopObserver.ReadWindows();
+        _windows!.Widgets.SetOthers(windows);
+        return _windows.SetOccupied(FullscreenPolicy.FindOccupied(windows, _topology.Screens));
+    }
 
     /// <summary>Withholds task window details at once, because a pending scan makes every display unsettled.</summary>
     private void RescanDisplays()

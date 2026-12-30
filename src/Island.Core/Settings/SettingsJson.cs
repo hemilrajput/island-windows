@@ -99,6 +99,11 @@ public static class SettingsJson
                 w.WriteString("surface", Name(settings.Surface)); // As above.
             }
 
+            if (settings.DesktopWidget != WidgetCorner.None)
+            {
+                w.WriteString("desktopWidget", Name(settings.DesktopWidget)); // As above.
+            }
+
             if (settings.CornerRadiusDip != IslandSettings.RoundestCorner)
             {
                 w.WriteNumber("cornerRadiusDip", settings.CornerRadiusDip); // As above.
@@ -226,6 +231,7 @@ public static class SettingsJson
             Theme = o.Enum<IslandTheme>("theme") ?? d.Theme,
             Shape = o.Enum<IslandShape>("shape") ?? d.Shape,
             Surface = o.Enum<IslandSurface>("surface") ?? d.Surface,
+            DesktopWidget = o.Enum<WidgetCorner>("desktopWidget") ?? d.DesktopWidget,
             CornerRadiusDip = o.Int("cornerRadiusDip", 0, IslandSettings.RoundestCorner) ?? d.CornerRadiusDip,
             Weather = o.Object("weather") is { } w ? ReadWeather(w) : null,
             WorldClocks = ReadWorldClocks(o.Take("worldClocks")),

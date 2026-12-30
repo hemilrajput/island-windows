@@ -385,13 +385,30 @@
                 <StackPanel>
                     <TextBlock Text="Home" Style="{StaticResource Section}" />
                     <Border Style="{DynamicResource Island.Block}">
-                        <Border Style="{DynamicResource Island.FirstRow}">
-                            <StackPanel>
-                                <CheckBox x:Name="HomeBox" Content="Start with a Home page" MinHeight="32"
-                                          VerticalContentAlignment="Center" Checked="OnHome" Unchecked="OnHome" />
-                                <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="The time, battery, network and how busy your PC is. The small island shows the first three while nothing is running. Your PC is measured only while you look at the page." />
-                            </StackPanel>
-                        </Border>
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <StackPanel>
+                                    <CheckBox x:Name="HomeBox" Content="Start with a Home page" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnHome" Unchecked="OnHome" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="The time, battery, network and how busy your PC is. The small island shows the first three while nothing is running. Your PC is measured only while you look at the page." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <local:SettingRow>
+                                        <Label Content="Also on the desktop" Target="{Binding ElementName=WidgetChoice}" />
+                                        <ComboBox x:Name="WidgetChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnWidget">
+                                            <ComboBoxItem Content="Off" />
+                                            <ComboBoxItem Content="Top left" />
+                                            <ComboBoxItem Content="Top right" />
+                                            <ComboBoxItem Content="Bottom left" />
+                                            <ComboBoxItem Content="Bottom right" />
+                                        </ComboBox>
+                                    </local:SettingRow>
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,6,0,4" Text="Sits on the wallpaper of every display with an island, behind your windows. It rests while a window covers it." />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </Border>
                 </StackPanel>
 

@@ -233,6 +233,9 @@ internal sealed class IslandHost : IDisposable
         return taller;
     }
 
+    /// <summary>Does nothing while the card is closed.</summary>
+    public void OpenPage(CardPage page) => OnPage(page);
+
     private void OnPage(CardPage page)
     {
         if (_view == IslandView.Expanded && page != _page)

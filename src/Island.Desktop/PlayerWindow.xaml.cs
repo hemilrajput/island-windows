@@ -24,7 +24,7 @@ internal partial class PlayerWindow : Window
     private readonly DispatcherTimer _quiet = new() { Interval = Patience };
     private IPlayerBrowser? _browser;
     private PlayerSite? _site;
-    private bool _closing, _black;
+    private bool _closing;
 
     public PlayerWindow(Func<IPlayerBrowser> create)
     {
@@ -101,21 +101,7 @@ internal partial class PlayerWindow : Window
     }
 
     /// <summary>Follows the island when that is black in every theme.</summary>
-    public void SetBlack(bool black)
-    {
-        black &= !SystemParameters.HighContrast;
-        if (_black != black)
-        {
-            _black = black;
-            var colours = new ResourceDictionary();
-            if (black)
-            {
-                Theme.Publish(colours, Theme.Black);
-            }
-
-            Resources = colours;
-        }
-    }
+    public void SetBlack(bool black) => Theme.SetBlack(this, black);
 
     /// <summary>Ends the player and what it plays.</summary>
     public void Release()

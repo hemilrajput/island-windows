@@ -15,9 +15,11 @@ public static unsafe partial class OverlayWindow
     private const long WsExNoActivate = 0x08000000;
     private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
     private const int RegionUnion = 2;
-    private static readonly nint HwndTopmost = -1;
+    private const uint Previous = 3;
+    private const long WsExTopmost = 0x8;
+    private static readonly nint HwndTopmost = -1, HwndBottom = 1;
 
-    public static void MakePassive(nint hwnd)
+    public static void MakePassive(nint hwnd, bool topmost = true)
     {
         long style = GetWindowLongPtr(hwnd, GwlExStyle);
         Marshal.SetLastPInvokeError(0);
@@ -30,7 +32,71 @@ public static unsafe partial class OverlayWindow
             }
         }
 
-        Check(SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
+        if (topmost)
+        {
+            Check(SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
+        }
+    }
+
+    /// <summary>
+    /// Puts the window right above the desktop and below everything else. "Show desktop" brings the desktop in front of
+    /// all windows, and then this one is still right above it.
+    /// </summary>
+    public static void PutOnDesktop(nint hwnd)
+    {
+        nint desktop = FindDesktop();
+        if (desktop != 0 && IsRightAbove(hwnd, desktop))
+        {
+            return;
+        }
+
+        nint above = desktop == 0 ? HwndBottom : GetWindow(desktop, Previous);
+        if (above > 0 && (GetWindowLongPtr(above, GwlExStyle) & WsExTopmost) != 0)
+        {
+            above = 0; // The first place below the windows that always stay on top.
+        }
+
+        Check(SetWindowPos(hwnd, above, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
+    }
+
+    /// <summary>Windows that nobody can see and Island's own do not count.</summary>
+    internal static bool IsRightAbove(nint hwnd, nint desktop)
+    {
+        for (nint next = GetWindow(desktop, Previous); next != 0; next = GetWindow(next, Previous))
+        {
+            if (next == hwnd)
+            {
+                return true;
+            }
+
+            _ = GetWindowThreadProcessId(next, out uint process);
+            if (process != Environment.ProcessId && IsWindowVisible(next))
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The window with the desktop's icons. Zero when the shell is not running.</summary>
+    internal static nint FindDesktop()
+    {
+        nint program = FindWindowEx(0, 0, "Progman", null);
+        if (program != 0 && FindWindowEx(program, 0, "SHELLDLL_DefView", null) != 0)
+        {
+            return program;
+        }
+
+        for (nint worker = FindWindowEx(0, 0, "WorkerW", null); worker != 0; worker = FindWindowEx(0, worker, "WorkerW", null))
+        {
+            if (FindWindowEx(worker, 0, "SHELLDLL_DefView", null) != 0)
+            {
+                return worker;
+            }
+        }
+
+        return 0;
     }
 
     public static void Move(nint hwnd, PixelRect bounds) =>
@@ -201,6 +267,19 @@ public static unsafe partial class OverlayWindow
 
     [LibraryImport("user32.dll")]
     private static partial uint GetDpiForWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindow(nint hwnd, uint relation);
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowEx(nint parent, nint after, string? name, string? title);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint hwnd, out uint process);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWindowVisible(nint hwnd);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

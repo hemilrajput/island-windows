@@ -138,6 +138,8 @@ internal partial class SettingsWindow : Window
             SensorBox.IsChecked = settings.SensorUse;
             QuickControlsBox.IsChecked = settings.QuickControls;
             HomeBox.IsChecked = settings.Home;
+            WidgetChoice.SelectedIndex = (int)settings.DesktopWidget;
+            WidgetChoice.IsEnabled = settings.Home;
             CaptureBox.IsChecked = settings.Capture;
             RemindersBox.IsChecked = settings.Reminders;
             CalendarBox.IsChecked = settings.Calendar;
@@ -489,6 +491,15 @@ internal partial class SettingsWindow : Window
         {
             bool enabled = HomeBox.IsChecked == true;
             _service.Update(s => s with { Home = enabled }, prompt: true);
+        }
+    }
+
+    private void OnWidget(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading)
+        {
+            var corner = (WidgetCorner)WidgetChoice.SelectedIndex;
+            _service.Update(s => s with { DesktopWidget = corner });
         }
     }
 

@@ -78,6 +78,7 @@ This example represents two displays after the laptop has been confirmed by the 
 | `sensorUse` | Boolean. Default false. Shows when an app uses the microphone or camera. Written only when true, like `nowPlaying`. |
 | `quickControls` | Boolean. Default false. Adds the Controls page to the card. Written only when true, like `nowPlaying`. |
 | `home` | Boolean. Default true. Adds the Home page to the card, and the time, battery and network to the small island while nothing else needs it. The task strip never shows them. Written only when false, because versions before it reject unknown keys. |
+| `desktopWidget` | `none`, `topLeft`, `topRight`, `bottomLeft` or `bottomRight`. Default none. Puts the Home page on the desktop of every display with an island. Nothing is shown while `home` is false. Written only when not the default. |
 | `shelf`, `clipboardHistory`, `reminders`, `calendar`, `notes` | Booleans. Default false. Each turns on one feature. Written only when true, like `nowPlaying`. Their content is never in this file. The rules are in [SECURITY.md](SECURITY.md). |
 | `capture` | Boolean. Default false. Turns on screenshots, recordings and the colour picker, with their tiles and the `shortcuts.screenshot`, `shortcuts.colorPicker` and `shortcuts.record` bindings. Written only when true, like `nowPlaying`. |
 | `motion` | `system` or `off`. System follows Windows reduced-motion settings. |
