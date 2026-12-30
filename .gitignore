@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+*.log
+*.binlog
+# Local profiles, live settings and private adapter configuration
+settings.json
+settings.previous.json
+*.local.json

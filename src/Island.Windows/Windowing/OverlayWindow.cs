@@ -1,0 +1,99 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Island.Core.Geometry;
+
+namespace Island.Windows.Windowing;
+
+/// <summary>Native placement for overlay HWNDs. Never activates the window. Call on its owning thread.</summary>
+public static unsafe partial class OverlayWindow
+{
+    public const int WmMouseActivate = 0x0021;
+    public const int MaNoActivate = 3;
+
+    private const int GwlExStyle = -20;
+    private const long WsExToolWindow = 0x80;
+    private const long WsExNoActivate = 0x08000000;
+    private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
+    private static readonly nint HwndTopmost = -1;
+
+    public static void MakePassive(nint hwnd)
+    {
+        long style = GetWindowLongPtr(hwnd, GwlExStyle);
+        Marshal.SetLastPInvokeError(0);
+        if (SetWindowLongPtr(hwnd, GwlExStyle, (nint)(style | WsExToolWindow | WsExNoActivate)) == 0)
+        {
+            int error = Marshal.GetLastPInvokeError();
+            if (error != 0)
+            {
+                throw new Win32Exception(error);
+            }
+        }
+
+        Check(SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
+    }
+
+    public static void Move(nint hwnd, PixelRect bounds) =>
+        Check(SetWindowPos(
+            hwnd, 0, bounds.Left, bounds.Top, (int)bounds.Width, (int)bounds.Height, SwpNoZOrder | SwpNoActivate));
+
+    /// <summary>Limits painting and hit testing to a rounded shape so corners never take clicks.</summary>
+    public static void ClipToRoundedShape(nint hwnd, int width, int height, int radius)
+    {
+        // CreateRoundRectRgn excludes its right and bottom edge pixels.
+        nint region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
+        if (region == 0)
+        {
+            throw new InvalidOperationException("Could not create the overlay region.");
+        }
+
+        if (SetWindowRgn(hwnd, region, true) == 0)
+        {
+            _ = DeleteObject(region); // Windows owns the region only after success.
+            throw new InvalidOperationException("Could not apply the overlay region.");
+        }
+    }
+
+    /// <summary>Zero means the handle is no longer valid.</summary>
+    public static int GetDpi(nint hwnd) => (int)GetDpiForWindow(hwnd);
+
+    public static PixelRect? GetBounds(nint hwnd)
+    {
+        PixelRect rect; // Four sequential ints, identical to a native RECT.
+        return GetWindowRect(hwnd, &rect) ? rect : null;
+    }
+
+    private static void Check(bool success)
+    {
+        if (!success)
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static partial nint GetWindowLongPtr(nint hwnd, int index);
+
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static partial nint SetWindowLongPtr(nint hwnd, int index, nint value);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowRect(nint hwnd, PixelRect* rect);
+
+    [LibraryImport("user32.dll")]
+    private static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int w, int h);
+
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeleteObject(nint handle);
+}

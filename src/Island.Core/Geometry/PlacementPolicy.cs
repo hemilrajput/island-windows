@@ -1,0 +1,87 @@
+using Island.Core.Displays;
+
+namespace Island.Core.Geometry;
+
+/// <summary>
+/// Null <see cref="Bounds"/> means NoRoom. <see cref="UseTaskWindow"/> means the surface cannot hold
+/// a usable expanded card, so the caller keeps the compact island and offers the task window.
+/// </summary>
+public sealed record Placement(PixelRect? Bounds, bool UseTaskWindow);
+
+public interface IPlacementPolicy
+{
+    Placement Calculate(Surface screen, PanelSpec panel);
+}
+
+/// <summary>Implements the normative formula in MULTI_MONITOR.md section 3.</summary>
+public sealed class PlacementPolicy : IPlacementPolicy
+{
+    private static readonly Dip Edge = new(8);
+    private static readonly Dip MinimumWidth = new(96);
+    private static readonly Dip MinimumHeight = new(28);
+    private static readonly Dip ExpandedMinimumWidth = new(280);
+    private static readonly Dip ExpandedMinimumHeight = new(160);
+
+    public Placement Calculate(Surface screen, PanelSpec panel)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        return new Placement(
+            CalculateBounds(screen.Work, screen.Dpi, panel),
+            !FitsExpandedCard(screen.Work, screen.Dpi));
+    }
+
+    /// <summary>Returns null when the inset work area cannot hold a minimum island.</summary>
+    public static PixelRect? CalculateBounds(PixelRect work, int dpi, PanelSpec panel)
+    {
+        ArgumentNullException.ThrowIfNull(panel);
+        Validate(work, dpi);
+        if (panel.Width.Value <= 0 || panel.Height.Value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(panel), "Panel dimensions must be positive.");
+        }
+
+        long edge = Edge.ToPixels(dpi);
+        long availableWidth = work.Width - 2 * edge;
+        long availableHeight = work.Height - 2 * edge;
+        if (availableWidth < MinimumWidth.ToPixels(dpi) || availableHeight < MinimumHeight.ToPixels(dpi))
+        {
+            return null;
+        }
+
+        long width = Math.Min(panel.Width.ToPixels(dpi), availableWidth);
+        long height = Math.Min(panel.Height.ToPixels(dpi), availableHeight);
+        long minX = work.Left + edge;
+        long maxX = work.Right - edge - width;
+        long anchorX = panel.Anchor switch
+        {
+            PanelAnchor.Left => minX,
+            // Width never exceeds the work area, so integer division is a true floor here.
+            PanelAnchor.Center => work.Left + (work.Width - width) / 2,
+            PanelAnchor.Right => maxX,
+            _ => throw new ArgumentOutOfRangeException(nameof(panel), panel.Anchor, "Unknown anchor."),
+        };
+
+        long x = Math.Clamp(anchorX + panel.OffsetX.ToPixels(dpi), minX, maxX);
+        long y = Math.Clamp(
+            work.Top + panel.TopGap.ToPixels(dpi), work.Top + edge, work.Bottom - edge - height);
+        return new PixelRect((int)x, (int)y, (int)(x + width), (int)(y + height));
+    }
+
+    /// <summary>True when the usable area is at least 280 x 160 DIPs.</summary>
+    public static bool FitsExpandedCard(PixelRect work, int dpi)
+    {
+        Validate(work, dpi);
+        long edge = Edge.ToPixels(dpi);
+        return work.Width - 2 * edge >= ExpandedMinimumWidth.ToPixels(dpi)
+            && work.Height - 2 * edge >= ExpandedMinimumHeight.ToPixels(dpi);
+    }
+
+    private static void Validate(PixelRect work, int dpi)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dpi);
+        if (!work.IsValid)
+        {
+            throw new ArgumentException("Work area must have positive dimensions.", nameof(work));
+        }
+    }
+}

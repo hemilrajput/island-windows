@@ -1,0 +1,89 @@
+using System.Windows.Interop;
+using Island.Windows.Shell;
+
+namespace Island.Desktop;
+
+/// <summary>
+/// Invisible top-level message recipient and tray owner. It is deliberately not a message-only
+/// window, because those miss broadcasts such as WM_DISPLAYCHANGE.
+/// </summary>
+internal sealed class ShellWindow : IDisposable
+{
+    private const int WmClose = 0x10, WmSettingChange = 0x1A, WmDisplayChange = 0x7E;
+    private const int WmPowerBroadcast = 0x218, WmDeviceChange = 0x219;
+    private const int PbtResumeSuspend = 7, PbtResumeAutomatic = 0x12;
+
+    private readonly HwndSource _source;
+    private readonly TrayIcon _tray;
+    private readonly SessionNotifications _session;
+
+    public ShellWindow(string tip)
+    {
+        _source = new HwndSource(new HwndSourceParameters("Island.Shell")
+        {
+            WindowStyle = unchecked((int)0x80000000), // WS_POPUP, never made visible
+            Width = 0,
+            Height = 0,
+        });
+        _tray = new TrayIcon(_source.Handle, tip);
+        _session = new SessionNotifications(_source.Handle);
+        _source.AddHook(OnMessage);
+        HasTrayIcon = _tray.Add();
+    }
+
+    public event Action? DisplaysChanged;
+
+    public event Action<bool>? LockChanged;
+
+    public event Action<nint>? MenuRequested;
+
+    public event Action? CloseRequested;
+
+    public bool HasTrayIcon { get; private set; }
+
+    public int ShowMenu(IEnumerable<TrayMenuItem> items, nint position) => _tray.ShowMenu(items, position);
+
+    public void Dispose()
+    {
+        _source.RemoveHook(OnMessage);
+        _session.Dispose();
+        _tray.Dispose();
+        _source.Dispose();
+    }
+
+    private nint OnMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
+    {
+        switch (message)
+        {
+            case WmDisplayChange or WmSettingChange or WmDeviceChange:
+            case WmPowerBroadcast when wParam is PbtResumeSuspend or PbtResumeAutomatic:
+                DisplaysChanged?.Invoke();
+                break;
+            case SessionNotifications.Message when wParam is SessionNotifications.Lock:
+                LockChanged?.Invoke(true);
+                break;
+            case SessionNotifications.Message when wParam is SessionNotifications.Unlock:
+                LockChanged?.Invoke(false);
+                DisplaysChanged?.Invoke();
+                break;
+            case TrayIcon.CallbackMessage when TrayIcon.IsMenuRequest(lParam):
+                // Leave the native callback before running a modal menu loop.
+                _source.Dispatcher.BeginInvoke(() => MenuRequested?.Invoke(wParam));
+                handled = true;
+                break;
+            case WmClose:
+                CloseRequested?.Invoke();
+                handled = true;
+                break;
+            default:
+                if (message == _tray.TaskbarCreatedMessage)
+                {
+                    HasTrayIcon = _tray.Add();
+                }
+
+                break;
+        }
+
+        return 0;
+    }
+}

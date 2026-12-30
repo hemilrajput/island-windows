@@ -1,0 +1,60 @@
+# Security and privacy baseline
+
+## Trust boundaries
+
+The user’s Windows account, the desktop application, each local sender, the external displays and optional coding tools are separate trust decisions. A user who can see one monitor might be a client or an audience. Even a process owned by the same user can report false status. Treat incoming reports as informational.
+
+Island V1 needs no administrator rights, cloud account, database credentials, SSH keys or publicly listening service. Do not collect clipboard history, notification contents, microphone audio, screenshots or global keystrokes.
+
+## Failure cases to design for
+
+| Risk | Prevention | Verification |
+|---|---|---|
+| A projector receives project names | Force generic content on unrecognised or cloned displays. Global presentation hide closes task details and mutes sounds. | Connect a projector with fake tasks running. Use presentation hide before mirroring. |
+| A local app sends a fake success | No command authority. Mark reports as local status. Require the original terminal for verification. | Submit a synthetic success from a test sender. Check it cannot trigger deployment or open a URL. |
+| Remote or other-session access | Reject remote pipe clients. Apply a restrictive user/logon ACL and verify the actual peer session. | A second Windows test account and remote test client cannot connect. |
+| An event carries a script or private path | Strict schema, finite states, alias allowlist and internally generated labels. | Unknown fields, paths, line breaks, control codes and markup fail validation. |
+| An AI hook receives private data | Select minimal fields in memory, send no raw requests, silence logs and avoid model calls. | Use a distinct fake secret and search all logs, preferences, diagnostic exports and visible labels for it. |
+| Renderer or sender freezes | Short deadlines, bounded queues, cancellable work and independent shutdown. | Simulate a stalled sender and disconnect a monitor concurrently. |
+| A stale display ID or HWND is reused | Validate the topology generation, owner and process lifetime. | Destroy a test source, create another window and confirm the original action becomes unavailable. |
+| Another app claims a shortcut | Register the exact shortcut once. Explain any failure and retain a tray route. | Reserve a binding in a test utility then start Island. |
+
+## Local communication rules
+
+1. The receiver accepts only bounded, versioned messages from the current local interactive logon. Restrict pipe access to the intended logon security identifier. Use the minimum rights needed for the client to read and write data. Prevent clients creating additional server instances.
+2. On Windows, a native `CreateNamedPipeW` server can specify `PIPE_REJECT_REMOTE_CLIENTS` and an explicit security descriptor. Reserve the first instance exclusively where appropriate. If binding or ACL creation fails, leave integrations disabled. The desktop UI must still work.
+3. On the .NET side, `PipeOptions.CurrentUserOnly` helps verify the account and elevation level. It is insufficient by itself to enforce local-only or single-session access. Choose an implementation that also enforces the preceding native requirements. Verify server identity before forwarding even a redacted event.
+4. Validate peer identity and session from the operating system. Never rely on claimed JSON user IDs, process IDs, a pipe name or a sender-supplied monitor. Keep all reporters non-elevated. Avoid broad network and administrator exceptions.
+5. Apply frame-size, concurrency and timeout bounds from [INTEGRATIONS.md](INTEGRATIONS.md). Reject unknown fields. Prevent control actions from being smuggled through a status event. No shell execution, URL dispatch, arbitrary file reads or automatic permission approvals.
+6. If tooling uses an additional adapter endpoint, give it the same restrictions. Keep the optional “show settings” signal separate. Do not offer a remote HTTP fallback.
+
+## Screen privacy
+
+- New and ambiguous surfaces display counts only. A per-screen switch to details requires positive user action. Clone groups stay generic. Presentation mode hides every overlay.
+- Apply privacy before constructing view text. Remove sensitive strings from automation names, tooltips, cached visual snapshots, animation buffers and tray previews. Rebuild a redacted presentation when privacy tightens.
+- Normal task and settings windows need their own protection. Collapse or redact the task window if it moves to a generic screen or spans any protected region. Avoid showing project aliases on the settings page.
+- Windows capture-exclusion APIs can be evaluated as defence in depth. They depend on the capture path. They cannot prevent someone from photographing a screen or guarantee every conferencing client behaves identically.
+- Warn the user to enable presentation mode **before** mirroring or sharing. A Windows display notification can arrive after the audience has seen the first frame. Test with harmless material.
+
+## Local data and diagnostics
+
+| Data | Retention |
+|---|---|
+| Preferences | Local app folder until reset. Versioned backup with identical permissions. |
+| Tasks, sender associations and dedupe records | Memory only, with the caps in [INTEGRATIONS.md](INTEGRATIONS.md). Clear on exit. |
+| Diagnostic logs | Rotate at 1 MiB. Keep at most three files and remove records older than seven days. Include counters, error categories and timings only. |
+| Diagnostic export | User-initiated, local, previewable. Exclude task text, file paths, account details, raw EDIDs and sender payloads. |
+| Hook configuration | Only explicitly requested changes. Track precisely which entries the app owns so they can be removed safely. |
+
+Do not send usage data or crash dumps automatically. Keep optional debug logging redacted as well. A future user-approved secrets feature needs its own storage design. No plaintext tokens in configuration.
+
+## Release review
+
+- [ ] Run the app as a normal Windows user and verify all basic monitor operations.
+- [ ] Verify no network listener, background service or startup entry exists without a corresponding documented decision.
+- [ ] Confirm other-user, remote and wrong-session pipe tests fail closed.
+- [ ] Verify local notification hooks neither block nor approve work.
+- [ ] Check no hidden display receives sensitive content through a tooltip, preview or accessibility label.
+- [ ] Exercise uninstall, disconnect, upgrade and configuration recovery on a test account.
+- [ ] Choose an authenticated release channel, document publisher identity and sign distributable builds before public release. Never instruct users to disable security controls.
+- [ ] Record residual risks, including same-user spoofing of informational events, accidental exposure before display changes and unverified provider versions.

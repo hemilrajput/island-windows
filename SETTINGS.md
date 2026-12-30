@@ -1,0 +1,110 @@
+# Settings contract and recovery
+
+Persist preferences at `%LOCALAPPDATA%\Island\settings.json`. Keep the last validated backup at `settings.previous.json` in the same folder. Never save window handles, live task contents, process arguments, agent prompts or credentials in preferences.
+
+## Example configuration
+
+This example represents two displays after the laptop has been confirmed by the user. Fingerprints are synthetic. A fresh install has an empty `profiles` array and all integrations off.
+
+```json
+{
+  "schemaVersion": 1,
+  "displayMode": "all",
+  "routing": "sourceFirst",
+  "soundEnabled": false,
+  "launchAtSignIn": false,
+  "presentationHidden": false,
+  "motion": "system",
+  "theme": "system",
+  "hoverOpenMs": 220,
+  "hoverCloseMs": 350,
+  "shortcuts": {
+    "tasks": "Ctrl+Alt+I",
+    "presentation": "Ctrl+Alt+Shift+I"
+  },
+  "defaults": {
+    "anchor": "center",
+    "topGapDip": 8,
+    "offsetXDip": 0,
+    "compactWidthDip": 168,
+    "compactHeightDip": 36,
+    "privacy": "generic",
+    "fullscreen": "hide"
+  },
+  "integrations": {
+    "buildCli": false,
+    "codex": false,
+    "claudeCode": false
+  },
+  "profiles": [
+    {
+      "id": "9d8b5747-146e-4a05-badb-806a080711e2",
+      "label": "Laptop",
+      "fingerprint": "example-internal-01",
+      "enabled": true,
+      "overrides": {
+        "privacy": "details"
+      }
+    },
+    {
+      "id": "3f4b08bf-80e8-4f2f-ad2b-2ea0b7714624",
+      "label": "Desk monitor",
+      "fingerprint": "example-desk-02",
+      "enabled": true,
+      "overrides": {
+        "anchor": "right",
+        "topGapDip": 12,
+        "offsetXDip": -24,
+        "compactWidthDip": 192,
+        "privacy": "generic"
+      }
+    }
+  ]
+}
+```
+
+## Validation rules
+
+| Key | Contract |
+|---|---|
+| `schemaVersion` | Positive integer. The current reader writes version 1. |
+| `displayMode` | `all`, `primary` or `selected`. Unknown values fail validation. |
+| `routing` | `sourceFirst`, `foregroundFirst` or `primaryOnly`. This changes banner placement, not which screens show islands. |
+| `soundEnabled`, `launchAtSignIn`, `presentationHidden` | Booleans. Default false. Restore an explicit presentation hide across restarts. |
+| `motion` | `system` or `off`. System follows Windows reduced-motion settings. |
+| `theme` | `system`, `dark` or `light`. High contrast overrides the chosen palette. |
+| `hoverOpenMs` / `hoverCloseMs` | Integer milliseconds in 100-1500 / 100-2000. |
+| `shortcuts` | Distinct, validated chords. Allow disabling a binding with null. A registration conflict disables that binding in this session and offers a tray alternative. |
+| `anchor` | `left`, `center` or `right`, always on the top edge of the work area. |
+| `topGapDip` / `offsetXDip` | Integers 8-240 / -4096 to 4096. Clamp the final rectangle after applying scale. |
+| `compactWidthDip` / `compactHeightDip` | Integers 120-400 / 32-64. Default 168 × 36 DIPs. |
+| `privacy` | `generic` or `details`. Global default must remain generic. Details require explicit opt-in on a confirmed individual profile. |
+| `fullscreen` | `hide` or `show`. The override never takes precedence over lock or presentation mode. |
+| `integrations` | Exact boolean flags. Missing flags are false. No producer is registered by detecting an installed tool alone. |
+| `profiles` | At most 64 saved profiles, each with a unique UUID, enabled flag, display label of 1-40 printable characters, a local fingerprint and partial overrides from the defaults object. |
+
+Treat settings as input. Cap file size at 256 KiB and JSON nesting at eight levels. Reject duplicate property names, unsupported enum values, invalid types and ambiguous overrides. Reject conflicting identifiers. Where a previously valid hardware fingerprint becomes ambiguous at runtime, withhold details and request reassignment.
+
+## Resolve a display
+
+1. Start from built-in safe defaults. Merge validated user defaults.
+2. Match the current surface according to [MULTI_MONITOR.md](MULTI_MONITOR.md). Apply overrides only from a unique, confirmed profile.
+3. New, remote, cloned or ambiguous surfaces cannot display details. Do not inherit `details` from the primary screen. Apply effective display mode and `enabled`.
+4. Apply global hide, lock, fullscreen and geometry restrictions before rendering any text. Runtime restrictions never overwrite persisted preferences.
+5. Recalculate geometry from current DPI and work area. Discard historic pixel coordinates.
+
+**Example.** A right-anchored 192 DIP island on a 100% monitor with work area `[-2560,0,0,1400)` and offset `-24` starts at `x=-224` and `y=12`. The 8 px right margin, 192 px width and 24 px inward adjustment all count. Disconnecting the display does not erase its profile.
+
+## Persistence
+
+- One writer serialises a complete immutable configuration. Debounce normal edits by 300 ms. Apply privacy restrictions immediately in memory. Flush privacy changes promptly.
+- Serialize to a fresh temporary file in the same directory. Flush, read back and validate. Replace the previous file atomically with a backup when supported. Use a same-directory move for the first write. Only one writer may commit at a time.
+- On an invalid file, keep a recoverable copy. Read a validated backup if available, force generic privacy and disable integrations until reviewed. If recovery fails, use safe defaults. Never enable more access because parsing failed.
+- If a future schema version is opened by an older build, preserve the original untouched. Use read-only safe defaults, explain the incompatibility and offer manual export. Do not overwrite the newer file on shutdown.
+- Implement sequential migrations as pure functions. Keep one fixture for each previous schema and confirm migration is repeatable.
+- If persistence fails, keep the safer settings in memory, show a persistent save error and offer retry. Avoid claiming a preference will survive restart.
+- **Reset layout** clears geometry overrides only. **Forget display** deletes one matching profile after confirmation. **Reset application** is a separate explicit action with a list of affected files.
+
+## What remains ephemeral
+
+Task history, source HWND associations, latest foreground monitor, snoozed banners, current hover state, routing reservations and event IDs live in memory. If a process restarts, the UI begins with an empty list until new events arrive. The tray must still allow recovery when every enabled monitor disappears.

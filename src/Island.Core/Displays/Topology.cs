@@ -1,0 +1,34 @@
+using Island.Core.Geometry;
+
+namespace Island.Core.Displays;
+
+/// <summary>Runtime identity of a live surface. Never persisted and never derived from an HMONITOR.</summary>
+public readonly record struct SurfaceId(Guid Value);
+
+/// <summary>Persistent identity of saved display preferences.</summary>
+public readonly record struct ProfileId(Guid Value);
+
+public sealed record Surface(
+    SurfaceId Id,
+    ProfileId? Profile,
+    PixelRect Bounds,
+    PixelRect Work,
+    int Dpi,
+    bool Primary,
+    bool IsClone,
+    bool IdentityConfirmed)
+{
+    /// <summary>Clones and unrecognised displays can never show details, whatever their settings say.</summary>
+    public bool MustBeGeneric => IsClone || !IdentityConfirmed || Profile is null;
+}
+
+/// <summary>A complete display snapshot tagged with the generation that requested it.</summary>
+public sealed record Topology(long Generation, IReadOnlyList<Surface> Screens)
+{
+    public static Topology Empty { get; } = new(0, []);
+}
+
+public interface IDisplayProbe
+{
+    ValueTask<Topology> ReadAsync(long generation, CancellationToken token);
+}

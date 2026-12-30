@@ -1,0 +1,17 @@
+namespace Island.Core.Geometry;
+
+public enum PanelAnchor
+{
+    Left,
+    Center,
+    Right,
+}
+
+/// <summary>Requested panel layout. All lengths are DIPs; a positive offset always moves right.</summary>
+public sealed record PanelSpec(Dip Width, Dip Height, PanelAnchor Anchor, Dip OffsetX, Dip TopGap)
+{
+    public static PanelSpec Compact { get; } =
+        new(new Dip(168), new Dip(36), PanelAnchor.Center, new Dip(0), new Dip(8));
+
+    public static PanelSpec Expanded { get; } = Compact with { Width = new Dip(380), Height = new Dip(320) };
+}

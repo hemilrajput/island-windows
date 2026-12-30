@@ -1,0 +1,14 @@
+[
+  {"id":"G01","work":[0,0,1920,1040],"dpi":144,"size":[168,36],"anchor":"center","offset":0,"gap":8,"expected":[834,12,1086,66]},
+  {"id":"G02","work":[-2560,0,0,1400],"dpi":96,"size":[168,36],"anchor":"center","offset":0,"gap":8,"expected":[-1364,8,-1196,44]},
+  {"id":"G03","work":[1920,-400,3000,1480],"dpi":120,"size":[168,36],"anchor":"center","offset":0,"gap":8,"expected":[2355,-390,2565,-345]},
+  {"id":"G04","work":[0,-2160,3840,0],"dpi":192,"size":[168,36],"anchor":"center","offset":0,"gap":8,"expected":[1752,-2144,2088,-2072]},
+  {"id":"G05","work":[0,48,1920,1080],"dpi":96,"size":[168,36],"anchor":"left","offset":0,"gap":8,"expected":[8,56,176,92]},
+  {"id":"G06","work":[-2560,0,0,1400],"dpi":96,"size":[192,36],"anchor":"right","offset":-24,"gap":12,"expected":[-224,12,-32,48]},
+  {"id":"G07","work":[0,0,1365,728],"dpi":96,"size":[168,36],"anchor":"center","offset":0,"gap":8,"expected":[598,8,766,44]},
+  {"id":"G08","work":[-1280,0,0,960],"dpi":120,"size":[168,36],"anchor":"right","offset":4096,"gap":8,"expected":[-220,10,-10,55]},
+  {"id":"G09","work":[0,0,320,240],"dpi":96,"size":[380,320],"anchor":"center","offset":0,"gap":8,"expected":[8,8,312,232]},
+  {"id":"G10","work":[0,0,110,80],"dpi":96,"size":[168,36],"anchor":"center","offset":0,"gap":8,"expected":null},
+  {"id":"G11","work":[0,0,1920,1040],"dpi":144,"size":[169,37],"anchor":"left","offset":1,"gap":9,"expected":[14,14,268,70]},
+  {"id":"G12","work":[-1920,-120,0,920],"dpi":168,"size":[168,36],"anchor":"center","offset":-4096,"gap":8,"expected":[-1906,-106,-1612,-43]}
+]
