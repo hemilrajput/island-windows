@@ -44,6 +44,7 @@ public partial class App : Application
     private ShelfHub? _shelf;
     private ClipboardHub? _clips;
     private CalendarHub? _calendar;
+    private WallpaperHub? _wallpaper;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<Alert> _held = [];
@@ -96,8 +97,10 @@ public partial class App : Application
         _shelf = new ShelfHub();
         _clips = new ClipboardHub(TimeProvider.System, Dispatcher, Protected("clips.bin", ClipboardHub.FileBytes));
         _calendar = new CalendarHub(TimeProvider.System, Dispatcher, Protected("calendar.bin"));
+        _wallpaper = new WallpaperHub();
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper));
+        _wallpaper.Changed += _windows.RefreshBackdrop;
         _controls.Changed += _windows.RefreshControls;
         _controls.PageRequested += OpenWindowsPage;
         _sensors.Changed += _windows.RefreshTasks;
@@ -134,6 +137,7 @@ public partial class App : Application
             _windows.SetReliable(true);
             UpdateTaskWindow();
             ReleaseHeldAlerts();
+            _ = _wallpaper.RefreshAsync(); // Each display can have its own picture.
         };
         _observer.Changed += _observerThrottle.Start; // Starting a running timer does not delay it.
         _observerThrottle.Tick += (_, _) =>
@@ -182,6 +186,7 @@ public partial class App : Application
             Theme.Apply(Resources, _settings.Current.Theme);
             RescanDisplays();
         };
+        _shell.WallpaperChanged += () => _ = _wallpaper.RefreshAsync();
         _shell.LockChanged += OnLockChanged;
         _shell.Copied += _clips.OnCopied;
         _shell.ClockChanged += () =>
@@ -262,6 +267,7 @@ public partial class App : Application
         _clips!.Apply(settings.ClipboardHistory);
         _clipboardFailed = !_shell!.WatchClipboard(settings.ClipboardHistory);
         _ = _calendar!.ApplyAsync(settings.Calendar);
+        _ = _wallpaper!.ApplyAsync(settings.Surface == IslandSurface.Frosted);
         BindShortcuts(settings);
         Reconcile();
     }
@@ -569,6 +575,7 @@ public partial class App : Application
         if (_taskWindow is null)
         {
             _taskWindow = new TaskWindow(_tasks!) { ResolvePrivacy = ResolveWindowPrivacy };
+            Theme.FollowTitleBar(_taskWindow);
             _taskWindow.Moved += UpdateTaskWindow;
             _taskWindow.SettingsRequested += () => ShowSettingsFor(TaskWindowSurface());
             _taskWindow.TestRequested += SendTest;
@@ -591,6 +598,7 @@ public partial class App : Application
             {
                 IsShortcutFree = _shell!.IsHotKeyFree, IsShortcutTaken = IsShortcutTaken,
             };
+            Theme.FollowTitleBar(_settingsWindow);
             _settingsWindow.RefreshRequested += () => RescanDisplays();
             _settingsWindow.HideRequested += TogglePresentation;
             _settingsWindow.IdentifyRequested += Identify;

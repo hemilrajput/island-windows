@@ -28,14 +28,17 @@ internal partial class IslandWindow : Window
     /// <summary>Lets a theme switch redraw the cover's colours, which depend on the surface behind them.</summary>
     private static readonly DependencyProperty SurfaceProperty = DependencyProperty.Register(
         "Surface", typeof(Brush), typeof(IslandWindow),
-        new PropertyMetadata(null, (d, _) => ((IslandWindow)d).ShowCover()));
+        new PropertyMetadata(null, (d, _) => ((IslandWindow)d).ShowLook()));
 
     private IslandView _view = IslandView.Compact;
     private CardPage _page = CardPage.Tasks;
     private Motion? _motion;
     private MicrophoneHub? _microphone;
     private ImageSource? _cover;
-    private CoverLook? _look;
+    private object? _look; // A CoverLook, the picture of the frosted look, or null for the plain surface.
+    private ImageBrush? _frost;
+    private Size _stage;
+    private Func<Rgb, ImageSource?>? _backdrop;
 
     private sealed record Motion(Rect From, Rect To, UIElement Content, double Opacity);
 
@@ -43,6 +46,25 @@ internal partial class IslandWindow : Window
     {
         InitializeComponent();
         SetResourceReference(SurfaceProperty, "Island.Surface");
+
+        // A click on a control would otherwise make Island the active window. The Tasks window is for the keyboard.
+        PreviewGotKeyboardFocus += (_, e) => e.Handled = true;
+    }
+
+    /// <summary>Assistive technology asks to open (true) or close the card.</summary>
+    public event Action<bool>? CardRequested;
+
+    public bool IsExpanded => _view == IslandView.Expanded;
+
+    public void AskForCard(bool open) => Dispatcher.BeginInvoke(() => CardRequested?.Invoke(open));
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new IslandPeer(this);
+
+    /// <summary>Grows out of the top edge of the screen instead of floating below it.</summary>
+    public void SetAttached(bool attached)
+    {
+        Shape.CornerRadius = attached ? new CornerRadius(0, 0, 18, 18) : new CornerRadius(18);
+        Shape.BorderThickness = attached ? new Thickness(1, 0, 1, 1) : new Thickness(1);
     }
 
     /// <summary>Someone chose another page. The owner decides, because the card's size changes too.</summary>
@@ -95,7 +117,7 @@ internal partial class IslandWindow : Window
         MusicButton.Visibility = Show(hub.Current is not null);
         ShowTabs();
         _cover = details ? hub.Artwork : null; // Its colours would reveal what is playing.
-        ShowCover();
+        ShowLook();
         bool title = details && hub.Current is { Playing: true } && status is { Active: 0, Waiting: 0 };
         Note.Visibility = Show(title);
         if (title)
@@ -149,7 +171,7 @@ internal partial class IslandWindow : Window
         Media.Visibility = Show(page == CardPage.Music);
         Controls.Visibility = Show(page == CardPage.Controls);
         ShowTabs();
-        ShowCover();
+        ShowLook();
     }
 
     /// <summary>
@@ -199,31 +221,68 @@ internal partial class IslandWindow : Window
     private CardPage PageOf(object tab) =>
         tab == MusicButton ? CardPage.Music : tab == ControlsButton ? CardPage.Controls : CardPage.Tasks;
 
-    /// <summary>On the Music page the whole card takes the colours of the cover. Everywhere else it is plain.</summary>
-    private void ShowCover()
+    /// <summary>Where the frosted look gets its picture from. The size is the window's, in DIPs.</summary>
+    public void SetBackdrop(Size stage, Func<Rgb, ImageSource?> backdrop)
     {
-        CoverLook? look = _view == IslandView.Expanded && _page == CardPage.Music && !SystemParameters.HighContrast
-            ? CoverLook.For(_cover, (GetValue(SurfaceProperty) as SolidColorBrush)?.Color ?? Theme.Dark.Surface) : null;
+        (_stage, _backdrop) = (stage, backdrop);
+        ShowLook();
+    }
+
+    public void RefreshBackdrop() => ShowLook();
+
+    /// <summary>On the Music page the whole card takes the colours of the cover. Otherwise it is frosted or plain.</summary>
+    private void ShowLook()
+    {
+        Color surface = (GetValue(SurfaceProperty) as SolidColorBrush)?.Color ?? Theme.Dark.Surface;
+        var tone = new Rgb(surface.R, surface.G, surface.B);
+        CoverLook? cover = null;
+        ImageSource? frost = null;
+        if (!SystemParameters.HighContrast)
+        {
+            cover = _view == IslandView.Expanded && _page == CardPage.Music ? CoverLook.For(_cover, surface) : null;
+            frost = cover is null ? _backdrop?.Invoke(tone) : null;
+        }
+
+        object? look = cover is not null ? cover : frost;
         if (_look == look)
         {
             return;
         }
 
         _look = look;
-        Card.Resources = look?.Resources ?? []; // Text, accent and fills that suit the colours behind them.
-        if (look is null)
+        _frost = null;
+        bool dark = tone.Luminance < 0.5;
+        Body.Resources = cover?.Resources ?? (frost is null ? [] : Glass.Colours(dark)); // Suits the colours behind.
+        if (cover is not null)
+        {
+            Shape.Background = cover.Background;
+            Shape.BorderBrush = cover.Border;
+        }
+        else if (frost is not null)
+        {
+            // Fixed to the screen, so the glass moves over the wallpaper and does not carry it along.
+            Shape.Background = _frost = new ImageBrush(frost) { Stretch = Stretch.Fill, ViewportUnits = BrushMappingMode.Absolute };
+            Shape.BorderBrush = Glass.Rim(dark);
+            PlaceFrost();
+        }
+        else
         {
             Shape.SetResourceReference(Border.BackgroundProperty, "Island.Surface");
             Shape.SetResourceReference(Border.BorderBrushProperty, "Island.Border");
         }
-        else
+    }
+
+    private void PlaceFrost()
+    {
+        if (_frost is not null && _stage.Width > 0)
         {
-            Shape.Background = look.Background;
-            Shape.BorderBrush = look.Border;
+            _frost.Viewport = new Rect(-ShapeBounds.X, -ShapeBounds.Y, _stage.Width, _stage.Height);
         }
     }
 
-    internal bool IsTinted => _look is not null;
+    internal bool IsTinted => _look is CoverLook;
+
+    internal bool IsFrosted => _frost is not null;
 
     private void OnTab(object sender, RoutedEventArgs e) => PageRequested?.Invoke(PageOf(sender));
 
@@ -234,11 +293,17 @@ internal partial class IslandWindow : Window
     /// <summary>Call <see cref="SetTasks"/> afterwards, because only the open card has rows.</summary>
     public void SetView(IslandView view)
     {
+        bool was = IsExpanded;
         _view = view;
+        if (was != IsExpanded && UIElementAutomationPeer.FromElement(this) is IslandPeer peer)
+        {
+            peer.Report(IsExpanded);
+        }
+
         Compact.Visibility = Show(view == IslandView.Compact);
         Banner.Visibility = Show(view == IslandView.Banner);
         Card.Visibility = Show(view == IslandView.Expanded);
-        ShowCover();
+        ShowLook();
     }
 
     public bool IsMoving => _motion is not null;
@@ -319,6 +384,7 @@ internal partial class IslandWindow : Window
         Shape.Margin = new Thickness(shape.X, shape.Y, 0, 0);
         Shape.Width = shape.Width;
         Shape.Height = shape.Height;
+        PlaceFrost();
     }
 
     public void SetAlert(Alert? alert, PrivacyLevel privacy, bool inline)

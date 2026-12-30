@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Threading;
 using Island.Core.Clips;
 using Island.Windows.Shell;
@@ -18,15 +19,19 @@ internal sealed class ClipboardHub : IDisposable
     private readonly TimeProvider _clock;
     private readonly ProtectedFile _file;
     private readonly Func<ClipboardContent?> _read;
+    private readonly Func<DataObject, bool> _write;
     private readonly DispatcherTimer _settle, _expire;
     private int _session;
     private bool _reading, _changedAgain;
 
-    public ClipboardHub(TimeProvider clock, Dispatcher dispatcher, ProtectedFile pinned, Func<ClipboardContent?>? read = null)
+    public ClipboardHub(
+        TimeProvider clock, Dispatcher dispatcher, ProtectedFile pinned, Func<ClipboardContent?>? read = null,
+        Func<DataObject, bool>? write = null)
     {
         _clock = clock;
         _file = pinned;
         _read = read ?? (() => ClipboardReader.Read(ClipItem.MaximumText, ClipItem.MaximumPicture));
+        _write = write ?? ClipData.TryWrite;
         _settle = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = Settle };
         _settle.Tick += async (_, _) => await ReadAsync();
         _expire = new DispatcherTimer(DispatcherPriority.Background, dispatcher);
@@ -67,6 +72,9 @@ internal sealed class ClipboardHub : IDisposable
             _settle.Start();
         }
     }
+
+    /// <summary>Puts a chosen item on the clipboard, ready to paste. False when that was not possible.</summary>
+    public bool PutBack(Guid id) => History.Items.FirstOrDefault(i => i.Id == id) is { } item && _write(ClipData.Create(item));
 
     public void Pin(Guid id, bool pinned)
     {

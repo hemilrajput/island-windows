@@ -10,6 +10,7 @@ namespace Island.Desktop;
 /// </summary>
 internal sealed class ShellWindow : IDisposable
 {
+    private const nint SetDesktopWallpaper = 0x14;
     private const int WmClose = 0x10, WmSettingChange = 0x1A, WmDisplayChange = 0x7E;
     private const int WmTimeChange = 0x1E, WmPowerBroadcast = 0x218, WmDeviceChange = 0x219;
     private const int PbtResumeSuspend = 7, PbtResumeAutomatic = 0x12;
@@ -37,6 +38,8 @@ internal sealed class ShellWindow : IDisposable
 
     /// <summary>True when content could already be visible on another display.</summary>
     public event Action<bool>? DisplaysChanged;
+
+    public event Action? WallpaperChanged;
 
     public event Action<bool>? LockChanged;
 
@@ -87,6 +90,11 @@ internal sealed class ShellWindow : IDisposable
         switch (message)
         {
             case WmSettingChange:
+                if (wParam == SetDesktopWallpaper)
+                {
+                    WallpaperChanged?.Invoke();
+                }
+
                 DisplaysChanged?.Invoke(false);
                 break;
             case WmDisplayChange or WmDeviceChange:

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -36,6 +37,40 @@ public sealed class ClipboardTests : IDisposable
         await hub.ReadAsync();
         Assert.Equal("a", Assert.Single(hub.History.Items).Text);
     }
+
+    [Fact]
+    public void Chosen_item_is_offered_the_way_other_apps_expect() => Run(() =>
+    {
+        DataObject? given = null;
+        using var hub = new ClipboardHub(_clock, Dispatcher.CurrentDispatcher, new ProtectedFile(FilePath), () => _content, d => (given = d) is not null);
+        hub.Apply(true);
+
+        Give(new ClipboardContent(Text: " two\nlines "));
+        Assert.Equal(" two\nlines ", given!.GetText());
+        Give(new ClipboardContent(Files: [@"C:\made up\a.txt", @"C:\made up\b"]));
+        Assert.Equal([@"C:\made up\a.txt", @"C:\made up\b"], given!.GetFileDropList().Cast<string>());
+        Assert.False(given.GetDataPresent("Preferred DropEffect")); // Never a wish to move them.
+        Give(new ClipboardContent(Png: Png(3, 2)));
+        Assert.Equal(3, given!.GetImage().PixelWidth);
+        Assert.IsType<MemoryStream>(given.GetData("PNG"));
+        Assert.False(given.ContainsText()); // The size is only our label.
+
+        given = null;
+        Assert.False(hub.PutBack(Guid.NewGuid()));
+        Assert.Null(given);
+
+        void Give(ClipboardContent content)
+        {
+            _content = content;
+            Task reading = hub.ReadAsync();
+            while (!reading.IsCompleted)
+            {
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+
+            Assert.True(hub.PutBack(hub.History.Items[0].Id));
+        }
+    });
 
     [Fact]
     public async Task Only_pins_reach_the_disk_and_come_back()
@@ -173,6 +208,34 @@ public sealed class ClipboardTests : IDisposable
         });
         hub.Apply(on);
         return hub;
+    }
+
+    private static byte[] Png(int width, int height)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(
+            width, height, 96, 96, PixelFormats.Bgra32, null, new byte[width * height * 4], width * 4)));
+        using var file = new MemoryStream();
+        encoder.Save(file);
+        return file.ToArray();
+    }
+
+    private static void Run(Action test)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            failure = Record.Exception(test);
+            Dispatcher.CurrentDispatcher.InvokeShutdown();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null)
+        {
+            throw new InvalidOperationException(failure.Message, failure);
+        }
     }
 
     private sealed class Clock : TimeProvider

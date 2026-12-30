@@ -125,6 +125,10 @@ One long page of rows, each with its text on the left and its control on the rig
 | Accent: activity, success, switches | `#76DCC4` | `#08735C` |
 | Waiting / failure | `#FFC978` / `#FF9E92` | `#8A5A00` / `#B3261E` |
 
+**Shape.** Floating is the default. Attached touches the top edge, with square corners there and round ones below.
+
+**Surface.** Solid is the default. Frosted takes the wallpaper behind the island, removes all detail and dims it until every text colour keeps 4.5:1. The colours belong to the screen, so they stay in place while the island opens. Blocks and controls become see-through. Island reads the wallpaper once and again only when it or the displays change. It never captures the screen, so other windows do not show through. This is a drawn picture, so it also works with Windows' transparency effects switched off.
+
 High contrast uses only the colours chosen in Windows. Text keeps at least 4.5:1 and symbols at least 3:1. Every state has its own symbol and word as well.
 
 | Element | Value |

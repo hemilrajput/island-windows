@@ -115,6 +115,14 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         RefreshVisibility();
     }
 
+    public void RefreshBackdrop()
+    {
+        foreach (IslandHost host in _hosts.Values)
+        {
+            host.RefreshBackdrop();
+        }
+    }
+
     public void RefreshTasks()
     {
         foreach (IslandHost host in _hosts.Values.ToArray())

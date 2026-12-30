@@ -1,21 +1,5 @@
 namespace Island.Core.Presentation;
 
-public readonly record struct Rgb(byte R, byte G, byte B)
-{
-    /// <summary>Relative luminance as WCAG defines it.</summary>
-    public double Luminance => 0.2126 * Linear(R) + 0.7152 * Linear(G) + 0.0722 * Linear(B);
-
-    public static double Contrast(double a, double b) => (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
-
-    public static double Contrast(Rgb a, Rgb b) => Contrast(a.Luminance, b.Luminance);
-
-    private static double Linear(byte value)
-    {
-        double v = value / 255.0;
-        return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-    }
-}
-
 /// <summary>
 /// Soft colour fields and one accent taken from a cover. The fields are kept so dark (or so pale) that text
 /// stays readable whatever the cover looks like. Pure and window-free.
@@ -133,78 +117,22 @@ public sealed class CoverTint
         return FromHsl(hue, saturation, low);
     }
 
-    /// <summary>A cubic B-spline never overshoots and leaves no edges or grid.</summary>
     private static byte[] Stretch((double R, double G, double B)[] field, bool dark, Rgb surface)
     {
-        var pixels = new byte[Width * Height * 4];
-        Span<double> across = stackalloc double[4], down = stackalloc double[4];
-        for (int y = 0; y < Height; y++)
+        return SoftField.Stretch(field, Columns, Rows, Width, Height, Tone);
+
+        Rgb Tone(double r, double g, double b, double x, double y)
         {
-            double v = (y + 0.5) * Rows / Height - 0.5;
-            Weights(v - Math.Floor(v), down);
-            for (int x = 0; x < Width; x++)
+            if (dark)
             {
-                double u = (x + 0.5) * Columns / Width - 0.5;
-                Weights(u - Math.Floor(u), across);
-                double r = 0, g = 0, b = 0;
-                for (int j = 0; j < 4; j++)
-                {
-                    int row = Math.Clamp((int)Math.Floor(v) + j - 1, 0, Rows - 1);
-                    for (int i = 0; i < 4; i++)
-                    {
-                        (double R, double G, double B) c = field[row * Columns + Math.Clamp((int)Math.Floor(u) + i - 1, 0, Columns - 1)];
-                        double w = across[i] * down[j];
-                        (r, g, b) = (r + c.R * w, g + c.G * w, b + c.B * w);
-                    }
-                }
-
-                if (dark)
-                {
-                    // Strongest around the cover on the left, and deeper toward the far edges.
-                    double dx = (x + 0.5) / Width - 0.22, dy = ((y + 0.5) / Height - 0.55) * 0.62;
-                    double far = Math.Clamp(Math.Sqrt(dx * dx + dy * dy) / 0.8, 0, 1), keep = 1.12 - 0.5 * far * far * (3 - 2 * far);
-                    (r, g, b) = (surface.R + (r - surface.R) * keep, surface.G + (g - surface.G) * keep, surface.B + (b - surface.B) * keep);
-                }
-
-                Rgb pixel = Limit(r, g, b, dark, surface);
-                int at = (y * Width + x) * 4;
-                (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = (pixel.B, pixel.G, pixel.R, 255);
+                // Strongest around the cover on the left, and deeper toward the far edges.
+                double dx = x - 0.22, dy = (y - 0.55) * 0.62;
+                double far = Math.Clamp(Math.Sqrt(dx * dx + dy * dy) / 0.8, 0, 1), keep = 1.12 - 0.5 * far * far * (3 - 2 * far);
+                (r, g, b) = (surface.R + (r - surface.R) * keep, surface.G + (g - surface.G) * keep, surface.B + (b - surface.B) * keep);
             }
+
+            return SoftField.Limit(r, g, b, surface, dark ? Brightest : Dimmest);
         }
-
-        return pixels;
-    }
-
-    private static void Weights(double t, Span<double> w)
-    {
-        w[0] = (1 - t) * (1 - t) * (1 - t) / 6;
-        w[1] = (3 * t * t * t - 6 * t * t + 4) / 6;
-        w[2] = (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6;
-        w[3] = t * t * t / 6;
-    }
-
-    /// <summary>The scrim: moves a colour toward the surface only as far as its brightness requires.</summary>
-    private static Rgb Limit(double r, double g, double b, bool dark, Rgb surface)
-    {
-        if (Fits(Pixel(1)))
-        {
-            return Pixel(1);
-        }
-
-        double low = 0, high = 1;
-        for (int i = 0; i < 10; i++)
-        {
-            double middle = (low + high) / 2;
-            (low, high) = Fits(Pixel(middle)) ? (middle, high) : (low, middle);
-        }
-
-        return Pixel(low);
-
-        bool Fits(Rgb c) => dark ? c.Luminance <= Brightest : c.Luminance >= Dimmest;
-
-        Rgb Pixel(double share) => new(Mix(surface.R, r, share), Mix(surface.G, g, share), Mix(surface.B, b, share));
-
-        static byte Mix(byte from, double to, double share) => (byte)Math.Round(Math.Clamp(from + (to - from) * share, 0, 255));
     }
 
     private static double Worst(byte[] pixels, bool dark)

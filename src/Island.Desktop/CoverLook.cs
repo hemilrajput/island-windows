@@ -23,27 +23,13 @@ internal sealed class CoverLook
         background.Freeze();
         Background = background;
 
-        // The fields differ from place to place, so what lies on them is see-through.
-        byte ink = dark ? (byte)255 : (byte)0;
-        SolidColorBrush Veil(double share) => Theme.Frozen(Color.FromArgb((byte)(share * 255), ink, ink, ink));
         Color accent = Opaque(tint.Accent);
-        Border = Veil(0.14);
-        Resources = new ResourceDictionary
-        {
-            ["Island.Secondary"] = Theme.Frozen(dark ? Color.FromRgb(0xDC, 0xE1, 0xE8) : Color.FromRgb(0x32, 0x39, 0x42)),
-            ["Island.Active"] = Theme.Frozen(accent),
-            ["Island.ActiveHover"] = Theme.Frozen(Blend(accent, dark ? Colors.White : Colors.Black, 0.2)),
-            ["Island.ActivePressed"] = Theme.Frozen(Blend(accent, dark ? Colors.White : Colors.Black, 0.35)),
-            ["Island.OnActive"] = Theme.Frozen(Opaque(tint.OnAccent)),
-            ["Island.Edge"] = Veil(0.52),
-            ["Island.EdgeHover"] = Veil(0.7),
-            ["Island.Tile"] = dark ? Veil(0.07) : Theme.Frozen(Color.FromArgb(0x73, 255, 255, 255)),
-            ["Island.TileEdge"] = Veil(0.08),
-            ["Island.TileHover"] = Veil(0.08),
-            ["Island.Fill"] = Veil(dark ? 0.13 : 0.08),
-            ["Island.FillHover"] = Veil(dark ? 0.13 : 0.08),
-            ["Island.FillPressed"] = Veil(0.06),
-        };
+        Border = Glass.Veil(dark, 0.14);
+        Resources = Glass.Colours(dark);
+        Resources["Island.Active"] = Theme.Frozen(accent);
+        Resources["Island.ActiveHover"] = Theme.Frozen(Blend(accent, dark ? Colors.White : Colors.Black, 0.2));
+        Resources["Island.ActivePressed"] = Theme.Frozen(Blend(accent, dark ? Colors.White : Colors.Black, 0.35));
+        Resources["Island.OnActive"] = Theme.Frozen(Opaque(tint.OnAccent));
     }
 
     public ImageBrush Background { get; }

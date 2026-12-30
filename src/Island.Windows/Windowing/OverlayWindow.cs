@@ -97,6 +97,14 @@ public static unsafe partial class OverlayWindow
     /// <summary>Waits until everything submitted so far is on screen.</summary>
     public static void WaitForComposition() => _ = DwmFlush();
 
+    /// <summary>Matches an ordinary window's title bar to its content. Older Windows versions ignore it.</summary>
+    public static void DarkTitleBar(nint hwnd, bool dark)
+    {
+        const uint UseImmersiveDarkMode = 20;
+        int value = dark ? 1 : 0;
+        _ = DwmSetWindowAttribute(hwnd, UseImmersiveDarkMode, &value, sizeof(int));
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct WindowPosition
     {
@@ -104,6 +112,9 @@ public static unsafe partial class OverlayWindow
         public int X, Y, Width, Height;
         public uint Flags;
     }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmFlush();

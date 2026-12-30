@@ -39,7 +39,7 @@ internal sealed class IslandHost : IDisposable
     private int _cardHeight; // In DIPs. Only grows while a page is open, so it never shrinks away from the pointer.
     private int _controlsHeight; // From last time, because some controls answer late.
     private bool _disposed;
-    private (PixelRect Shape, int Dpi)? _clip; // Relative to the window.
+    private (PixelRect Shape, int Dpi, bool Attached)? _clip; // Relative to the window.
 
     public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings, IslandFeeds feeds)
     {
@@ -56,6 +56,7 @@ internal sealed class IslandHost : IDisposable
         _window.MouseEnter += OnMouseEnter;
         _window.MouseLeave += OnMouseLeave;
         _window.MouseLeftButtonUp += OnClick;
+        _window.CardRequested += OnCard;
         _window.PageRequested += OnPage;
         _window.SettingsRequested += OnSettings;
         _window.Tasks.SettingsRequested += OnSettings;
@@ -91,6 +92,9 @@ internal sealed class IslandHost : IDisposable
     public SurfaceId SurfaceId => _surface.Id;
 
     public Surface Surface => _surface;
+
+    /// <summary>The wallpaper changed, or the frosted look was switched.</summary>
+    public void RefreshBackdrop() => _window.RefreshBackdrop();
 
     public bool HidesForFullscreen => _display.Fullscreen == FullscreenMode.Hide;
 
@@ -329,6 +333,7 @@ internal sealed class IslandHost : IDisposable
         _window.MouseEnter -= OnMouseEnter;
         _window.MouseLeave -= OnMouseLeave;
         _window.MouseLeftButtonUp -= OnClick;
+        _window.CardRequested -= OnCard;
         _window.PageRequested -= OnPage;
         _window.SettingsRequested -= OnSettings;
         _window.Tasks.SettingsRequested -= OnSettings;
@@ -350,6 +355,7 @@ internal sealed class IslandHost : IDisposable
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
+        _window.SetAttached(_display.Compact.Attached);
         RefreshPrivacy();
     }
 
@@ -424,6 +430,7 @@ internal sealed class IslandHost : IDisposable
 
         MoveIfNeeded(stage);
         double scale = dpi / 96.0;
+        _window.SetBackdrop(new Size(stage.Width / scale, stage.Height / scale), surface => _feeds.Wallpaper.Behind(stage, surface));
         PixelRect target = Within(bounds, stage);
         var shape = new Rect(target.Left / scale, target.Top / scale, target.Width / scale, target.Height / scale);
         if (animate && _motion && _window.IsVisible && _clip is { } clip && clip.Dpi == dpi && SystemAllowsMotion())
@@ -464,10 +471,11 @@ internal sealed class IslandHost : IDisposable
 
     private void Clip(PixelRect shape, int dpi)
     {
-        if (_clip != (shape, dpi))
+        bool attached = _display.Compact.Attached;
+        if (_clip != (shape, dpi, attached))
         {
-            OverlayWindow.ClipToRoundedShape(Handle, shape, (int)CornerRadius.ToPixels(dpi));
-            _clip = (shape, dpi);
+            OverlayWindow.ClipToRoundedShape(Handle, shape, (int)CornerRadius.ToPixels(dpi), attached);
+            _clip = (shape, dpi, attached);
         }
     }
 
@@ -538,6 +546,18 @@ internal sealed class IslandHost : IDisposable
     private void OnIntegrations() => IntegrationsRequested?.Invoke();
 
     private void OnPersonal() => PersonalRequested?.Invoke(this);
+
+    private void OnCard(bool open)
+    {
+        if (open)
+        {
+            ExpandRequested?.Invoke(this, true);
+        }
+        else if (_view == IslandView.Expanded)
+        {
+            CollapseRequested?.Invoke(this);
+        }
+    }
 
     private void OnClick(object sender, MouseButtonEventArgs e) => ExpandRequested?.Invoke(this, true);
 

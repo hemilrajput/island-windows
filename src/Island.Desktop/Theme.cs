@@ -1,6 +1,9 @@
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
+using Island.Core.Presentation;
 using Island.Core.Settings;
+using Island.Windows.Windowing;
 using Microsoft.Win32;
 
 namespace Island.Desktop;
@@ -112,6 +115,29 @@ internal static class Theme
         resources,
         SystemParameters.HighContrast ? HighContrast()
             : mode == IslandTheme.Light || (mode == IslandTheme.System && SystemUsesLight()) ? Light : Dark);
+
+    private static readonly DependencyProperty TitleBarProperty = DependencyProperty.RegisterAttached(
+        "TitleBar", typeof(Brush), typeof(Theme), new PropertyMetadata(null, (window, _) => PaintTitleBar((Window)window)));
+
+    /// <summary>Keeps the title bar of an ordinary window as dark as its content, also after a theme change.</summary>
+    public static void FollowTitleBar(Window window)
+    {
+        window.SourceInitialized += (_, _) => PaintTitleBar(window);
+        window.SetResourceReference(TitleBarProperty, "Island.Surface");
+    }
+
+    /// <summary>High contrast has title bars of its own.</summary>
+    internal static bool WantsDarkTitleBar(Window window) => !SystemParameters.HighContrast
+        && window.GetValue(TitleBarProperty) is SolidColorBrush { Color: var c } && new Rgb(c.R, c.G, c.B).Luminance < 0.5;
+
+    private static void PaintTitleBar(Window window)
+    {
+        nint handle = new WindowInteropHelper(window).Handle;
+        if (handle != 0)
+        {
+            OverlayWindow.DarkTitleBar(handle, WantsDarkTitleBar(window));
+        }
+    }
 
     internal static void Publish(ResourceDictionary r, Palette p)
     {

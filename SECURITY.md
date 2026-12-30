@@ -47,6 +47,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Quick controls | Read while the Controls page is open, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |
 | File shelf | Paths only, in memory, cleared on exit. Island never opens, copies, moves or deletes the files. Paths and names are details. |
 | Timer and reminders | Reminder text and times in one file, encrypted for this Windows account. The timer is memory only. Reminder text is a detail. |
+| Wallpaper | Only with the frosted surface: a 640 pixel wide copy in memory. The path is used to open the file and is never saved, shown or logged. |
 | Calendar | The .ics link in one file, encrypted for this Windows account. Events stay in memory. See below. |
 | Clipboard history | Off unless the user turns it on. See below. |
 | Diagnostic logs | Rotate at 1 MiB. Keep at most three files and remove records older than seven days. Include counters, error categories and timings only. |
