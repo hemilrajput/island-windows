@@ -4,17 +4,6 @@ namespace Island.Core.Tests.Displays;
 
 public class ChangeCoalescerTests
 {
-    private sealed class ManualClock : TimeProvider
-    {
-        private long _now;
-
-        public override long TimestampFrequency => 1000;
-
-        public override long GetTimestamp() => _now;
-
-        public void Advance(int milliseconds) => _now += milliseconds;
-    }
-
     [Fact]
     public void Fifty_changes_in_a_second_respect_quiet_period_and_maximum_wait()
     {
@@ -24,8 +13,8 @@ public class ChangeCoalescerTests
         long due = long.MaxValue;
         for (int i = 0; i < 50; i++)
         {
-            due = clock.GetTimestamp() + (long)coalescer.Signal().TotalMilliseconds;
-            clock.Advance(20);
+            due = clock.GetTimestamp() + coalescer.Signal().Ticks;
+            clock.Advance(TimeSpan.FromMilliseconds(20));
             if (clock.GetTimestamp() >= due)
             {
                 scans++;
@@ -44,9 +33,9 @@ public class ChangeCoalescerTests
         var clock = new ManualClock();
         var coalescer = new ChangeCoalescer(clock);
         Assert.Equal(ChangeCoalescer.QuietPeriod, coalescer.Signal());
-        clock.Advance(700);
+        clock.Advance(TimeSpan.FromMilliseconds(700));
         Assert.Equal(TimeSpan.FromMilliseconds(50), coalescer.Signal());
-        clock.Advance(100);
+        clock.Advance(TimeSpan.FromMilliseconds(100));
         Assert.Equal(TimeSpan.Zero, coalescer.Signal());
         coalescer.Reset();
         Assert.Equal(ChangeCoalescer.QuietPeriod, coalescer.Signal());
