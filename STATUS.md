@@ -162,6 +162,12 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Real app, Release build of `f412cf0`, attached and black: the Music page and its YouTube Music button were pressed through assistive technology. The window opened centred under the island at 125% and showed the website, and its Close button hid it. The active window never changed, so taking the keyboard after a real click is unproven. The engine used 448 MB of private memory in 7 processes, Island itself 104 MB.
 - Not run: signing in to either service (Google can refuse sign-in inside other apps), audible sound, song changes over hours, media keys, a page that crashes, 150% scaling, Narrator, lock and mirroring with the window open.
 
+## Websites on the card
+
+- YouTube Music, Spotify and the user's own websites fill the card instead of opening a window next to it. A transparent window cannot hold a web page, so the website keeps its own window. It belongs to the card, lies exactly on the page area, and comes and goes with it. With the task strip there is no card, so it still opens next to it.
+- Tests use a made-up browser: the place on the page at two widths, a wider player, an alert that takes room below, another tab, the close button, lock, a display that disappears while the song goes on, the pointer on the website and away from it, the keyboard going there and back, recording, and the card growing without a jump.
+- Not run: signing in, the real pointer leaving the website, a real click into it, 150%, Narrator.
+
 ## Player and square tiles
 
 - After screenshots from the user: Music is the first tab and the page a card opens on. The page is a full player with a progress wave, time left and volume, and has the colours of the cover on every surface. Home is made of squares.

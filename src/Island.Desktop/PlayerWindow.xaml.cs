@@ -12,8 +12,9 @@ using Island.Windows.Windowing;
 namespace Island.Desktop;
 
 /// <summary>
-/// Websites in a window under the island. Music has one, and the sites the user chose have another. Closing it only hides it, so the music goes on. An ordinary window,
-/// because the island itself never takes the keyboard and cannot hold a web page.
+/// Websites on the card. Music has one window, and the sites the user chose have another. The card is transparent and
+/// cannot hold a web page itself, so this window lies exactly on its page and comes and goes with it. Closing only hides
+/// it, so the music goes on. Without a card, as with the task strip, it is an ordinary window next to the island.
 /// </summary>
 internal partial class PlayerWindow : Window
 {
@@ -63,6 +64,11 @@ internal partial class PlayerWindow : Window
     /// <summary>Another site was chosen. It can need another size, which the owner decides.</summary>
     public event Action<PlayerSite>? SiteRequested;
 
+    /// <summary>Someone or something is about to take the window away.</summary>
+    public event Action? Concealing;
+
+    public nint Handle => new WindowInteropHelper(this).Handle;
+
     /// <summary>Tests leave the keyboard where it is.</summary>
     internal bool TakesFocus { get; init; } = true;
 
@@ -71,20 +77,28 @@ internal partial class PlayerWindow : Window
 
     internal bool IsWaitingToRelease => _quiet.IsEnabled;
 
-    /// <summary>Shows and activates the window. The same player goes on as it was; another one replaces it.</summary>
-    public void Open(PlayerSite site, PixelRect bounds)
+    /// <summary>
+    /// Shows the window. The same player goes on as it was; another one replaces it. On a card it stays above it and
+    /// takes the keyboard only when someone clicks into it.
+    /// </summary>
+    public void Open(PlayerSite site, PixelRect bounds, Window? card = null)
     {
         nint handle = new WindowInteropHelper(this).EnsureHandle();
-        OverlayWindow.Move(handle, bounds);
-        OverlayWindow.Move(handle, bounds); // Undo any resize suggested while crossing DPI boundaries.
+        if (Owner != card)
+        {
+            Owner = card;
+            Topmost = card is not null;
+        }
+
+        MoveTo(bounds);
         _quiet.Stop();
-        ShowActivated = TakesFocus;
+        ShowActivated = TakesFocus && card is null;
         if (!IsVisible)
         {
             Show();
         }
 
-        if (TakesFocus)
+        if (TakesFocus && card is null)
         {
             Activate(); // Someone asked for it, and wants to type or choose.
         }
@@ -96,7 +110,22 @@ internal partial class PlayerWindow : Window
         else
         {
             _browser.Rest(false);
-            _browser.View.Focus();
+            if (IsActive)
+            {
+                _browser.View.Focus();
+            }
+        }
+    }
+
+    /// <summary>Whether someone can see this site now, or why it could not open.</summary>
+    public bool IsShowing(PlayerSite site) => IsVisible && _site == site;
+
+    public void MoveTo(PixelRect bounds)
+    {
+        if (OverlayWindow.GetBounds(Handle) != bounds)
+        {
+            OverlayWindow.Move(Handle, bounds);
+            OverlayWindow.Move(Handle, bounds); // Undo any resize suggested while crossing DPI boundaries.
         }
     }
 
@@ -158,7 +187,9 @@ internal partial class PlayerWindow : Window
     {
         if (IsVisible)
         {
+            Concealing?.Invoke();
             Hide();
+            Owner = null; // The card may close for good, and would take the music with it.
             _browser?.Rest(true);
             WaitForQuiet();
         }
@@ -251,7 +282,7 @@ internal partial class PlayerWindow : Window
 
     private void OnHeader(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed)
+        if (e.ButtonState == MouseButtonState.Pressed && Owner is null)
         {
             DragMove();
         }

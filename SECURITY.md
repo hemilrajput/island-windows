@@ -90,7 +90,7 @@ An .ics link gives anyone who has it the whole calendar, so it is treated like a
 
 ## Music player decision
 
-YouTube Music and Spotify run in Microsoft Edge WebView2, the engine that is part of Windows 11. It gets its own window, because websites are code from someone else.
+YouTube Music and Spotify run in Microsoft Edge WebView2, the engine that is part of Windows 11. Each page runs in the processes of that engine, and in a window of its own that lies on the card, because websites are code from someone else.
 
 - Off by default. Only a click on a player or on an own website on the card opens one. Only this feature, lyrics, weather and the calendar link use the network.
 - Island itself does not read, change or script the pages. The ad blocker below does, for users who switch it on. Island sees the address, whether there is sound, and what any player tells Windows: title, artist, artwork and position.

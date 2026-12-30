@@ -7,7 +7,9 @@ using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Media;
 using Island.Core.Settings;
+using Island.Core.Tasks;
 using Island.Desktop;
+using Island.Windows.Windowing;
 using static Island.Windows.Tests.CardPageTests;
 
 namespace Island.Windows.Tests;
@@ -242,6 +244,188 @@ public class PlayerTests
         Assert.True(window.IsLoadedInMemory);
         door.End();
         Assert.True(made[0].Disposed);
+    });
+
+    [Theory]
+    [InlineData(1920)]
+    [InlineData(360)]
+    public void Card_becomes_the_player_and_takes_it_along(int width) => Run(() =>
+    {
+        using var desk = new Desk(width, styled: true);
+        List<Browser> made = [];
+        PlayerWindow window = Make(made);
+        int asked = 0;
+        window.SiteRequested += _ => asked++;
+        PlayerSite music = PlayerSite.Of(PlayerKind.YouTubeMusic), other = PlayerSite.Of(PlayerKind.Spotify);
+        SurfaceId screen = desk.Details.SurfaceId;
+        Assert.True(desk.Windows.OpenSite(screen, window, music)); // Opens the card as well, such as from the desktop widget.
+        Assert.Equal(screen, desk.Windows.Expanded);
+        LiesOnThePage();
+        Assert.Equal((desk.Open, true, false), (window.Owner, window.Topmost, window.IsActive));
+        Assert.True(width == 360 || Math.Abs(desk.Open.Destination.Width - 512) < 1); // Wider than the other pages.
+        Assert.False(desk.Open.Home.IsVisible || desk.Open.MainButton.IsOn);
+        Assert.Equal([desk.Details.Handle, window.Handle], desk.Details.Handles);
+
+        made[0].Show();
+        made[0].Play(true);
+        desk.Windows.Refresh();
+        Assert.Single(made[0].Opened); // Still the same song.
+        Assert.True(desk.Windows.OpenSite(screen, window, other));
+        Assert.Equal([music, other], made[0].Opened);
+        LiesOnThePage();
+        Assert.True(width == 360 || Math.Abs(desk.Open.Destination.Width - 752) < 1);
+
+        Report(desk.Tasks, "one", TaskState.Waiting);
+        desk.Details.ShowAlert(Alert(desk.Tasks.Snapshot.Items.Single()), true, () => { });
+        Settle(desk);
+        LiesOnThePage(); // Makes room for the line below.
+        desk.Details.HideAlert();
+
+        Click(desk.Open.MainButton);
+        Settle(desk);
+        Assert.Equal((false, null, true, false), (window.IsVisible, window.Owner, window.IsLoadedInMemory, window.IsWaitingToRelease));
+        Assert.True(desk.Open.Home.IsVisible || desk.Open.Media.IsVisible || desk.Open.Tasks.IsVisible);
+        Fits(desk.Details);
+
+        Assert.True(desk.Windows.OpenSite(screen, window, other));
+        Assert.Equal(2, made[0].Opened.Count); // As it was left.
+        Click(window.CloseButton);
+        Assert.Equal((null, false), (desk.Windows.Expanded, window.IsVisible));
+
+        desk.Windows.OpenSite(screen, window, other);
+        desk.Windows.SetLocked(true);
+        Assert.False(window.IsVisible || made[0].Disposed);
+        desk.Windows.SetLocked(false);
+        desk.Windows.OpenSite(screen, window, other);
+        (Topology topology, IslandSettings settings) = desk.Applied;
+        desk.Windows.Apply(topology with { Screens = [.. topology.Screens.Where(s => s.Id != screen)] }, settings);
+        Assert.False(window.IsVisible || made[0].Disposed); // The display is gone and the song is not.
+        Assert.False(desk.Windows.OpenSite(screen, window, other));
+        window.End();
+        Assert.Equal(0, asked);
+
+        void LiesOnThePage()
+        {
+            Assert.True(window.IsVisible);
+            PixelRect site = OverlayWindow.GetBounds(window.Handle)!.Value, card = OverlayWindow.GetVisibleBounds(desk.Details.Handle)!.Value;
+            double scale = OverlayWindow.GetDpi(window.Handle) / 96.0;
+            PixelRect stage = OverlayWindow.GetBounds(desk.Details.Handle)!.Value;
+            Rect page = desk.Open.SiteBounds;
+            Assert.True(site.Left > card.Left && site.Right < card.Right && site.Top > card.Top && site.Bottom < card.Bottom, $"{site} is not inside {card}.");
+            Assert.InRange(site.Left - stage.Left - page.Left * scale, -1, 1);
+            Assert.InRange(site.Bottom - stage.Top - page.Bottom * scale, -1, 1);
+            Assert.True(site.Height > 300 * scale);
+        }
+    });
+
+    [Fact]
+    public void Player_on_the_card_stays_while_it_is_used_and_returns_the_keyboard() => Run(() =>
+    {
+        using var desk = new Desk(styled: true);
+        List<nint> taken = [];
+        List<(nint From, nint To)> given = [];
+        IslandHost.KeyboardAccess = (hwnd =>
+        {
+            taken.Add(hwnd);
+            return 4711;
+        }, (from, to) => given.Add((from, to)));
+        bool over = true;
+        IslandHost.PointerIsIn = _ => over;
+        PlayerWindow window = Make([]);
+        PlayerSite music = PlayerSite.Of(PlayerKind.YouTubeMusic);
+        SurfaceId screen = desk.Details.SurfaceId;
+        int close = desk.Applied.Settings.HoverCloseMs;
+        desk.Windows.OpenSite(screen, window, music);
+        Assert.Empty(taken); // A click alone leaves the keyboard where it is.
+        WritingTests.Wait(2 * close + 200);
+        Assert.Equal(screen, desk.Windows.Expanded); // The pointer is on the website.
+        over = false;
+        WritingTests.Wait(2 * close + 200);
+        Assert.Equal((null, false), (desk.Windows.Expanded, window.IsVisible));
+        Assert.Empty(given);
+
+        desk.Windows.ToggleForKeyboard(screen);
+        desk.Windows.OpenSite(screen, window, music); // Chosen with the keyboard, so it goes along.
+        Assert.Equal([desk.Details.Handle, window.Handle], taken);
+        Assert.False(desk.Details.HasKeyboard);
+        WritingTests.TellActive(window.Handle);
+        Assert.True(window.IsActive);
+        WritingTests.Wait(2 * close + 200);
+        Assert.Equal(screen, desk.Windows.Expanded); // Someone may be typing, wherever the pointer is.
+        Click(window.CloseButton);
+        Assert.Equal([(window.Handle, 4711)], given);
+        Assert.Null(desk.Windows.Expanded);
+        window.End();
+    });
+
+    [Fact]
+    public void Card_grows_smoothly_into_the_player_and_never_jumps() => Run(() =>
+    {
+        Func<bool> usual = IslandHost.SystemAllowsMotion;
+        try
+        {
+            IslandHost.SystemAllowsMotion = () => true;
+            using var desk = new Desk(styled: true);
+            desk.Windows.Apply(desk.Applied.Topology, desk.Applied.Settings with { Motion = MotionMode.System });
+            PlayerWindow window = Make([]);
+            SurfaceId screen = desk.Details.SurfaceId;
+            desk.Windows.ToggleForKeyboard(screen);
+            Rested();
+            Rect card = OnScreen(desk.Open.ShapeBounds);
+            desk.Windows.OpenSite(screen, window, PlayerSite.Of(PlayerKind.Spotify));
+            Rect start = OnScreen(desk.Open.ShapeBounds); // The window grew to both sides, the drawn card not yet.
+            Assert.True(Math.Abs(card.X - start.X) <= 1 && Math.Abs(card.Y - start.Y) <= 1 && Math.Abs(card.Width - start.Width) <= 1, $"{card} jumped to {start}.");
+            Assert.True(desk.Details.IsMoving);
+            Assert.False(window.IsVisible); // It would stick out of the card.
+            Rested();
+            Assert.True(window.IsVisible);
+            Assert.InRange(desk.Open.ShapeBounds.Width, 751, 753);
+
+            Click(window.CloseButton);
+            Assert.False(window.IsVisible);
+            Assert.True(desk.Details.IsMoving);
+            Rested();
+            Assert.False(window.IsVisible);
+
+            desk.Windows.OpenSite(screen, window, PlayerSite.Of(PlayerKind.Spotify));
+            desk.Windows.CollapseAll(); // Before it has arrived.
+            Rested();
+            Assert.False(window.IsVisible);
+            window.End();
+
+            void Rested()
+            {
+                for (int i = 0; i < 100 && desk.Details.IsMoving; i++)
+                {
+                    WritingTests.Wait(30);
+                }
+
+                Assert.False(desk.Details.IsMoving);
+            }
+
+            Rect OnScreen(Rect shape)
+            {
+                PixelRect stage = OverlayWindow.GetBounds(desk.Details.Handle)!.Value;
+                double scale = OverlayWindow.GetDpi(desk.Details.Handle) / 96.0;
+                return new Rect(stage.Left / scale + shape.X, stage.Top / scale + shape.Y, shape.Width, shape.Height);
+            }
+        }
+        finally
+        {
+            IslandHost.SystemAllowsMotion = usual;
+        }
+    });
+
+    [Fact]
+    public void Recorder_leaves_the_player_on_the_card_out() => Run(() =>
+    {
+        using var desk = new Desk(styled: true);
+        PlayerWindow window = Make([]);
+        desk.Windows.OpenSite(desk.Details.SurfaceId, window, PlayerSite.Of(PlayerKind.YouTubeMusic));
+        uint before = RecordingTests.Affinity(window);
+        desk.Recording.Toggle(desk.Counts.Surface);
+        Assert.Equal((0u, 0x11u), (before, RecordingTests.Affinity(window)));
+        window.End();
     });
 
     [Fact]

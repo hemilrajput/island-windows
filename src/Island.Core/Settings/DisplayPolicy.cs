@@ -24,8 +24,14 @@ public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyRe
         RestHeight = Compact.Height, RoomHeight = PanelSpec.Expanded.Height,
     };
 
+    /// <summary>The open card while a website fills it. It gets the width it needs, and all the height there is.</summary>
+    public PanelSpec Site(Dip width) => Largest with { Width = new Dip(Math.Max(width.Value + AroundPage, Largest.Width.Value)) };
+
+    /// <summary>The margins and the border left and right of a page.</summary>
+    private const int AroundPage = 32;
+
     /// <summary>
-    /// Where a window that belongs to the island goes: next to it on the side where the card opens, and never larger
+    /// Where a window goes when the island has no card for it, as with the task strip: next to it on the side where the card opens, and never larger
     /// than the room there. Null when the display has no room for an island.
     /// </summary>
     public PixelRect? Beside(PixelRect work, int dpi, Dip width, Dip height)

@@ -208,7 +208,7 @@ public sealed class RecordingTests : IDisposable
 
     private const uint LeftOut = 0x11; // WDA_EXCLUDEFROMCAPTURE
 
-    private static uint Affinity(Window window)
+    internal static uint Affinity(Window window)
     {
         Assert.True(GetWindowDisplayAffinity(new WindowInteropHelper(window).Handle, out uint affinity));
         return affinity;

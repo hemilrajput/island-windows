@@ -95,6 +95,9 @@ public sealed unsafe partial class DesktopObserver : IDisposable
     public static PixelRect? GetPointerMonitor() =>
         GetCursorPos(out long point) ? GetBounds(MonitorFromPoint(point, 0)) : null;
 
+    public static bool IsPointerIn(PixelRect area) => GetCursorPos(out long point)
+        && (int)point >= area.Left && (int)point < area.Right && (int)(point >> 32) >= area.Top && (int)(point >> 32) < area.Bottom;
+
     public void Dispose()
     {
         Changed = null;

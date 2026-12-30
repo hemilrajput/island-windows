@@ -5,10 +5,11 @@ using Island.Core.Media;
 namespace Island.Desktop;
 
 /// <summary>
-/// Keeps one window for websites next to the island it was opened from. <paramref name="makeRoom"/> says where it goes,
-/// or null while that display may not show it.
+/// Keeps one window for websites. <paramref name="intoCard"/> puts it on the card of that display, and is false where there
+/// is none. <paramref name="makeRoom"/> says where it goes then, or null while that display may not show it at all.
 /// </summary>
-internal sealed class WebDoor(Func<PlayerWindow> create, Func<Surface, PlayerSite, PixelRect?> makeRoom)
+internal sealed class WebDoor(
+    Func<PlayerWindow> create, Func<Surface, PlayerSite, PixelRect?> makeRoom, Func<Surface, PlayerWindow, PlayerSite, bool>? intoCard = null)
 {
     private PlayerWindow? _window;
     private Surface? _screen;
@@ -35,7 +36,10 @@ internal sealed class WebDoor(Func<PlayerWindow> create, Func<Surface, PlayerSit
         }
 
         _screen = screen;
-        _window.Open(site, bounds);
+        if (intoCard?.Invoke(screen, _window, site) != true)
+        {
+            _window.Open(site, bounds);
+        }
     }
 
     /// <summary>Call after the displays changed. The window may now sit in the wrong place, or where others can see it.</summary>

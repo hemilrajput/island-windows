@@ -149,7 +149,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     /// <summary>Runs something short while no island is on the screen, such as taking a picture of it.</summary>
     public void WithoutIslands(Action action)
     {
-        nint[] shown = [.. _hosts.Values.Where(h => h.IsShown).Select(h => h.Handle), .. Widgets.Shown];
+        nint[] shown = [.. _hosts.Values.Where(h => h.IsShown).SelectMany(h => h.Handles), .. Widgets.Shown];
         try
         {
             foreach (nint handle in shown)
@@ -200,7 +200,10 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         {
             if (_excluded != status.IsActive)
             {
-                _ = OverlayWindow.ExcludeFromCapture(host.Handle, status.IsActive);
+                foreach (nint handle in host.Handles)
+                {
+                    _ = OverlayWindow.ExcludeFromCapture(handle, status.IsActive);
+                }
             }
 
             Guard(host, () => host.RefreshRecording(status));
@@ -276,18 +279,46 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             return true;
         }
 
-        if (_expanded != host)
+        if (!Expand(host))
         {
-            Collapse(_expanded);
-            if (!host.TrySetExpanded(true))
-            {
-                return false;
-            }
-
-            _expanded = host;
+            return false;
         }
 
         Guard(host, host.TakeKeyboard);
+        return true;
+    }
+
+    /// <summary>Turns the card of this display into a website, and opens it when needed. False where there is no card.</summary>
+    public bool OpenSite(SurfaceId surface, PlayerWindow window, PlayerSite site)
+    {
+        bool opened = false;
+        if (_hosts.TryGetValue(surface, out IslandHost? host) && IsShown(host) && (host.IsExpanded || Expand(host)))
+        {
+            Guard(host, () => opened = host.OpenSite(window, site));
+        }
+
+        if (!opened)
+        {
+            CollapseAll();
+        }
+
+        return opened;
+    }
+
+    private bool Expand(IslandHost host)
+    {
+        if (_expanded == host)
+        {
+            return true;
+        }
+
+        Collapse(_expanded);
+        if (!host.TrySetExpanded(true))
+        {
+            return false;
+        }
+
+        _expanded = host;
         return true;
     }
 

@@ -505,6 +505,7 @@ public class CardPageTests
         public Desk(int width = 1920, bool styled = false, IslandShape shape = IslandShape.Floating, LyricsHub? lyrics = null, WeatherHub? weather = null)
         {
             IslandHost.KeyboardAccess = (_ => 0, (_, _) => { }); // A test never takes the keyboard from anyone.
+            IslandHost.PointerIsIn = _ => false; // Nor does it depend on where the pointer happens to be.
             Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
             Tasks = new TaskHub(TimeProvider.System, dispatcher);
             Controls = new ControlsHub(new ControlSources(() => new Volume(), _ => new Level(), () => new Radio(), () => new Plans(Plan)), dispatcher);

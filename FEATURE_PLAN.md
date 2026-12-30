@@ -85,7 +85,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 ### I-38 · Lyrics and web drawer (L)
 - **You see:** synced lyrics under the song, and pinned sites in a drawer.
 - **Built with:** LRCLIB for lyrics and WebView2 for sites.
-- **Built so far:** YouTube Music and Spotify in a window next to the island. The music goes on after it closes, and the Music page controls it. Synced lyrics follow the song under it. Up to six sites the user chooses open from Home in a second window.
+- **Built so far:** YouTube Music and Spotify on the card itself. The music goes on after it closes, and the main page controls it. Synced lyrics follow the song under it. Up to six sites the user chooses open the same way.
 - **Privacy:** lyrics send the title and artist to LRCLIB, so they have their own switch.
 
 ## M9 · Games and streaming

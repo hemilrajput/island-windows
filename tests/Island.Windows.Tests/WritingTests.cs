@@ -195,7 +195,7 @@ public partial class WritingTests
     private static void Type(UIElement on, Key key) => on.RaiseEvent(
         new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on)!, Environment.TickCount, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
-    private static void Wait(int milliseconds)
+    internal static void Wait(int milliseconds)
     {
         var frame = new DispatcherFrame();
         var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(milliseconds), DispatcherPriority.Background, (_, _) => frame.Continue = false, Dispatcher.CurrentDispatcher);
@@ -204,6 +204,9 @@ public partial class WritingTests
     }
 
     private static nint Send(IslandHost host, uint message, nint wParam, nint lParam) => SendMessage(host.Handle, message, wParam, lParam);
+
+    /// <summary>What Windows says when the window gets the keyboard. It does not really get it.</summary>
+    internal static void TellActive(nint window) => SendMessage(window, Activate, 1, 0);
 
     [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
     private static partial nint SendMessage(nint hwnd, uint message, nint wParam, nint lParam);

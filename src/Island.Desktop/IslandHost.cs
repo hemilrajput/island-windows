@@ -43,6 +43,10 @@ internal sealed class IslandHost : IDisposable
     private bool _filesOver; // Windows reports no ordinary pointer moves during a drag.
     private bool _wantsShelf; // The next card opens there.
     private Writing? _writing; // While the card has the keyboard.
+    private (PlayerWindow Window, PlayerSite Site)? _site; // In place of the page.
+    private int _siteWidth; // Of the widest one so far. The window grows once for it and stays, because each change shows for a moment.
+    private nint _beforeSite; // Who had the keyboard before the website.
+    private bool _siteTakesKeyboard; // Once it is there.
     private bool _disposed;
     private (PixelRect Shape, int Dpi, int Radius, ScreenEdge Touches)? _clip; // Relative to the window.
 
@@ -77,6 +81,7 @@ internal sealed class IslandHost : IDisposable
         _window.WritingFinished += OnWritten;
         _window.EscapePressed += OnEscape;
         _window.Deactivated += OnDeactivated;
+        _window.SiteResized += OnSiteResized;
         _window.Media.PlayerRequested += OnPlayer;
         _window.Media.NamesRequested += OnNames;
         _window.Home.SiteRequested += OnPlayer;
@@ -225,13 +230,18 @@ internal sealed class IslandHost : IDisposable
     /// <summary>Asks the open page how tall it is, once, before anything moves. Returns whether it needs more room.</summary>
     private bool Measure()
     {
-        if (_view != IslandView.Expanded
-            || PlacementPolicy.CalculateBounds(_surface.Work, _surface.Dpi, _display.Largest) is not { } largest)
+        PanelSpec room = _site is { } site ? _display.Site(site.Site.Width) : _display.Largest;
+        if (_view != IslandView.Expanded || PlacementPolicy.CalculateBounds(_surface.Work, _surface.Dpi, room) is not { } largest)
         {
             return false;
         }
 
         int needed = (int)Math.Ceiling(_window.MeasureCard(largest.Width * 96.0 / _surface.Dpi));
+        if (_site is not null)
+        {
+            return false; // As tall as the display allows, whatever is around it.
+        }
+
         if (_page == CardPage.Controls)
         {
             _controlsHeight = needed;
@@ -247,7 +257,7 @@ internal sealed class IslandHost : IDisposable
 
     private void OnPage(CardPage page)
     {
-        if (_view == IslandView.Expanded && page != _page)
+        if (_view == IslandView.Expanded && (page != _page || _site is not null))
         {
             ShowPage(page);
             Place(true, MotionContent.Page);
@@ -271,6 +281,7 @@ internal sealed class IslandHost : IDisposable
     /// <summary>The controls hold on to devices, so they open with their page and let go when it is left.</summary>
     private void ShowPage(CardPage page)
     {
+        CloseSite();
         if (page == CardPage.Controls)
         {
             _feeds.Controls.Open(OverlayWindow.GetMonitor(Handle));
@@ -380,6 +391,7 @@ internal sealed class IslandHost : IDisposable
 
         _disposed = true;
         StopWriting(giveBack: true);
+        CloseSite();
         if (_page == CardPage.Controls)
         {
             _feeds.Controls.Close();
@@ -403,6 +415,7 @@ internal sealed class IslandHost : IDisposable
         _window.WritingFinished -= OnWritten;
         _window.EscapePressed -= OnEscape;
         _window.Deactivated -= OnDeactivated;
+        _window.SiteResized -= OnSiteResized;
         _window.Media.PlayerRequested -= OnPlayer;
         _window.Media.NamesRequested -= OnNames;
         _window.Home.SiteRequested -= OnPlayer;
@@ -488,6 +501,8 @@ internal sealed class IslandHost : IDisposable
 
     internal bool IsMoving => _window.IsMoving;
 
+    public bool IsExpanded => _view == IslandView.Expanded;
+
     /// <summary>Only a change of view is animated. Everything else ends any motion and applies at once.</summary>
     private void Place(bool animate = false, MotionContent content = MotionContent.All)
     {
@@ -502,6 +517,7 @@ internal sealed class IslandHost : IDisposable
 
         // The first move puts the HWND on its monitor. Its own DPI then decides the final rectangle.
         // Skip it when the window is already there, or a display with another DPI would resize it twice.
+        PixelRect? before = OverlayWindow.GetBounds(Handle);
         int dpi = OverlayWindow.GetDpi(Handle);
         if (dpi != 0 && OverlayWindow.GetBounds(Handle) != Stage(dpi) && Stage(_surface.Dpi) is { } first)
         {
@@ -521,8 +537,15 @@ internal sealed class IslandHost : IDisposable
             return;
         }
 
-        MoveIfNeeded(stage);
         double scale = dpi / 96.0;
+        MoveIfNeeded(stage);
+        if (animate && before is { } old && (old.Left != stage.Left || old.Top != stage.Top) && _clip is { } drawn && drawn.Dpi == dpi)
+        {
+            int x = old.Left - stage.Left, y = old.Top - stage.Top; // The motion starts where the shape is on the screen.
+            _window.Shift(x / scale, y / scale);
+            Clip(new PixelRect(drawn.Shape.Left + x, drawn.Shape.Top + y, drawn.Shape.Right + x, drawn.Shape.Bottom + y), dpi);
+        }
+
         _window.SetBackdrop(new Size(stage.Width / scale, stage.Height / scale), surface => _feeds.Wallpaper.Behind(stage, surface));
         PixelRect target = Within(bounds, stage);
         var shape = new Rect(target.Left / scale, target.Top / scale, target.Width / scale, target.Height / scale);
@@ -535,19 +558,24 @@ internal sealed class IslandHost : IDisposable
                 new PixelRect(
                     Math.Max(0, reach.Left - spill), Math.Max(0, reach.Top - spill),
                     (int)Math.Min(stage.Width, reach.Right + spill), (int)Math.Min(stage.Height, reach.Bottom + spill)), dpi);
-            _window.StartMotion(shape, TimeSpan.FromMilliseconds(grows ? 420 : 350), () => Clip(target, dpi), content);
+            _window.StartMotion(shape, TimeSpan.FromMilliseconds(grows ? 420 : 350), () =>
+            {
+                Clip(target, dpi);
+                PlaceSite();
+            }, content);
             return;
         }
 
         _window.SetShape(shape);
         Clip(target, dpi);
+        PlaceSite();
     }
 
     private PixelRect? Bounds(int dpi) => Bounds(_view, dpi);
 
     private PixelRect? Bounds(IslandView view, int dpi) => PlacementPolicy.CalculateBounds(_surface.Work, dpi, view switch
     {
-        IslandView.Expanded => _display.Expanded(new Dip(_cardHeight)),
+        IslandView.Expanded => _site is { } site ? _display.Site(site.Site.Width) : _display.Expanded(new Dip(_cardHeight)),
         IslandView.Banner => _display.Banner,
         _ => _window is { IsBusy: true, IsStrip: false } ? _display.Active : _display.Compact,
     });
@@ -560,7 +588,7 @@ internal sealed class IslandHost : IDisposable
         PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Compact) is { } compact
         && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Active) is { } active
         && Bounds(IslandView.Banner, dpi) is { } banner
-        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Largest) is { } card
+        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _siteWidth > 0 ? _display.Site(new Dip(_siteWidth)) : _display.Largest) is { } card
             ? Union(Union(Union(compact, active), banner), card) : null;
 
     private static PixelRect Union(PixelRect a, PixelRect b) => new(
@@ -600,6 +628,7 @@ internal sealed class IslandHost : IDisposable
         {
             _hover.Stop();
             StopWriting(giveBack: true);
+            CloseSite();
             _window.Hide();
         }
     }
@@ -663,6 +692,133 @@ internal sealed class IslandHost : IDisposable
             _window.Shelf.Explain(refused);
         }
     }
+
+    /// <summary>
+    /// The card becomes the website, as wide as that needs. Its window follows the card and leaves with it, and what it
+    /// plays goes on. False while the card is closed.
+    /// </summary>
+    public bool OpenSite(PlayerWindow window, PlayerSite site)
+    {
+        if (_view != IslandView.Expanded)
+        {
+            return false;
+        }
+
+        _siteTakesKeyboard = _writing is { Whole: true };
+        nint before = _writing?.Before ?? OverlayWindow.GetKeyboardOwner();
+        StopWriting(giveBack: false);
+        bool same = _site?.Window == window;
+        if (!same)
+        {
+            ShowPage(CardPage.Main); // Leaves another website, and the controls.
+            _beforeSite = before;
+            window.Concealing += OnSiteGone;
+            window.Deactivated += OnSiteLeft;
+        }
+
+        _hover.Stop();
+        _site = (window, site);
+        _siteWidth = Math.Max(_siteWidth, site.Width.Value);
+        _window.ShowSite();
+        Fill();
+        Measure();
+        Place(!same, MotionContent.Page);
+        return true;
+    }
+
+    /// <summary>The windows that make up this island now.</summary>
+    public IEnumerable<nint> Handles => _site is { Window.IsVisible: true } site ? [Handle, site.Window.Handle] : [Handle];
+
+    /// <summary>Puts the website on the page once the card has its size.</summary>
+    private void PlaceSite()
+    {
+        if (_site is not { } site || _window.IsMoving || !_window.IsVisible || OverlayWindow.GetBounds(Handle) is not { } stage)
+        {
+            return;
+        }
+
+        _window.UpdateLayout();
+        Rect area = _window.SiteBounds;
+        double scale = OverlayWindow.GetDpi(Handle) / 96.0;
+        var bounds = new PixelRect(
+            stage.Left + (int)Math.Round(area.Left * scale), stage.Top + (int)Math.Round(area.Top * scale),
+            stage.Left + (int)Math.Round(area.Right * scale), stage.Top + (int)Math.Round(area.Bottom * scale));
+        if (!bounds.IsValid)
+        {
+            return;
+        }
+
+        if (site.Window.IsShowing(site.Site))
+        {
+            site.Window.MoveTo(bounds);
+            return;
+        }
+
+        site.Window.Open(site.Site, bounds, _window);
+        _ = OverlayWindow.ExcludeFromCapture(site.Window.Handle, _feeds.Recording?.Status.IsActive == true);
+        if (_siteTakesKeyboard)
+        {
+            _siteTakesKeyboard = false;
+            _ = KeyboardAccess.Take(site.Window.Handle);
+        }
+
+        StartHover(_hoverClose, !_window.IsMouseOver);
+    }
+
+    /// <summary>Takes the website away. The card is about to show something else.</summary>
+    private void CloseSite()
+    {
+        if (_site is { } site)
+        {
+            LeaveSite(site.Window);
+            site.Window.Conceal();
+        }
+    }
+
+    private void LeaveSite(PlayerWindow window)
+    {
+        _site = null;
+        window.Concealing -= OnSiteGone;
+        window.Deactivated -= OnSiteLeft;
+        if (window.IsActive)
+        {
+            KeyboardAccess.Give(window.Handle, _beforeSite); // Otherwise Windows would hand it to the island.
+        }
+    }
+
+    /// <summary>Closed by its own button or key, or because this display may not show it any more.</summary>
+    private void OnSiteGone()
+    {
+        if (_site is { } site)
+        {
+            LeaveSite(site.Window);
+            CollapseRequested?.Invoke(this);
+            if (_view == IslandView.Expanded)
+            {
+                ShowPage(CardPage.Main);
+                Place();
+            }
+        }
+    }
+
+    /// <summary>The user went on to another window.</summary>
+    private void OnSiteLeft(object? sender, EventArgs e) => _window.Dispatcher.BeginInvoke(() =>
+    {
+        if (_site is { } site && !site.Window.IsActive)
+        {
+            nint now = OverlayWindow.GetKeyboardOwner();
+            _beforeSite = now == 0 || now == Handle ? _beforeSite : now;
+            StartHover(_hoverClose, !IsPointerOver);
+        }
+    });
+
+    /// <summary>Not from inside the layout that found out.</summary>
+    private void OnSiteResized() => _window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, PlaceSite);
+
+    private static bool IsPointerIn(nint window) => OverlayWindow.GetBounds(window) is { } area && PointerIsIn(area);
+
+    /// <summary>Replaced in tests, because the pointer belongs to whoever uses the PC.</summary>
+    internal static Func<PixelRect, bool> PointerIsIn { get; set; } = DesktopObserver.IsPointerIn;
 
     /// <summary>Replaced in tests, so they never take the keyboard from anyone.</summary>
     internal static (Func<nint, nint?> Take, Action<nint, nint> Give) KeyboardAccess { get; set; } = (OverlayWindow.TakeKeyboard, OverlayWindow.GiveKeyboard);
@@ -772,7 +928,12 @@ internal sealed class IslandHost : IDisposable
     private void OnHoverElapsed(object? sender, EventArgs e)
     {
         _hover.Stop();
-        if (_view == IslandView.Expanded && !IsPointerOver)
+        if (_site is { } site && (site.Window.IsActive || IsPointerIn(site.Window.Handle)))
+        {
+            // A website doesn't say when the pointer leaves it. With the keyboard it stays open anyway, until that goes.
+            StartHover(_hoverClose, !site.Window.IsActive);
+        }
+        else if (_view == IslandView.Expanded && !IsPointerOver)
         {
             if (_writing is null) // It stays open for someone who types, wherever the pointer is.
             {

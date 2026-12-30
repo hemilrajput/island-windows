@@ -145,11 +145,13 @@ Off until turned on in Settings, and only on displays that may name the song.
 
 Off until turned on in Settings. The card then has one round symbol each for YouTube Music and Spotify, beside the song or in its place when nothing plays.
 
-- A button opens the player's own website in a window next to the island, on the side where the card opens. It takes the keyboard, because someone asked for it and will want to type. It never opens by itself.
-- The top bar has Back, both players, Reload and Close. Away from the player's own pages, such as when signing in, it shows the address of the site. The bar moves the window.
-- Closing hides the window and the music goes on. The card, the small island and the keyboard's media keys control it. Escape closes the window only from the top bar, because the websites use that key themselves.
+- A button turns the card into the player's own website: the card grows to the width the site needs, the tabs stay on top, and any tab leads back. It takes the keyboard only with a click into the website, or when the button was chosen with the keyboard. It never opens by itself.
+- The card stays open while the pointer is on the website or the website has the keyboard. Then it closes like any other card.
+- The top bar has Back, both players, Reload and Close. Away from the player's own pages, such as when signing in, it shows the address of the site.
+- Closing the card, or leaving for another tab, hides the website and the music goes on. The card, the small island and the keyboard's media keys control it. Escape closes the card only from the top bar, because the websites use that key themselves.
 - One player at a time: the other one replaces it, so two never sound at once. A hidden player that stays silent for 15 minutes is unloaded.
-- Session lock, Hide all, a display change and mirroring hide the window. The music goes on.
+- Session lock, Hide all, a display change and mirroring hide the website. The music goes on.
+- The task strip has no card. There the website opens in a window next to it.
 - Mirrored displays do not offer the players, because the pages show an account.
 - Links to other sites open in the user's browser.
 
@@ -213,7 +215,7 @@ Off until turned on in Settings. Each has its own shortcut and a tile on the Con
 **Recording.** One display at a time, without sound, for up to two hours. The shortcut and the tray menu take the display with the pointer, the tile its own display.
 
 - Every island in every style shows a red square and how long it has run, and an open card shows a bar with **Stop** on every page. Any of them ends the recording, whichever display it is on. So do the shortcut, the tile and the tray menu.
-- The islands stay on the screen and are left out of the file. The Tasks window and the music window are not.
+- The islands stay on the screen and are left out of the file. So is a website on a card. The Tasks window is not, nor is a website next to the task strip.
 - Windows draws its own yellow border around the display. Island leaves it on. It is the only sign while the islands are hidden.
 - It ends by itself when its display goes away, changes size or starts or stops mirroring, at session lock, when the setting is turned off, when Island exits, after two hours and with less than 1 GB of free space. What was recorded is kept.
 

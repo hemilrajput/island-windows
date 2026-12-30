@@ -39,6 +39,9 @@ public static unsafe partial class OverlayWindow
 
     public static bool AllowsKeyboard(nint hwnd) => (GetWindowLongPtr(hwnd, GwlExStyle) & WsExNoActivate) == 0;
 
+    /// <summary>The window that has the keyboard now, or zero.</summary>
+    public static nint GetKeyboardOwner() => GetForegroundWindow();
+
     /// <summary>Returns the window that had the keyboard, zero for none, or null when Windows refuses.</summary>
     public static nint? TakeKeyboard(nint hwnd)
     {

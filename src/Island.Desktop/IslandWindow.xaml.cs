@@ -38,6 +38,7 @@ internal partial class IslandWindow : Window
 
     private IslandView _view = IslandView.Compact;
     private CardPage _page = CardPage.Main;
+    private bool _showsSite; // In place of the page.
     private Motion? _motion;
     private bool _attached;
     private readonly Ticker _digits, _minute, _turn;
@@ -79,6 +80,7 @@ internal partial class IslandWindow : Window
         }
 
         Shine.Follow(Card);
+        SiteArea.SizeChanged += (_, _) => SiteResized?.Invoke();
         Card.PreviewMouseDown += (_, e) =>
         {
             if (IsText(e.OriginalSource))
@@ -351,7 +353,7 @@ internal partial class IslandWindow : Window
 
     public bool Offers(CardPage page) => _content.Has(page);
 
-    private bool IsOpen(CardPage page) => _view == IslandView.Expanded && _page == page && _content.Has(page);
+    private bool IsOpen(CardPage page) => _view == IslandView.Expanded && _page == page && !_showsSite && _content.Has(page);
 
     /// <summary>Only the open card has rows, because each costs a process check.</summary>
     private void ShowMain(IslandFeeds feeds, PrivacyReason reason)
@@ -627,6 +629,8 @@ internal partial class IslandWindow : Window
         Grid.SetRow(Tasks, tasksFirst ? 0 : 1);
         Grid.SetRow(Media, tasksFirst ? 1 : 0);
         _page = page;
+        _showsSite = false;
+        SiteArea.Visibility = Visibility.Collapsed;
         Shelf.Visibility = Show(page == CardPage.Shelf);
         Clips.Visibility = Show(page == CardPage.Clipboard);
         OtherPages.Visibility = Show(page is not (CardPage.Shelf or CardPage.Clipboard));
@@ -638,6 +642,22 @@ internal partial class IslandWindow : Window
         ShowTabs();
         ShowLook();
     }
+
+    /// <summary>A website takes the place of the page. Call <see cref="Update"/> afterwards, so nothing stays behind it.</summary>
+    public void ShowSite()
+    {
+        _showsSite = true;
+        Shelf.Visibility = Clips.Visibility = OtherPages.Visibility = Visibility.Collapsed;
+        SiteArea.Visibility = Visibility.Visible;
+        ShowTabs();
+        ShowLook();
+    }
+
+    /// <summary>Where the website goes, inside this window.</summary>
+    public Rect SiteBounds => SiteArea.TransformToAncestor(this).TransformBounds(new Rect(SiteArea.RenderSize));
+
+    /// <summary>The room for the website changed, such as for an alert below it.</summary>
+    public event Action? SiteResized;
 
     /// <summary>
     /// The height the open page wants at this width. A longer list stops after its first rows and scrolls.
@@ -721,7 +741,7 @@ internal partial class IslandWindow : Window
         int place = 0;
         foreach (GlyphButton tab in TabButtons)
         {
-            bool open = PageOf(tab) == _page, offered = _content.Has(PageOf(tab));
+            bool open = PageOf(tab) == _page && !_showsSite, offered = _content.Has(PageOf(tab));
             tab.Visibility = Show(offered);
             Keep(TabStrip, tab, place, offered);
             place += offered ? 1 : 0;
@@ -754,7 +774,7 @@ internal partial class IslandWindow : Window
         ImageSource? frost = null;
         if (!SystemParameters.HighContrast)
         {
-            cover = _view == IslandView.Expanded && _page == CardPage.Main ? CoverLook.For(_cover, surface) : null;
+            cover = _view == IslandView.Expanded && _page == CardPage.Main && !_showsSite ? CoverLook.For(_cover, surface) : null;
             frost = !_black && cover is null ? _backdrop?.Invoke(tone) : null;
         }
 
@@ -947,6 +967,13 @@ internal partial class IslandWindow : Window
         BeginAnimation(ProgressProperty, null);
         LayOutBody(shape);
         Draw(shape);
+    }
+
+    /// <summary>The window itself moved, and the shape should stay where it is on the screen.</summary>
+    public void Shift(double x, double y)
+    {
+        StopMotion();
+        SetShape(Rect.Offset(ShapeBounds, x, y));
     }
 
     private void LayOutBody(Rect shape)

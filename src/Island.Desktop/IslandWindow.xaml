@@ -188,6 +188,8 @@
                             <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
                         </Grid>
                     </ScrollViewer>
+                    <!-- A website has its own window, which lies exactly on this. -->
+                    <Border x:Name="SiteArea" Visibility="Collapsed" CornerRadius="8" Background="{DynamicResource Island.Surface}" />
                     <local:Glint x:Name="Shine" />
                 </Grid>
             </DockPanel>

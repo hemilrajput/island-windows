@@ -118,7 +118,7 @@ public partial class App : Application
         _weather = new WeatherHub(TimeProvider.System, Dispatcher);
         _sites = new SitesHub();
         _blocker = new AdBlocker(Path.Combine(SettingsStore.DefaultDirectory, "blocker"), TimeProvider.System);
-        _players = new WebDoor(() => new PlayerWindow(() => new PlayerBrowser(PlayerFolder, _blocker)), MakeRoom);
+        _players = new WebDoor(() => new PlayerWindow(() => new PlayerBrowser(PlayerFolder, _blocker)), MakeRoom, IntoCard);
         _sitesDoor = new WebDoor(
             () =>
             {
@@ -126,7 +126,7 @@ public partial class App : Application
                 window.Offer(_sites.Sites);
                 return window;
             },
-            MakeRoom);
+            MakeRoom, IntoCard);
         _recording = new RecordingHub(
             new WindowsRecorder(), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Island"),
             TimeProvider.System, Dispatcher);
@@ -814,19 +814,11 @@ public partial class App : Application
         EffectiveDisplay display = DisplayPolicy.Resolve(screen, _settings!.Current);
         bool allowed = site.Kind is null ? display.Reason == PrivacyReason.None && _sites!.Sites.Contains(site)
             : display.Reason != PrivacyReason.Mirrored && _settings.Current.MusicPlayer;
-        if (!allowed || !_windows!.IsVisible || _displays!.IsPending)
-        {
-            return null;
-        }
-
-        PixelRect? bounds = display.Beside(screen.Work, screen.Dpi, site.Width, site.Height);
-        if (bounds is not null)
-        {
-            _windows.CollapseAll();
-        }
-
-        return bounds;
+        return allowed && _windows!.IsVisible && !_displays!.IsPending
+            ? display.Beside(screen.Work, screen.Dpi, site.Width, site.Height) : null;
     }
+
+    private bool IntoCard(Surface screen, PlayerWindow window, PlayerSite site) => _windows!.OpenSite(screen.Id, window, site);
 
     private void ConcealWeb()
     {
