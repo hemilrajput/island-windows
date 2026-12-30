@@ -108,6 +108,13 @@ public static unsafe partial class OverlayWindow
         _ = DwmSetWindowAttribute(hwnd, UseImmersiveDarkMode, &value, sizeof(int));
     }
 
+    /// <summary>Asks Windows to leave a window out of recordings while it stays visible. False when Windows refuses.</summary>
+    public static bool ExcludeFromCapture(nint hwnd, bool excluded)
+    {
+        const uint Everywhere = 0, NotInCapture = 0x11;
+        return SetWindowDisplayAffinity(hwnd, excluded ? NotInCapture : Everywhere);
+    }
+
     /// <summary>Leaves a window as it is, but keeps it off the screen and out of pictures of the screen.</summary>
     public static void Cloak(nint hwnd, bool cloaked)
     {
@@ -123,6 +130,10 @@ public static unsafe partial class OverlayWindow
         public int X, Y, Width, Height;
         public uint Flags;
     }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);

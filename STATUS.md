@@ -39,7 +39,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-32 Shelf | Parts only. The list and its rules are tested. The app has no page or switch for it and accepts no drops yet. |
 | I-33 Clipboard history | Parts only. History, pins, expiry, encrypted saving and the reader are tested, but the app has no page or switch for them yet. |
 | I-34 Timer, reminders and calendar | Parts only. Timer, repeats, snooze, encrypted saving and the .ics reader are tested. The app runs them and routes their alerts, but has no page or switch for them yet. No real calendar link has been tried. |
-| I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been used on a real screen, by mouse or by shortcut. Recording is not started. |
+| I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been checked on a real screen, by mouse or by shortcut. Recording: the engine and its rules exist, but nothing in the app starts it yet. |
 | Others in M7-M11 | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
@@ -47,7 +47,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 428 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 119 passed. None skipped.
+- `Island.Core.Tests`: 434 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 123 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -97,6 +97,7 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 ## Everyday island (M6)
 
 - Real app, Release build, two displays, top-edge shape with the frosted surface: an accessibility client opened the card, pressed the Controls tab and closed it. The card and the controls page drew correctly in pictures of Island's own window. With the current Windows client, Island never became the active window, also with the default look. With the older .NET client it did become active when the card opened. The cause is probably that client, but this is not proven. A real mouse click has not been tested.
+- Recording engine outside the app, on a small window made for the check: 2.5 s of moving and still picture gave a 2.5 s H.264 file, stopping took about 40 ms, and closing the window ended the file cleanly. No display has been recorded.
 - Real app, Debug build: the mute shortcut message muted the one microphone, both islands showed the sign, and one click on the sign turned it back on. Starting Island and using the shortcut did not take focus. With music playing, islands that show counts only did not name the song.
 - Island's own code on this PC's hardware, outside the app: volume, sound on and off, power plan, and brightness on both the laptop and the monitor. Changes made in Windows were followed too. Everything was put back to its earlier value.
 - That run found that laptop brightness could be read only once per process. Fixed, with a regression test.
