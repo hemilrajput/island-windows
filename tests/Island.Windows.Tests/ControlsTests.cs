@@ -184,7 +184,7 @@ public class ControlsTests
     }
 
     private static long Height(IslandHost h) =>
-        (long)Math.Round(OverlayWindow.GetVisibleBounds(h.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(h.Handle));
+        (long)Math.Round(((IslandWindow)HwndSource.FromHwnd(h.Handle).RootVisual).Destination.Height);
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 

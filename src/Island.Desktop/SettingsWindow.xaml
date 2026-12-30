@@ -467,9 +467,10 @@
                                         <ComboBox x:Name="SurfaceChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnGlobal">
                                             <ComboBoxItem Content="Solid" />
                                             <ComboBoxItem Content="Frosted" />
+                                            <ComboBoxItem Content="Black" />
                                         </ComboBox>
                                     </local:SettingRow>
-                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,6,0,4" Text="Frosted takes soft colours from your wallpaper. It never captures the screen." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,6,0,4" Text="Frosted takes soft colours from your wallpaper. It never captures the screen. Black looks like part of the screen's frame." />
                                 </StackPanel>
                             </Border>
                         </StackPanel>

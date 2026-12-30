@@ -259,7 +259,13 @@ public class CardPageTests
     {
         IslandWindow window = Window(host);
         window.UpdateLayout();
-        double card = OverlayWindow.GetVisibleBounds(host.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(host.Handle);
+        double card = window.Destination.Height;
+        if (!host.IsMoving)
+        {
+            double region = OverlayWindow.GetVisibleBounds(host.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(host.Handle);
+            Assert.Equal(card, region, 1.0); // Clicks outside the card reach what is behind it.
+        }
+
         ScrollViewer? page = host.Page switch
         {
             CardPage.Tasks => window.TasksScroll,

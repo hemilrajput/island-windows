@@ -144,8 +144,13 @@ internal sealed class IslandHost : IDisposable
     {
         if (!KeepPage())
         {
+            bool busy = _window.IsBusy;
             Fill();
             Grow();
+            if (busy != _window.IsBusy && _view == IslandView.Compact && !_window.IsStrip)
+            {
+                Place(true, MotionContent.Growth); // Wider for live signs, and back.
+            }
         }
     }
 
@@ -390,7 +395,7 @@ internal sealed class IslandHost : IDisposable
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
-        _window.SetOptions(_motion, settings.Capture);
+        _window.SetOptions(_motion, settings.Capture, settings.Surface == IslandSurface.Black);
         _window.SetOutline(_display.CornerRadius.Value, _display.Compact.Touches);
         RefreshPrivacy();
     }
@@ -474,8 +479,13 @@ internal sealed class IslandHost : IDisposable
         if (animate && _motion && _window.IsVisible && _clip is { } clip && clip.Dpi == dpi && SystemAllowsMotion())
         {
             bool grows = shape.Width * shape.Height > _window.ShapeBounds.Width * _window.ShapeBounds.Height;
-            Clip(Union(clip.Shape, target), dpi); // Transparent pixels take no clicks meanwhile.
-            _window.StartMotion(shape, TimeSpan.FromMilliseconds(grows ? 240 : 180), () => Clip(target, dpi), content);
+            PixelRect reach = Union(clip.Shape, target);
+            int spill = 1 + (int)Math.Ceiling(Math.Max(reach.Width, reach.Height) * Spring.Overshoot);
+            Clip( // Transparent pixels take no clicks meanwhile.
+                new PixelRect(
+                    Math.Max(0, reach.Left - spill), Math.Max(0, reach.Top - spill),
+                    (int)Math.Min(stage.Width, reach.Right + spill), (int)Math.Min(stage.Height, reach.Bottom + spill)), dpi);
+            _window.StartMotion(shape, TimeSpan.FromMilliseconds(grows ? 420 : 350), () => Clip(target, dpi), content);
             return;
         }
 
@@ -489,7 +499,7 @@ internal sealed class IslandHost : IDisposable
     {
         IslandView.Expanded => _display.Expanded(new Dip(_cardHeight)),
         IslandView.Banner => _display.Banner,
-        _ => _display.Compact,
+        _ => _window is { IsBusy: true, IsStrip: false } ? _display.Active : _display.Compact,
     });
 
     /// <summary>
@@ -497,9 +507,11 @@ internal sealed class IslandHost : IDisposable
     /// Resizing it would show the old picture in the wrong place for one frame.
     /// </summary>
     private PixelRect? Stage(int dpi) => _window.IsStrip ? Bounds(IslandView.Compact, dpi) :
-        Bounds(IslandView.Compact, dpi) is { } compact && Bounds(IslandView.Banner, dpi) is { } banner
+        PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Compact) is { } compact
+        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Active) is { } active
+        && Bounds(IslandView.Banner, dpi) is { } banner
         && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Largest) is { } card
-            ? Union(Union(compact, banner), card) : null;
+            ? Union(Union(Union(compact, active), banner), card) : null;
 
     private static PixelRect Union(PixelRect a, PixelRect b) => new(
         Math.Min(a.Left, b.Left), Math.Min(a.Top, b.Top), Math.Max(a.Right, b.Right), Math.Max(a.Bottom, b.Bottom));

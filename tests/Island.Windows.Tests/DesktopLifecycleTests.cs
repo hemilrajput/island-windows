@@ -388,8 +388,11 @@ public class DesktopLifecycleTests
             PixelRect card = OverlayWindow.GetVisibleBounds(host.Handle)!.Value; // All of it may be drawn on.
             Assert.Equal(expected, host.IsMoving);
             List<double> widths = Play();
-            Assert.Equal(card, OverlayWindow.GetVisibleBounds(host.Handle));
+            PixelRect settled = OverlayWindow.GetVisibleBounds(host.Handle)!.Value;
+            Assert.True(card.Left <= settled.Left && card.Top <= settled.Top && card.Right >= settled.Right && card.Bottom >= settled.Bottom);
+            Assert.Equal(expected, card != settled); // The spring needs a little more room than the card.
             Assert.Equal(widths.Order(), widths); // Never jumps back.
+            Assert.All(widths, w => Assert.True(w <= stage.Width * 96.0 / OverlayWindow.GetDpi(host.Handle) + 0.01)); // Nor leaves the window.
             Assert.Equal(expected, widths.Count > 2);
 
             host.TrySetExpanded(false);
@@ -681,7 +684,7 @@ public class DesktopLifecycleTests
 
         // Each window converts with the DPI of the real monitor it is on.
         static long Height(IslandHost h) =>
-            (long)Math.Round(OverlayWindow.GetVisibleBounds(h.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(h.Handle));
+            (long)Math.Round(((IslandWindow)HwndSource.FromHwnd(h.Handle).RootVisual).Destination.Height);
 
         static Visual Root(IslandHost h) => System.Windows.Interop.HwndSource.FromHwnd(h.Handle).RootVisual;
 
@@ -947,7 +950,7 @@ public class DesktopLifecycleTests
         static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
         static long Height(IslandHost h) =>
-            (long)Math.Round(OverlayWindow.GetVisibleBounds(h.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(h.Handle));
+            (long)Math.Round(((IslandWindow)HwndSource.FromHwnd(h.Handle).RootVisual).Destination.Height);
 
         static string AllText(DependencyObject root)
         {

@@ -12,6 +12,7 @@ using Island.Desktop;
 using Island.Windows.Audio;
 using Island.Windows.Pc;
 using Island.Windows.Shell;
+using Island.Windows.Windowing;
 using static Island.Windows.Tests.CardPageTests;
 
 namespace Island.Windows.Tests;
@@ -144,6 +145,38 @@ public class HomeTests
             FrameworkElement[] parts = [window.GlanceBattery, window.GlanceClock, window.GlanceNetwork, window.GlanceWave];
             Assert.All(parts.Where(p => p.IsVisible), p => Assert.True(p.TransformToAncestor(window.Shape).Transform(new Point(p.ActualWidth, 0)).X <= width));
             return [.. parts.Where(p => p.IsVisible).Select(p => p.Name["Glance".Length..])];
+        }
+    });
+
+    [Fact]
+    public void Small_island_is_wider_while_something_goes_on() => Run(() =>
+    {
+        using Desk desk = WithPc();
+        PixelRect rest = Bounds(desk.Details), other = Bounds(desk.Counts);
+        desk.Time.Apply(true);
+        desk.Time.StartTimer(TimeSpan.FromMinutes(25));
+        Wider(desk.Details, rest);
+        Wider(desk.Counts, other); // A timer is not personal.
+        desk.Time.StopTimer();
+        Assert.Equal((rest, other), (Bounds(desk.Details), Bounds(desk.Counts)));
+
+        desk.Play(null);
+        Wider(desk.Details, rest);
+        Wider(desk.Counts, other); // Only that something plays.
+        Assert.False(Window(desk.Counts).SongWave.IsVisible);
+        desk.Expand(true);
+        desk.Media.Publish(null, null); // It ends while the card is open.
+        desk.Expand(false);
+        Assert.Equal((rest, other), (Bounds(desk.Details), Bounds(desk.Counts)));
+
+        static PixelRect Bounds(IslandHost host) => OverlayWindow.GetVisibleBounds(host.Handle)!.Value;
+
+        static void Wider(IslandHost host, PixelRect rest)
+        {
+            PixelRect now = Bounds(host);
+            Assert.Equal(48, (now.Width - rest.Width) * 96.0 / OverlayWindow.GetDpi(host.Handle), 1.0);
+            Assert.Equal((rest.Top, rest.Bottom), (now.Top, now.Bottom));
+            Assert.InRange(rest.Left - now.Left - (now.Right - rest.Right), -1, 1); // To both sides.
         }
     });
 

@@ -106,6 +106,16 @@ internal static class Theme
         QuietEdge = Colors.Transparent,
     };
 
+    /// <summary>The dark colours on pure black, whatever the theme. Its blocks are neutral, so nothing looks blue.</summary>
+    public static Palette Black { get; } = Dark with
+    {
+        Surface = Colors.Black, Tile = Rgb(0x141517), TileEdge = Rgb(0x27292C), TileHover = Rgb(0x1C1E20),
+        Fill = Rgb(0x25272A), FillHover = Rgb(0x313438), FillPressed = Rgb(0x1A1C1E),
+        Edge = Rgb(0x8B9197), EdgeHover = Rgb(0xC6CBD0), Border = Color.FromArgb(0x14, 255, 255, 255), Track = Rgb(0x2E3134),
+        Secondary = Rgb(0xB4BAC1),
+        ActiveTint = Rgb(0x0E2B39), WaitingTint = Rgb(0x33270F), FailureTint = Rgb(0x391C1A),
+    };
+
     /// <summary>Only colours the user chose in Windows. Edges take over from fills.</summary>
     internal static Palette HighContrast()
     {

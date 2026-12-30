@@ -14,8 +14,10 @@ public enum IslandTheme { System, Dark, Light }
 /// <summary>Attached grows out of the top edge of the screen.</summary>
 public enum IslandShape { Floating, Attached, TaskStrip }
 
-/// <summary>Frosted shows the desktop picture softly behind the island.</summary>
-public enum IslandSurface { Solid, Frosted }
+/// <summary>
+/// Frosted shows the desktop picture softly behind the island. Black makes it look like a part of the screen's frame.
+/// </summary>
+public enum IslandSurface { Solid, Frosted, Black }
 
 public enum PrivacyLevel { Generic, Details }
 

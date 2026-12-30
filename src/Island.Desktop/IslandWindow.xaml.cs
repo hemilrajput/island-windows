@@ -42,10 +42,14 @@ internal partial class IslandWindow : Window
     private CardContent _content = new();
     private MicrophoneHub? _microphone;
     private ImageSource? _cover;
-    private object? _look; // A CoverLook, the picture of the frosted look, or null for the plain surface.
+    private object? _look; // A CoverLook, the picture of the frosted look, one of the black looks, or null for the plain surface.
+    private bool _black;
     private ImageBrush? _frost;
     private Size _stage;
     private Func<Rgb, ImageSource?>? _backdrop;
+
+    // Pure black, with a faint line around it only while it is larger than the small island.
+    private static readonly object BlackAtRest = new(), BlackOpen = new();
 
     private sealed record Motion(Rect From, Rect To, UIElement Content, double Opacity);
 
@@ -63,11 +67,19 @@ internal partial class IslandWindow : Window
     public event Action? CaptureRequested;
 
     /// <summary>What Settings say about moving things and about screenshots.</summary>
-    public void SetOptions(bool motion, bool capture)
+    public void SetOptions(bool motion, bool capture, bool black = false)
     {
         Media.AllowsMotion = motion;
         Clips.SetCapture(capture);
+        if (_black != black)
+        {
+            _black = black;
+            ShowLook();
+        }
     }
+
+    /// <summary>Something is going on that the small island shows, so it takes a little more room.</summary>
+    public bool IsBusy { get; private set; }
 
     /// <summary>Assistive technology asks to open (true) or close the card.</summary>
     public event Action<bool>? CardRequested;
@@ -273,8 +285,9 @@ internal partial class IslandWindow : Window
         // Shares the decoded picture. It leaves the small island together with the title.
         ShowCover(_attached && signal == IslandSignal.Music ? Media.Cover.Background : null);
         SongWave.Visibility = Show(signal == IslandSignal.Music);
-        SongWave.Update(true, null);
+        SongWave.Update(true, Media.AllowsMotion ? feeds.Media.Meter : null);
         ShowGlance(signal == IslandSignal.Idle && feeds.Pc.IsEnabled ? feeds : null);
+        IsBusy = signal != IslandSignal.Idle || (feeds.Pc.IsEnabled && feeds.Media.Current?.Playing == true);
         Summary.Text = text;
         ShortSummary.Text = shorter ?? text; // Trimmed when it must be.
         AutomationProperties.SetName(ShortSummary, signal == IslandSignal.Countdown ? "Timer" : text);
@@ -305,7 +318,7 @@ internal partial class IslandWindow : Window
             AutomationProperties.SetName(GlanceNetwork, status.DescribeNetwork());
             SpreadRow.SetRank(GlanceBattery, status.Battery is null ? -1 : 1);
             SpreadRow.SetRank(GlanceWave, feeds.Media.Current is null ? -1 : 3);
-            GlanceWave.Update(feeds.Media.Current?.Playing == true, null);
+            GlanceWave.Update(feeds.Media.Current?.Playing == true, Media.AllowsMotion ? feeds.Media.Meter : null);
             ShowClock();
         }
 
@@ -385,6 +398,7 @@ internal partial class IslandWindow : Window
             AutomationProperties.SetName(this, $"{AutomationProperties.GetName(this)} {use.Describe(false)}.");
         }
 
+        IsBusy |= microphone.IsMuted || SensorIcons.Text.Length > 0;
         _microphone = microphone;
         MutedButton.Visibility = Show(microphone.IsMuted);
         MicrophoneButton.Visibility = Show(microphone.IsAvailable);
@@ -538,18 +552,34 @@ internal partial class IslandWindow : Window
         ImageSource? frost = null;
         if (!SystemParameters.HighContrast)
         {
-            cover = !_attached && _view == IslandView.Expanded && _page == CardPage.Music ? CoverLook.For(_cover, surface) : null;
-            frost = cover is null ? _backdrop?.Invoke(tone) : null;
+            cover = !_black && !_attached && _view == IslandView.Expanded && _page == CardPage.Music ? CoverLook.For(_cover, surface) : null;
+            frost = !_black && cover is null ? _backdrop?.Invoke(tone) : null;
         }
 
-        object? look = cover is not null ? cover : frost;
+        bool black = _black && !SystemParameters.HighContrast;
+        object? look = black ? (_view == IslandView.Compact ? BlackAtRest : BlackOpen) : cover is not null ? cover : frost;
         if (_look == look)
         {
             return;
         }
 
+        bool wasBlack = _look == BlackAtRest || _look == BlackOpen;
         _look = look;
         _frost = null;
+        if (black)
+        {
+            if (!wasBlack)
+            {
+                var colours = new ResourceDictionary();
+                Theme.Publish(colours, Theme.Black);
+                Body.Resources = colours;
+                Shape.Background = Brushes.Black;
+            }
+
+            Shape.BorderBrush = Theme.Frozen(look == BlackOpen ? Theme.Black.Border : Colors.Black);
+            return;
+        }
+
         bool dark = tone.Luminance < 0.5;
         Body.Resources = cover?.Resources ?? (frost is null ? [] : Glass.Colours(dark)); // Suits the colours behind.
         if (cover is not null)
@@ -582,6 +612,8 @@ internal partial class IslandWindow : Window
     internal bool IsTinted => _look is CoverLook;
 
     internal bool IsFrosted => _frost is not null;
+
+    internal bool IsBlack => _look == BlackAtRest || _look == BlackOpen;
 
     protected override void OnDragEnter(DragEventArgs e) => OnFiles(e, true);
 
@@ -660,6 +692,9 @@ internal partial class IslandWindow : Window
     /// <summary>The drawn shape inside the window, in DIPs.</summary>
     public Rect ShapeBounds { get; private set; }
 
+    /// <summary>Where the shape is going, or where it is.</summary>
+    internal Rect Destination => _motion?.To ?? ShapeBounds;
+
     /// <summary>
     /// Morphs the drawn shape from where it is now. The content is laid out once at its final size,
     /// so no frame needs a window resize or new text layout. A change of page leaves the header alone, and
@@ -674,7 +709,7 @@ internal partial class IslandWindow : Window
         LayOutBody(to);
         var animation = new DoubleAnimation(0, 1, duration)
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            EasingFunction = new SpringEase(),
         };
         animation.Completed += (_, _) =>
         {
@@ -717,11 +752,16 @@ internal partial class IslandWindow : Window
         if (_motion is { } motion)
         {
             double At(double from, double to) => from + (to - from) * progress;
-            Draw(
-                new Rect(
-                    At(motion.From.X, motion.To.X), At(motion.From.Y, motion.To.Y),
-                    At(motion.From.Width, motion.To.Width), At(motion.From.Height, motion.To.Height)));
-            Fade(At(motion.Opacity, 1));
+            var shape = new Rect(
+                At(motion.From.X, motion.To.X), At(motion.From.Y, motion.To.Y),
+                At(motion.From.Width, motion.To.Width), At(motion.From.Height, motion.To.Height));
+            if (_stage.Width > 0)
+            {
+                shape.Intersect(new Rect(_stage)); // The spring goes a little too far, and the window ends here.
+            }
+
+            Draw(shape);
+            Fade(Math.Min(1, At(motion.Opacity, 1)));
         }
     }
 

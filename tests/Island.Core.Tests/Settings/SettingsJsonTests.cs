@@ -152,6 +152,7 @@ public class SettingsJsonTests
         IslandSettings looks = IslandSettings.Default with { Shape = IslandShape.Attached, Surface = IslandSurface.Frosted };
         IslandSettings restored = SettingsJson.Read(SettingsJson.Write(looks)).Settings!;
         Assert.Equal((looks.Shape, looks.Surface), (restored.Shape, restored.Surface));
+        Assert.Equal(IslandSurface.Black, Valid("""{"schemaVersion":1,"surface":"black"}""").Surface);
         Assert.True(SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { QuickControls = true })).Settings!.QuickControls);
         Assert.True(SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { SensorUse = true })).Settings!.SensorUse);
         ShortcutSettings older = Valid("""{"schemaVersion":1,"shortcuts":{"tasks":"Ctrl+Alt+M"}}""").Shortcuts;

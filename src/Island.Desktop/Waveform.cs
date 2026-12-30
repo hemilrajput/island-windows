@@ -77,6 +77,7 @@ internal sealed class Waveform : FrameworkElement
         _timer.IsEnabled = moves;
         if (moves)
         {
+            _timer.Interval = TimeSpan.FromMilliseconds(Bar < 3 ? 90 : 50); // The small one may run for hours.
             try
             {
                 _meter = _open!();

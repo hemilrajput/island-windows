@@ -60,7 +60,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 508 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 152 passed. None skipped.
+- `Island.Core.Tests`: 512 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 155 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -139,6 +139,13 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - One layout test, `New_pages_fit_and_every_tab_can_be_hit`, failed once and then passed in 24 further runs, alone, in its group and under load. The cause is unknown. The check now reports the page and its height.
 - Known limits: at 168 DIPs the sound wave does not fit beside battery, time and network. It fits from about 200. At 280 DIPs long task and event names are cut, and Home scrolls on a display with counts only.
 - Not run: the wave with real music, temperature on a PC that offers it, a PC without a battery, Narrator, 200% text, high contrast switched on in Windows, the Clipboard page in the running app, the full performance plan.
+
+## Black surface and spring motion
+
+- From a specification supplied by the user for a notch on macOS, applied to this Windows app: a pure black surface, spring motion, a wider small island while something goes on, and moving bars while music plays. Clicks already passed through everything outside the drawn shape, and sizes already came from each display.
+- Tests: the curve, the wider island on both kinds of display, the line only while open, readable colours, light theme, and a click region that matches the card at rest.
+- Own windows with made-up content, Debug build, attached and black on one display at 60 Hz: 20 opening and closing motions drew 21 frames each on average, median 16.7 ms apart, p95 36 ms, longest 61 ms. The small bars used 0.41% of the whole machine at 20 pictures a second. They now draw 11.
+- Not run: the bars with real music, 165 Hz, the motion on two displays with different refresh rates.
 
 ## Issue #2, part 1
 

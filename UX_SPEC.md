@@ -23,7 +23,7 @@ The strip starts at 168 × 36 DIPs with 6 DIP corners, 8 DIPs down and 160 DIPs 
 
 | Surface | Default size in DIPs | Behaviour |
 |---|---|---|
-| Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. At rest it shows the battery, time and network. |
+| Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. At rest it shows the battery, time and network. It is 48 DIPs wider while something goes on: a task, something due, a timer, music, or the microphone and camera signs. |
 | Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
 | Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Home, Tasks, Music, Time, Shelf, Clipboard or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
 | Task window | 560 × 440 preferred, 480 × 308 protected | Centre within the work area. Wrap counters and filters on narrow screens. One session display number, one unread chip. Escape closes the focused board. Leaving the window keeps it open. |
@@ -107,7 +107,7 @@ On by default, because it holds nothing personal of its own. It can be switched 
 
 ## Now playing
 
-Off until turned on in Settings. The Music page has the artwork, a sound wave, title, artist, previous, play/pause, next and a seek bar. The attached notch keeps its neutral background. It can reuse the current artwork as a small thumbnail on trusted displays. At 420 DIPs or wider the artwork, the wave and the controls stand side by side. A narrower card leaves out the wave. The wave follows how loud the sound is. It rests while paused, while hidden and when Windows or `motion` turns animation off. A floating card takes soft colours from the cover, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
+Off until turned on in Settings. The Music page has the artwork, a sound wave, title, artist, previous, play/pause, next and a seek bar. The attached notch keeps its neutral background. It can reuse the current artwork as a small thumbnail on trusted displays. At 420 DIPs or wider the artwork, the wave and the controls stand side by side. A narrower card leaves out the wave. The wave follows how loud the sound is. It rests while paused, while hidden and when Windows or `motion` turns animation off. The small island has a small wave that moves in the same way. A floating card takes soft colours from the cover, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
 
 On a display that shows counts only, the page says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. The page goes away when the player closes.
 
@@ -187,7 +187,7 @@ One long page of rows, each with its text on the left and its control on the rig
 
 **Shape.** Floating is the default. Attached touches its edge of the screen, with square corners there and round ones elsewhere. Corner roundness goes from 0 to 18 DIPs.
 
-**Surface.** Solid is the default. Frosted takes the wallpaper behind the island, removes all detail and dims it until every text colour keeps 4.5:1. The colours belong to the screen, so they stay in place while the island opens. Blocks and controls become see-through. Island reads the wallpaper once and again only when it or the displays change. It never captures the screen, so other windows do not show through. This is a drawn picture, so it also works with Windows' transparency effects switched off.
+**Surface.** Solid is the default. Black is `#000000` with neutral blocks and light text in either theme, so an attached island looks like a part of the screen's frame. A line of white at 8% surrounds it only while it is open. The cover does not colour it. Frosted takes the wallpaper behind the island, removes all detail and dims it until every text colour keeps 4.5:1. The colours belong to the screen, so they stay in place while the island opens. Blocks and controls become see-through. Island reads the wallpaper once and again only when it or the displays change. It never captures the screen, so other windows do not show through. This is a drawn picture, so it also works with Windows' transparency effects switched off.
 
 High contrast uses only the colours chosen in Windows. Text keeps at least 4.5:1 and symbols at least 3:1. Every state has its own symbol and word as well.
 
@@ -195,7 +195,7 @@ High contrast uses only the colours chosen in Windows. Text keeps at least 4.5:1
 |---|---|
 | Typography | Segoe UI Variable or Segoe UI. Body 14 DIPs, metadata 12 DIPs, headings 16 DIPs. |
 | Spacing | 4 DIP base, 16 DIP card margin, 8 DIPs between blocks, 32 DIP targets. Tabs and header buttons are 30 to 34 DIPs. |
-| Motion | Expand 240 ms, collapse 180 ms. Ease out. The window keeps one size with room for every view. Only the drawn shape and the clickable region change. Turn back from the current shape when interrupted. Private rows disappear at once, not at the end. Stop animations at rest. Respect Windows animation preferences and `motion`. |
+| Motion | Expand 420 ms, everything else 350 ms, on a spring that goes about 1.5% too far and settles. It is cut off at the window, so it shows mostly downward. The window keeps one size with room for every view. Only the drawn shape and the clickable region change. Turn back from the current shape when interrupted. Private rows disappear at once, not at the end. Stop animations at rest. Respect Windows animation preferences and `motion`. |
 | Corners | Half the height for compact state, 18 DIPs for expanded state, 12 for blocks and 8 for controls. |
 
 Support dark, light and Windows high contrast. Provide UI Automation names, keyboard focus indicators, text alternatives for colour and icons, and a single announcement for each alert. Test large text, right-to-left labels, long project aliases and mixed 60/165 Hz displays. No required background blur, acrylic or desktop capture.

@@ -172,6 +172,55 @@ public sealed class LookTests : IDisposable
     }
 
     [Fact]
+    public void Black_colours_are_readable()
+    {
+        Palette p = Theme.Black;
+        Assert.Equal(Colors.Black, p.Surface);
+        foreach (Color back in new[] { p.Surface, p.Tile, p.TileHover, p.Fill, p.FillPressed })
+        {
+            foreach (Color text in new[] { p.Text, p.Secondary, p.Active, p.Good, p.Waiting, p.Failure })
+            {
+                Assert.True(Contrast(text, back) >= 4.5, $"{text} on {back}: {Contrast(text, back):0.00}");
+            }
+
+            Assert.All(p.Flow.Append(p.Edge), c => Assert.True(Contrast(c, back) >= 3, $"{c} on {back}: {Contrast(c, back):0.00}"));
+        }
+
+        Assert.True(Contrast(p.Active, p.ActiveTint) >= 3 && Contrast(p.Waiting, p.WaitingTint) >= 4.5 && Contrast(p.Failure, p.FailureTint) >= 3);
+
+        static double Contrast(Color a, Color b) => Rgb.Contrast(new Rgb(a.R, a.G, a.B), new Rgb(b.R, b.G, b.B));
+    }
+
+    [Fact]
+    public void Black_island_has_a_line_around_it_only_while_open_and_ignores_the_theme() => Run(() =>
+    {
+        IslandSettings black = IslandSettings.Default with { Surface = IslandSurface.Black, Theme = IslandTheme.Light };
+        using WindowCoordinator windows = Show(black, new WallpaperHub(), out IslandHost host);
+        IslandWindow window = CardPageTests.Window(host);
+        Theme.Publish(window.Resources, Theme.Light);
+        if (SystemParameters.HighContrast)
+        {
+            Assert.False(window.IsBlack); // The user's own colours win.
+            return;
+        }
+
+        Assert.True(window.IsBlack);
+        Assert.Equal((Colors.Black, Colors.Black), (Colour(window.Shape.Background), Colour(window.Shape.BorderBrush)));
+        Assert.Equal(Theme.Black.Text, Colour(window.Summary.Foreground)); // Dark text of the light theme would vanish.
+        Assert.True(host.TrySetExpanded(true));
+        Assert.Equal((Colors.Black, Color.FromArgb(0x14, 255, 255, 255)), (Colour(window.Shape.Background), Colour(window.Shape.BorderBrush)));
+        Assert.True(host.TrySetExpanded(false));
+        Assert.Equal(Colors.Black, Colour(window.Shape.BorderBrush));
+
+        windows.Apply(new Topology(2, [Screen()]), IslandSettings.Default);
+        Assert.False(window.IsBlack);
+        Assert.Equal(Theme.Light.Surface, Colour(window.Shape.Background));
+        Assert.Equal(Theme.Light.Text, Colour(window.Summary.Foreground));
+
+        static Color Colour(Brush brush) => ((SolidColorBrush)brush).Color;
+    });
+
+    [Fact]
     public void Title_bars_match_the_theme() => Run(() =>
     {
         var window = new Window();
