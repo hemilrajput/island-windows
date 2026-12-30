@@ -31,7 +31,7 @@ internal partial class NowPlayingView : UserControl
                 Glyph = "\uE8D6", Label = site.Name, Content = $"Open {site.Name}", Margin = new Thickness(4, 0, 4, 8),
             };
             button.SetResourceReference(StyleProperty, "Island.InfoTile");
-            button.Click += (_, _) => PlayerRequested?.Invoke(site.Kind);
+            button.Click += (_, _) => PlayerRequested?.Invoke(site);
             PlayerButtons.Children.Add(button);
         }
 
@@ -40,7 +40,7 @@ internal partial class NowPlayingView : UserControl
         Unloaded += (_, _) => _tick.Stop();
     }
 
-    public event Action<PlayerKind>? PlayerRequested;
+    public event Action<PlayerSite>? PlayerRequested;
 
     internal bool IsTicking => _tick.IsEnabled;
 

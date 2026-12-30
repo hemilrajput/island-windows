@@ -107,6 +107,9 @@ public sealed record IslandSettings
     /// <summary>Zones for the Time page, in the order they are shown.</summary>
     public IReadOnlyList<string> WorldClocks { get; init; } = [];
 
+    /// <summary>Addresses of websites on the Home page, in the order they are shown.</summary>
+    public IReadOnlyList<string> Sites { get; init; } = [];
+
     public DisplayDefaults Defaults { get; init; } = new();
 
     public IntegrationSettings Integrations { get; init; } = new();

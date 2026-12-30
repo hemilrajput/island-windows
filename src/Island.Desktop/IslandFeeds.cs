@@ -10,7 +10,7 @@ namespace Island.Desktop;
 internal sealed record IslandFeeds(
     TaskHub Tasks, MediaHub Media, MicrophoneHub Microphone, SensorHub Sensors, ControlsHub Controls,
     TimeHub Time, ShelfHub Shelf, ClipboardHub Clips, CalendarHub Calendar, WallpaperHub Wallpaper, PcHub Pc,
-    RecordingHub? Recording = null, LyricsHub? Lyrics = null, WeatherHub? Weather = null, NotesHub? Notes = null)
+    RecordingHub? Recording = null, LyricsHub? Lyrics = null, WeatherHub? Weather = null, NotesHub? Notes = null, SitesHub? Sites = null)
 {
     /// <summary>
     /// What a display can open now. Without details there are no notes and no clipboard page, and a calendar alone leaves nothing to show.
@@ -43,7 +43,7 @@ internal sealed record IslandFeeds(
         TaskHub tasks, MediaHub? media = null, MicrophoneHub? microphone = null, SensorHub? sensors = null,
         ControlsHub? controls = null, TimeHub? time = null, ShelfHub? shelf = null, ClipboardHub? clips = null,
         CalendarHub? calendar = null, WallpaperHub? wallpaper = null, PcHub? pc = null, RecordingHub? recording = null,
-        LyricsHub? lyrics = null, WeatherHub? weather = null, NotesHub? notes = null)
+        LyricsHub? lyrics = null, WeatherHub? weather = null, NotesHub? notes = null, SitesHub? sites = null)
     {
         Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
         var nowhere = new ProtectedFile(Path.Combine(Path.GetTempPath(), "Island-unused"));
@@ -55,6 +55,6 @@ internal sealed record IslandFeeds(
             time ?? new TimeHub(TimeProvider.System, dispatcher, nowhere), shelf ?? new ShelfHub(),
             clips ?? new ClipboardHub(TimeProvider.System, dispatcher, nowhere),
             calendar ?? new CalendarHub(TimeProvider.System, dispatcher, nowhere), wallpaper ?? new WallpaperHub(),
-            pc ?? new PcHub(null, dispatcher), recording, lyrics, weather, notes);
+            pc ?? new PcHub(null, dispatcher), recording, lyrics, weather, notes, sites);
     }
 }

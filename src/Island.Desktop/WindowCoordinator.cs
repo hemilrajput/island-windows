@@ -40,7 +40,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     public event Action<Surface>? NotesRequested;
 
     /// <summary>Someone wants a music website on this display.</summary>
-    public event Action<Surface, PlayerKind>? PlayerRequested;
+    public event Action<Surface, PlayerSite>? PlayerRequested;
 
     /// <summary>Someone wants a screenshot or a colour and asked on this display.</summary>
     public event Action<SurfaceId, CaptureKind>? CaptureRequested;
@@ -308,7 +308,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             host.PersonalRequested += h => PersonalRequested?.Invoke(h.SurfaceId);
             host.ReminderRequested += surface => ReminderRequested?.Invoke(surface);
             host.NotesRequested += surface => NotesRequested?.Invoke(surface);
-            host.PlayerRequested += (surface, kind) => PlayerRequested?.Invoke(surface, kind);
+            host.PlayerRequested += (surface, site) => PlayerRequested?.Invoke(surface, site);
             host.RecordingRequested += surface => RecordingRequested?.Invoke(surface);
             host.CaptureRequested += (h, kind) =>
             {

@@ -35,8 +35,8 @@ public partial class App : Application
     private IdentifyBadges? _badges;
     private SettingsWindow? _settingsWindow;
     private TaskWindow? _taskWindow;
-    private PlayerWindow? _playerWindow;
-    private Surface? _playerScreen;
+    private WebDoor? _players, _sitesDoor; // Two, so that opening a website does not stop the music.
+    private SitesHub? _sites;
     private ReminderWindow? _reminderWindow;
     private Topology _topology = Topology.Empty;
     private TaskHub? _tasks;
@@ -115,11 +115,22 @@ public partial class App : Application
         _lyrics = new LyricsHub(TimeProvider.System);
         _notes = new NotesHub(Protected("notes.bin"));
         _weather = new WeatherHub(TimeProvider.System, Dispatcher);
+        _sites = new SitesHub();
+        _players = new WebDoor(() => new PlayerWindow(() => new PlayerBrowser(PlayerFolder)), MakeRoom);
+        _sitesDoor = new WebDoor(
+            () =>
+            {
+                var window = new PlayerWindow(() => new PlayerBrowser(PlayerFolder));
+                window.Offer(_sites.Sites);
+                return window;
+            },
+            MakeRoom);
         _recording = new RecordingHub(
             new WindowsRecorder(), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Island"),
             TimeProvider.System, Dispatcher);
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather, _notes));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather, _notes, _sites));
+        _sites.Changed += _windows.Refresh;
         _notes.Changed += _windows.Refresh;
         _weather.Changed += _windows.Refresh;
         _lyrics.Changed += _windows.Refresh;
@@ -163,7 +174,7 @@ public partial class App : Application
         };
         _windows.ReminderRequested += OpenReminder;
         _windows.NotesRequested += OpenNotes;
-        _windows.PlayerRequested += OpenPlayer;
+        _windows.PlayerRequested += (surface, site) => (site.Kind is null ? _sitesDoor! : _players!).Open(surface, site);
         _windows.TestRequested += SendTest;
         _windows.CaptureRequested += (surface, kind) =>
         {
@@ -186,7 +197,8 @@ public partial class App : Application
             _windows.SetRedacted(false);
             _windows.SetReliable(true);
             UpdateTaskWindow();
-            CheckPlayer();
+            _players!.Check(_topology);
+            _sitesDoor!.Check(_topology);
             if (_topology.Screens.Any(s => s.IsClone))
             {
                 _notesWindow?.Close(); // Others may be watching. What was written is saved.
@@ -240,7 +252,7 @@ public partial class App : Application
             {
                 // Windows may already be mirroring, so withhold details until a scan confirms.
                 _windows.SetRedacted(true);
-                _playerWindow?.Conceal();
+                ConcealWeb();
             }
 
             _capture.Close(); // Its still pictures no longer match the displays.
@@ -303,7 +315,8 @@ public partial class App : Application
         _taskWindow?.Close();
         _reminderWindow?.Close();
         _notesWindow?.Close();
-        _playerWindow?.End();
+        _players?.End();
+        _sitesDoor?.End();
         _settingsWindow?.Close();
         _shell?.Dispose();
         _settings?.Dispose();
@@ -327,7 +340,7 @@ public partial class App : Application
             _taskWindow?.Close();
             _reminderWindow?.Close();
             _notesWindow?.Close();
-            _playerWindow?.Conceal();
+            ConcealWeb();
             ClearAlerts();
         }
 
@@ -337,7 +350,14 @@ public partial class App : Application
         _media!.OfferPlayers(settings.MusicPlayer);
         if (!settings.MusicPlayer)
         {
-            EndPlayer();
+            _players!.End();
+        }
+
+        _sites!.Apply(settings.Sites);
+        _sitesDoor!.Offer(_sites.Sites);
+        if (_sites.Sites.Count == 0)
+        {
+            _sitesDoor.End();
         }
 
         _microphone!.Apply(settings.Microphone);
@@ -400,7 +420,8 @@ public partial class App : Application
         _topology = DisplayPolicy.MatchProfiles(_displays!.Current, settings);
         _windows!.Apply(_topology, settings);
         _recording!.Keep(_topology);
-        _playerWindow?.SetBlack(settings.Surface == IslandSurface.Black);
+        _players!.SetBlack(settings.Surface == IslandSurface.Black);
+        _sitesDoor!.SetBlack(settings.Surface == IslandSurface.Black);
         UpdateOccupied();
         UpdateTaskWindow();
         UpdateSettingsWindow();
@@ -585,7 +606,7 @@ public partial class App : Application
             _taskWindow?.Close();
             _reminderWindow?.Close();
             _notesWindow?.Close();
-            _playerWindow?.Conceal(); // Music goes on, as it does in any player.
+            ConcealWeb();
             ClearAlerts();
         }
     }
@@ -769,49 +790,30 @@ public partial class App : Application
         _notesWindow.Open(screen);
     }
 
-    private void OpenPlayer(Surface screen, PlayerKind kind)
+    /// <summary>Where a website goes, or null while this display may not show it. Music only shows what someone listens to.</summary>
+    private PixelRect? MakeRoom(Surface screen, PlayerSite site)
     {
         EffectiveDisplay display = DisplayPolicy.Resolve(screen, _settings!.Current);
-        PlayerSite site = PlayerSite.Of(kind);
-        if (!_settings.Current.MusicPlayer || !_windows!.IsVisible || _displays!.IsPending || display.Reason == PrivacyReason.Mirrored
-            || display.Beside(screen.Work, screen.Dpi, site.Width, site.Height) is not { } bounds)
+        bool allowed = site.Kind is null ? display.Reason == PrivacyReason.None && _sites!.Sites.Contains(site)
+            : display.Reason != PrivacyReason.Mirrored && _settings.Current.MusicPlayer;
+        if (!allowed || !_windows!.IsVisible || _displays!.IsPending)
         {
-            return;
+            return null;
         }
 
-        _windows.CollapseAll();
-        if (_playerWindow is null)
+        PixelRect? bounds = display.Beside(screen.Work, screen.Dpi, site.Width, site.Height);
+        if (bounds is not null)
         {
-            _playerWindow = new PlayerWindow(() => new PlayerBrowser(PlayerFolder));
-            _playerWindow.SetBlack(_settings.Current.Surface == IslandSurface.Black);
-            _playerWindow.SiteRequested += chosen =>
-            {
-                if (_playerScreen is { } on)
-                {
-                    OpenPlayer(on, chosen);
-                }
-            };
+            _windows.CollapseAll();
         }
 
-        _playerScreen = screen;
-        _playerWindow.Open(site, bounds);
+        return bounds;
     }
 
-    /// <summary>The window may now sit in the wrong place, or where others can see it.</summary>
-    private void CheckPlayer()
+    private void ConcealWeb()
     {
-        if (_playerScreen is { } before && !_topology.Screens.Any(s => s.Id == before.Id && s.Work == before.Work && s.Dpi == before.Dpi && !s.IsClone))
-        {
-            _playerWindow?.Conceal();
-            _playerScreen = null;
-        }
-    }
-
-    private void EndPlayer()
-    {
-        _playerWindow?.End();
-        _playerWindow = null;
-        _playerScreen = null;
+        _players?.Conceal();
+        _sitesDoor?.Conceal();
     }
 
     private static string PlayerFolder => Path.Combine(SettingsStore.DefaultDirectory, "player");
@@ -819,7 +821,8 @@ public partial class App : Application
     /// <summary>The engine lets go of its files a moment after it ends.</summary>
     private async Task<bool> ForgetPlayerAsync()
     {
-        EndPlayer();
+        _players!.End();
+        _sitesDoor!.End();
         for (int attempt = 0; attempt < 20; attempt++)
         {
             try

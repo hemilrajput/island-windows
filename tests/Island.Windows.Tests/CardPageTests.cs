@@ -265,7 +265,8 @@ public class CardPageTests
         if (!host.IsMoving)
         {
             double region = OverlayWindow.GetVisibleBounds(host.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(host.Handle);
-            Assert.Equal(card, region, 1.0); // Clicks outside the card reach what is behind it.
+            // Clicks outside the card reach what is behind it. The second answer tells a lost shape from a wrong reading.
+            Assert.True(Math.Abs(card - region) <= 1, $"{host.Page} is {card} high and takes clicks over {region}. Clipped when asked again: {OverlayWindow.IsClipped(host.Handle)}.");
         }
 
         ScrollViewer? page = host.Page switch
@@ -282,6 +283,18 @@ public class CardPageTests
             .Max(e => e.TransformToAncestor(window.Shape).Transform(new Point(0, e.ActualHeight)).Y);
         Assert.True(card - last is >= 14 and <= 30, $"{host.Page} is {card} high and its content ends at {last}. The window draws {window.ShapeBounds}.");
     }
+
+    [Fact]
+    public void Lost_window_shape_comes_back_with_the_next_change() => Run(() =>
+    {
+        using var desk = new Desk(styled: true);
+        desk.Expand(true);
+        Fits(desk.Details);
+        OverlayWindow.Unclip(desk.Details.Handle);
+        Assert.False(OverlayWindow.IsClipped(desk.Details.Handle));
+        desk.Details.SetVisible(true); // Places the card again exactly as it is.
+        Fits(desk.Details);
+    });
 
     internal static TaskAlert Alert(TaskItem task) => new(new TaskTransition(Guid.NewGuid(), task, true, DateTimeOffset.UtcNow));
 
@@ -395,7 +408,8 @@ public class CardPageTests
             Pc = new PcHub(new PcSources(() => Computer, () => new Sampler(this)), dispatcher);
             Windows = new WindowCoordinator(IslandFeeds.Create(
                 Tasks, Media, sensors: sensors, controls: Controls, time: Time, shelf: Shelf, clips: Clips, calendar: Calendar, pc: Pc,
-                recording: Recording = new RecordingHub(new RecordingTests.Recorder(), Path.Combine(_folder, "videos"), RecordingClock, dispatcher), lyrics: lyrics, weather: weather, notes: Notes = new NotesHub(new ProtectedFile(Path.Combine(_folder, "notes.bin")))));
+                recording: Recording = new RecordingHub(new RecordingTests.Recorder(), Path.Combine(_folder, "videos"), RecordingClock, dispatcher), lyrics: lyrics, weather: weather, notes: Notes = new NotesHub(new ProtectedFile(Path.Combine(_folder, "notes.bin"))), sites: Sites));
+            Sites.Changed += Windows.Refresh;
             Notes.Changed += Windows.Refresh;
             Recording.Changed += Windows.RefreshRecording;
             Pc.Changed += Windows.Refresh;
@@ -440,6 +454,8 @@ public class CardPageTests
         public TaskHub Tasks { get; }
 
         public MediaHub Media { get; } = new(TimeProvider.System);
+
+        public SitesHub Sites { get; } = new();
 
         public ControlsHub Controls { get; }
 

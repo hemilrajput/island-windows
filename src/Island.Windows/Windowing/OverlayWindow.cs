@@ -171,6 +171,16 @@ public static unsafe partial class OverlayWindow
                 window.Left + box.Left, window.Top + box.Top, window.Left + box.Right, window.Top + box.Bottom);
     }
 
+    /// <summary>Whether Windows still limits the window to a shape.</summary>
+    public static bool IsClipped(nint hwnd)
+    {
+        PixelRect box;
+        return GetWindowRgnBox(hwnd, &box) != 0;
+    }
+
+    /// <summary>For tests: takes the shape away, as something outside Island might.</summary>
+    internal static void Unclip(nint hwnd) => _ = SetWindowRgn(hwnd, 0, false);
+
     private static void Check(bool success)
     {
         if (!success)

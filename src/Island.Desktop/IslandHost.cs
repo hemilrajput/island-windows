@@ -70,6 +70,7 @@ internal sealed class IslandHost : IDisposable
         _window.FilesDropped += OnFilesDropped;
         _window.Time.ReminderRequested += OnReminder;
         _window.Media.PlayerRequested += OnPlayer;
+        _window.Home.SiteRequested += OnPlayer;
         _window.Time.Grown += Grow;
         _window.Notes.Grown += Grow;
         _window.Notes.WriteRequested += OnWrite;
@@ -109,7 +110,7 @@ internal sealed class IslandHost : IDisposable
     public event Action<Surface>? NotesRequested;
 
     /// <summary>Someone wants a music website, which needs a window of its own.</summary>
-    public event Action<Surface, PlayerKind>? PlayerRequested;
+    public event Action<Surface, PlayerSite>? PlayerRequested;
 
     public event Action? TestRequested;
 
@@ -392,6 +393,7 @@ internal sealed class IslandHost : IDisposable
         _window.FilesDropped -= OnFilesDropped;
         _window.Time.ReminderRequested -= OnReminder;
         _window.Media.PlayerRequested -= OnPlayer;
+        _window.Home.SiteRequested -= OnPlayer;
         _window.Time.Grown -= Grow;
         _window.Notes.Grown -= Grow;
         _window.Notes.WriteRequested -= OnWrite;
@@ -558,7 +560,8 @@ internal sealed class IslandHost : IDisposable
     private void Clip(PixelRect shape, int dpi)
     {
         var clip = (shape, dpi, (int)_display.CornerRadius.ToPixels(dpi), _display.Compact.Touches);
-        if (_clip != clip)
+        // Windows was once seen without the shape, for a reason nobody found. Without it the empty part would be in the way.
+        if (_clip != clip || !OverlayWindow.IsClipped(Handle))
         {
             OverlayWindow.ClipToRoundedShape(Handle, shape, clip.Item3, clip.Touches);
             _clip = clip;
@@ -652,7 +655,7 @@ internal sealed class IslandHost : IDisposable
 
     private void OnWrite() => NotesRequested?.Invoke(_surface);
 
-    private void OnPlayer(PlayerKind kind) => PlayerRequested?.Invoke(_surface, kind);
+    private void OnPlayer(PlayerSite site) => PlayerRequested?.Invoke(_surface, site);
 
     private void OnMouseEnter(object sender, MouseEventArgs e) => StartHover(_hoverOpen, _view == IslandView.Compact);
 

@@ -52,6 +52,7 @@
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE765;" Content="Shortcuts" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE943;" Content="Integrations" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8D6;" Content="Music" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE774;" Content="Websites" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE720;" Content="Microphone and camera" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE722;" Content="Capture" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE80F;" Content="Home" />
@@ -296,14 +297,34 @@
                                 <StackPanel>
                                     <CheckBox x:Name="MusicPlayerBox" Content="Play YouTube Music and Spotify in Island" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnMusicPlayer" Unchecked="OnMusicPlayer" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Opens their websites in a window under the island, without your browser. Music goes on after you close the window. You stay signed in on this PC until you clear it." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Opens their websites in a window under the island, without your browser. Music goes on after you close the window. You stay signed in on this PC until you clear it under Websites." />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Websites" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <StackPanel>
+                                    <TextBlock Text="Your websites" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,2,56,4" Text="Up to six buttons on the Home page. A website opens in a window under the island, only on displays set to Show project names. It cannot use your microphone, camera or files." />
+                                    <WrapPanel>
+                                        <TextBox x:Name="SiteBox" MaxLength="2000" Width="280" MinHeight="32" VerticalContentAlignment="Center" Margin="0,4,8,4" AutomationProperties.Name="Address of a website" KeyDown="OnSiteKey" />
+                                        <Button x:Name="AddSite" Style="{DynamicResource Island.PrimaryButton}" Content="Add" MinHeight="32" Margin="0,4" AutomationProperties.Name="Add website" Click="OnAddSite" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="SiteNote" Style="{DynamicResource Island.Note}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+                                    <WrapPanel x:Name="SiteList" Margin="0,4,0,0" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
                                 <StackPanel>
                                     <local:SettingRow>
-                                        <TextBlock Text="Sign out of both and forget what they stored" TextWrapping="Wrap" />
-                                        <Button x:Name="ClearPlayer" Style="{DynamicResource Island.Button}" Content="Clear now" AutomationProperties.Name="Clear player data now" MinHeight="32" Padding="12,0" Click="OnClearPlayer" />
+                                        <TextBlock Text="Sign out of every website and music player, and forget what they stored" TextWrapping="Wrap" />
+                                        <Button x:Name="ClearPlayer" Style="{DynamicResource Island.Button}" Content="Clear now" AutomationProperties.Name="Clear website data now" MinHeight="32" Padding="12,0" Click="OnClearPlayer" />
                                     </local:SettingRow>
                                     <TextBlock x:Name="PlayerNote" Style="{DynamicResource Island.Note}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
                                 </StackPanel>

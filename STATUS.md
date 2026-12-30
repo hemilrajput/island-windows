@@ -137,7 +137,7 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Island's own code on this PC, outside the app: battery, network, processor, memory, graphics and drive space gave believable values, about 1 ms for each reading. Windows gives the temperature only to administrators here, so the drive is shown instead.
 - Real app, Release build of `f38f07d`, attached and frosted, two unsaved displays at 125% and 100%: Home opened on both, and Time, Shelf, Controls and Tasks on the first, through assistive technology. All drew correctly, the active window never changed, and no names were shown.
 - Same run, whole machine, single short samples: 0.013% CPU over 15 s with Home open on each display, 0.000% over 15 s at rest. Private memory 92 to 121 MiB, so it can pass the 120 MiB goal. After a start, Island is busy for about 35 s, up to 5.7% in one 5 s sample. The cause was not examined, nor whether earlier builds did the same.
-- One layout test, `New_pages_fit_and_every_tab_can_be_hit`, failed once and then passed in 24 further runs, alone, in its group and under load. The cause is unknown. The check now reports the page and its height.
+- One layout test, `New_pages_fit_and_every_tab_can_be_hit`, failed twice in many hundreds of runs. The second time it showed that Windows reported no shape for the window, although Island never removes one. 169 further runs under load did not repeat it, and the cause is unknown. Island now puts a missing shape back whenever it places a card, and the test says whether the shape or the reading was at fault.
 - Known limits: at 168 DIPs the sound wave does not fit beside battery, time and network. It fits from about 200. At 280 DIPs long task and event names are cut, and Home scrolls on a display with counts only.
 - Not run: the wave with real music, temperature on a PC that offers it, a PC without a battery, Narrator, 200% text, high contrast switched on in Windows, the Clipboard page in the running app, the full performance plan.
 
@@ -157,6 +157,12 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - The real window with the real websites, off the screen and silent: first content after 1.1 s and 0.4 s, `http` and local files refused, the active window unchanged, stored data deleted 0.6 s after closing.
 - Real app, Release build of `f412cf0`, attached and black: the Music page and its YouTube Music button were pressed through assistive technology. The window opened centred under the island at 125% and showed the website, and its Close button hid it. The active window never changed, so taking the keyboard after a real click is unproven. The engine used 448 MB of private memory in 7 processes, Island itself 104 MB.
 - Not run: signing in to either service (Google can refuse sign-in inside other apps), audible sound, song changes over hours, media keys, a page that crashes, 150% scaling, Narrator, lock and mirroring with the window open.
+
+## Own websites
+
+- Up to six buttons on Home, in a window apart from the music. Settings: `sites`, in a new section "Websites", which now also holds **Clear now**.
+- Tests use a made-up browser: accepted and refused addresses, look-alike letters, only displays with details, a removed site ends, the window leaves when a display starts mirroring, and the settings. Pictures were reviewed at 460 and 280 DIPs.
+- Not run: signing in to a site, a site next to playing music, 150%, Narrator.
 
 ## Shelf selection and feel
 

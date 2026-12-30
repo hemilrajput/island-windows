@@ -1,3 +1,4 @@
+using Island.Core.Media;
 using Island.Core.Presentation;
 using System.Windows;
 using System.Windows.Automation;
@@ -142,6 +143,7 @@ internal partial class SettingsWindow : Window
             CalendarBox.IsChecked = settings.Calendar;
             CalendarPanel.Visibility = settings.Calendar ? Visibility.Visible : Visibility.Collapsed;
             ShowClocks(settings.WorldClocks);
+            ShowSites(settings.Sites);
             WeatherStatus.Text = settings.Weather is { } place ? $"Weather for {place.Name}" : "Off. Search for a city to turn it on.";
             RemoveWeather.Visibility = settings.Weather is null ? Visibility.Collapsed : Visibility.Visible;
             NotesBox.IsChecked = settings.Notes;
@@ -407,7 +409,7 @@ internal partial class SettingsWindow : Window
         ClearPlayer.IsEnabled = false;
         PlayerNote.Text = "Clearing…";
         bool cleared = await ForgetPlayer();
-        PlayerNote.Text = cleared ? "Cleared. You are signed out of both." : "Some of it is still in use. Try again in a moment.";
+        PlayerNote.Text = cleared ? "Cleared. You are signed out everywhere." : "Some of it is still in use. Try again in a moment.";
         ClearPlayer.IsEnabled = true;
     }
 
@@ -588,6 +590,53 @@ internal partial class SettingsWindow : Window
         if (CityChoice.SelectedItem is ComboBoxItem { Tag: string zone })
         {
             _service.Update(s => s.WorldClocks.Count >= WorldClock.Maximum || s.WorldClocks.Contains(zone) ? s : s with { WorldClocks = [.. s.WorldClocks, zone] });
+        }
+    }
+
+    private void ShowSites(IReadOnlyList<string> addresses)
+    {
+        SiteList.Children.Clear();
+        foreach (string address in addresses)
+        {
+            string name = PlayerSite.TryOwn(address)?.Name ?? address;
+            var remove = new Button
+            {
+                Content = new TextBlock { Text = $"{name}  ✕", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 },
+                MinHeight = 32, Margin = new Thickness(0, 4, 8, 4),
+            };
+            remove.SetResourceReference(StyleProperty, "Island.Button");
+            AutomationProperties.SetName(remove, $"Remove {name}");
+            remove.Click += (_, _) => _service.Update(s => s with { Sites = [.. s.Sites.Where(a => a != address)] });
+            SiteList.Children.Add(remove);
+        }
+
+        AddSite.IsEnabled = SiteBox.IsEnabled = addresses.Count < PlayerSite.MaximumOwn;
+        SiteNote.Text = AddSite.IsEnabled ? string.Empty : "That is all six. Remove one to add another.";
+    }
+
+    private void OnSiteKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            OnAddSite(sender, e);
+        }
+    }
+
+    private void OnAddSite(object sender, RoutedEventArgs e)
+    {
+        if (PlayerSite.TryOwn(SiteBox.Text) is not { } site)
+        {
+            SiteNote.Text = "Enter an address such as example.com. Only secure websites (https) open here.";
+        }
+        else if (_service.Current.Sites.Any(a => site.Equals(PlayerSite.TryOwn(a))))
+        {
+            SiteNote.Text = "That website is already there.";
+        }
+        else
+        {
+            SiteBox.Clear();
+            _service.Update(s => s.Sites.Count >= PlayerSite.MaximumOwn ? s : s with { Sites = [.. s.Sites, site.Home.AbsoluteUri] });
         }
     }
 

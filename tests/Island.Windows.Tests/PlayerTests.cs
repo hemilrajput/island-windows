@@ -1,6 +1,8 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Media;
@@ -22,8 +24,8 @@ public class PlayerTests
     public void Music_page_offers_the_players_with_and_without_a_song(int width) => Run(() =>
     {
         using var desk = new Desk(width, styled: true, IslandShape.Attached);
-        List<(Surface On, PlayerKind Kind)> asked = [];
-        desk.Windows.PlayerRequested += (surface, kind) => asked.Add((surface, kind));
+        List<(Surface On, PlayerKind? Kind)> asked = [];
+        desk.Windows.PlayerRequested += (surface, site) => asked.Add((surface, site.Kind));
         desk.Expand(true);
         Assert.False(desk.Open.MusicButton.IsVisible);
 
@@ -122,8 +124,8 @@ public class PlayerTests
     {
         List<Browser> made = [];
         PlayerWindow window = Make(made);
-        List<PlayerKind> asked = [];
-        window.SiteRequested += asked.Add;
+        List<PlayerKind?> asked = [];
+        window.SiteRequested += site => asked.Add(site.Kind);
         window.Open(PlayerSite.Of(PlayerKind.YouTubeMusic), Away);
         Button[] tabs = [.. window.Sites.Children.OfType<Button>()];
         Assert.Equal(["Selected", string.Empty], tabs.Select(AutomationProperties.GetItemStatus));
@@ -168,6 +170,118 @@ public class PlayerTests
         Assert.Equal("The player stopped.", window.Message.Text);
         Assert.True(window.RetryButton.IsVisible && window.MessagePanel.IsVisible && made[1].Disposed);
         window.End();
+    });
+
+    [Theory]
+    [InlineData(1920)]
+    [InlineData(296)]
+    public void Own_sites_are_on_the_overview_of_a_display_with_details_only(int width) => Run(() =>
+    {
+        using var desk = new Desk(width, styled: true, IslandShape.Attached);
+        desk.Pc.Apply(true);
+        List<PlayerSite> asked = [];
+        desk.Windows.PlayerRequested += (surface, site) =>
+        {
+            Assert.Equal(desk.Details.Surface, surface);
+            asked.Add(site);
+        };
+        desk.Expand(true);
+        Assert.False(desk.Open.Home.SitesRow.IsVisible);
+        desk.Sites.Apply(["https://one.example/", "https://two.example/a-long-path/that/goes/on", "https://three.example/", "https://four.example/", "https://five.example/", "https://six.example/"]);
+        Settle(desk);
+        Fits(desk.Details);
+        Button[] buttons = [.. desk.Open.Home.SitesRow.Children.OfType<Button>()];
+        Assert.Equal("Open two.example/a-long-path/that/goes/on", AutomationProperties.GetName(buttons[1]));
+        Assert.All(buttons, b => Assert.True(b.ActualWidth >= 32 && b.ActualHeight >= 32, $"{b.ActualWidth} x {b.ActualHeight}"));
+        Array.ForEach(buttons, Click);
+        Assert.Equal(desk.Sites.Sites, asked);
+        Assert.False(desk.Closed.Home.SitesRow.IsVisible);
+        Assert.Empty(desk.Closed.Home.SitesRow.Children);
+
+        desk.Windows.Refresh();
+        Assert.Same(buttons[0], desk.Open.Home.SitesRow.Children[0]); // Keeps the keyboard's place.
+        Click(desk.Open.TasksButton);
+        Assert.Empty(desk.Open.Home.SitesRow.Children);
+    });
+
+    [Fact]
+    public void Site_that_was_removed_ends_and_the_others_stay() => Run(() =>
+    {
+        PlayerSite one = PlayerSite.TryOwn("one.example")!, two = PlayerSite.TryOwn("two.example")!;
+        List<Browser> made = [];
+        PlayerWindow window = Make(made);
+        window.Offer([one, two]);
+        Assert.Equal(("Island websites", "Close"), (window.Title, AutomationProperties.GetName(window.CloseButton)));
+        window.Open(two, Away);
+        window.Offer([two]);
+        Assert.False(made[0].Disposed);
+        Assert.Equal("Selected", AutomationProperties.GetItemStatus(Assert.Single(window.Sites.Children.OfType<Button>())));
+        window.Offer([one]);
+        Assert.True(made[0].Disposed);
+        Assert.False(window.IsVisible || window.IsWaitingToRelease);
+        window.End();
+    });
+
+    [Fact]
+    public void Door_opens_only_where_there_is_room_and_closes_when_the_display_changes() => Run(() =>
+    {
+        List<Browser> made = [];
+        PlayerWindow? window = null;
+        PixelRect? room = null;
+        var door = new WebDoor(() => window = Make(made), (_, _) => room);
+        var area = new PixelRect(0, 0, 1000, 800);
+        var screen = new Surface(new SurfaceId(Guid.NewGuid()), null, area, area, 96, true, false, false, new DisplayIdentity("f", "m"));
+        PlayerSite music = PlayerSite.Of(PlayerKind.YouTubeMusic);
+        door.Open(screen, music);
+        Assert.Null(window);
+
+        room = Away;
+        door.Open(screen, music);
+        door.Check(new Topology(1, [screen]));
+        Assert.True(window!.IsVisible);
+        door.Check(new Topology(2, [screen with { IsClone = true }]));
+        Assert.False(window.IsVisible);
+        Assert.True(window.IsLoadedInMemory);
+        door.End();
+        Assert.True(made[0].Disposed);
+    });
+
+    [Fact]
+    public void Settings_add_and_remove_own_sites() => Run(() =>
+    {
+        string folder = Directory.CreateTempSubdirectory("IslandTests-").FullName;
+        try
+        {
+            using var service = new SettingsService(new SettingsStore(folder), Dispatcher.CurrentDispatcher);
+            var window = new SettingsWindow(service);
+            service.Changed += () => window.Update(new Topology(1, []), null);
+            Add("not a site");
+            Assert.StartsWith("Enter an address", window.SiteNote.Text);
+            Add("example.com");
+            Assert.Equal(string.Empty, window.SiteBox.Text);
+            Add("https://example.com/");
+            Assert.Equal("That website is already there.", window.SiteNote.Text);
+            foreach (string site in (string[])["a.example", "b.example", "c.example", "d.example", "e.example"])
+            {
+                Add(site);
+            }
+
+            Assert.Equal((6, false), (service.Current.Sites.Count, window.AddSite.IsEnabled));
+            window.SiteList.Children[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("https://a.example/", service.Current.Sites[0]);
+            Assert.True(window.AddSite.IsEnabled);
+            window.Close();
+
+            void Add(string text)
+            {
+                window.SiteBox.Text = text;
+                window.AddSite.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     });
 
     private static PlayerWindow Make(List<Browser> made) => new(() =>

@@ -25,7 +25,7 @@ The strip starts at 168 × 36 DIPs with 6 DIP corners, 8 DIPs down and 160 DIPs 
 |---|---|---|
 | Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. At rest it shows the battery, time and network. It is 48 DIPs wider while something goes on: a task, something due, a timer, music, or the microphone and camera signs. |
 | Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
-| Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Home, Tasks, Music, Time, Shelf, Clipboard or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
+| Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Home, Tasks, Music, Time, Notes, Shelf, Clipboard or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
 | Task window | 560 × 440 preferred, 480 × 308 protected | Centre within the work area. Wrap counters and filters on narrow screens. One session display number, one unread chip. Escape closes the focused board. Leaving the window keeps it open. |
 | Settings | 880 × 660 preferred | Resizable conventional window, constrained to the chosen work area. |
 | Tray menu | Native menu | Tasks, Settings, Identify displays, Hide all / Show islands, Refresh displays, Exit. |
@@ -93,6 +93,7 @@ On by default, because it holds nothing personal of its own. It can be switched 
 - **Top row.** Time, date, battery and network. A PC without a battery leaves it out. The network's name is never read.
 - **Tiles.** Tasks, what comes next and a 25-minute focus timer. Each opens its page, and the timer starts with one click. A tile appears only when its feature is on.
 - **Weather.** Only after the user picks a city in Settings. One row with the sky, the temperature, today's range and, at 420 DIPs or wider, the next three days. The row keeps its height while it loads or when the service does not answer. Every display shows it, but only one with details names the city. Degrees follow the Windows region. The sky is drawn by Island, because the icon font of Windows has a sun, a moon and one cloud.
+- **Websites.** Up to six buttons, each a letter and one word, or only the letter on a narrow card. The tooltip has the address. A site opens in a window under the island, apart from the music, and closes like the player: 15 quiet minutes later it ends. Only on displays with details.
 - **Rings.** Processor, memory, graphics, and temperature on a PC that lets apps read it. Other PCs show how full the system drive is. They are measured every two seconds, and only while a Home page can be seen.
 - **Drop zone.** Shows what is on the shelf and opens it. Files can be dropped anywhere on the island.
 - With counts only, tasks and reminders become numbers, and one line at the bottom says that names are hidden and leads to the setting. It does not replace the page.
@@ -199,7 +200,7 @@ Off until turned on in Settings. Each has its own shortcut and a tile on the Con
 
 ## Settings experience
 
-One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Capture, Home, Quick controls, Time, Weather, Notes, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
+One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Websites, Microphone and camera, Capture, Home, Quick controls, Time, Weather, Notes, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
 
 - **Displays** shows the arrangement scaled from virtual desktop coordinates. Translate by the minimum X and Y for the diagram only. Preserve aspect ratio, primary indicator and negative offsets. Show each display’s resolution and scaling.
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.

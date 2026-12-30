@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Island.Core.Displays;
 using Island.Core.Geometry;
+using Island.Core.Media;
 using Island.Core.Time;
 using Island.Core.Weather;
 
@@ -123,6 +124,17 @@ public static class SettingsJson
                 w.WriteEndArray();
             }
 
+            if (settings.Sites.Count > 0)
+            {
+                w.WriteStartArray("sites"); // As above.
+                foreach (string site in settings.Sites)
+                {
+                    w.WriteStringValue(site);
+                }
+
+                w.WriteEndArray();
+            }
+
             w.WriteNumber("hoverOpenMs", settings.HoverOpenMs);
             w.WriteNumber("hoverCloseMs", settings.HoverCloseMs);
 
@@ -217,6 +229,7 @@ public static class SettingsJson
             CornerRadiusDip = o.Int("cornerRadiusDip", 0, IslandSettings.RoundestCorner) ?? d.CornerRadiusDip,
             Weather = o.Object("weather") is { } w ? ReadWeather(w) : null,
             WorldClocks = ReadWorldClocks(o.Take("worldClocks")),
+            Sites = ReadSites(o.Take("sites")),
             HoverOpenMs = o.Int("hoverOpenMs", 100, 1500) ?? d.HoverOpenMs,
             HoverCloseMs = o.Int("hoverCloseMs", 100, 2000) ?? d.HoverCloseMs,
             Shortcuts = o.Object("shortcuts") is { } s ? ReadShortcuts(s) : d.Shortcuts,
@@ -280,6 +293,20 @@ public static class SettingsJson
         return zones is not null && zones.Distinct(StringComparer.Ordinal).Count() == zones.Length
             && zones.All(z => SettingsEditor.IsPrintable(z, WorldClock.MaximumId))
                 ? zones : throw new SettingsFormatException("worldClocks must be an array of at most 4 distinct time zones.");
+    }
+
+    private static string[] ReadSites(JsonElement? value)
+    {
+        if (value is not { } array)
+        {
+            return [];
+        }
+
+        PlayerSite?[]? sites = array.ValueKind == JsonValueKind.Array && array.GetArrayLength() <= PlayerSite.MaximumOwn
+            ? [.. array.EnumerateArray().Select(s => s.ValueKind == JsonValueKind.String ? PlayerSite.TryOwn(s.GetString()) : null)] : null;
+        return sites is not null && !sites.Contains(null) && sites.Distinct().Count() == sites.Length
+            ? [.. sites.Select(s => s!.Home.AbsoluteUri)]
+            : throw new SettingsFormatException("sites must be an array of at most 6 distinct https addresses.");
     }
 
     private static DisplayDefaults ReadDefaults(ObjectReader o)

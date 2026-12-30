@@ -37,6 +37,8 @@
                 </StackPanel>
             </DockPanel>
         </Border>
+        <!-- One row for the most that can be added. Fewer keep the same size. -->
+        <UniformGrid x:Name="SitesRow" Rows="1" Columns="6" Margin="-3,8,-3,0" />
         <Grid x:Name="PcRow" Margin="0,14,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />

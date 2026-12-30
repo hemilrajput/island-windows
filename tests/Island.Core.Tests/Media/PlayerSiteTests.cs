@@ -55,7 +55,7 @@ public class PlayerSiteTests
                 PanelSpec compact = PanelSpec.Compact with { Anchor = anchor, Attached = attached };
                 var display = new EffectiveDisplay(true, compact, PrivacyReason.None, FullscreenMode.Hide);
                 PixelRect island = PlacementPolicy.CalculateBounds(work, dpi, compact)!.Value;
-                foreach (PlayerSite site in PlayerSite.All)
+                foreach (PlayerSite site in PlayerSite.All.Append(PlayerSite.TryOwn("example.com")!))
                 {
                     PixelRect window = display.Beside(work, dpi, site.Width, site.Height)!.Value;
                     Assert.True(window.Left >= work.Left && window.Right <= work.Right && window.Top >= work.Top && window.Bottom <= work.Bottom);
@@ -74,6 +74,62 @@ public class PlayerSiteTests
         var display = new EffectiveDisplay(true, PanelSpec.Compact, PrivacyReason.None, FullscreenMode.Hide);
         Assert.Equal(new PixelRect(400, 52, 880, 592), display.Beside(new PixelRect(0, 0, 1280, 600), 96, new Dip(480), new Dip(640)));
         Assert.Null(display.Beside(new PixelRect(0, 0, 80, 40), 96, new Dip(480), new Dip(640)));
+    }
+
+    [Theory]
+    [InlineData("example.com", "example.com", "https://example.com/")]
+    [InlineData("  www.Example.com/Notes/?key=secret#top ", "example.com/Notes", "https://www.example.com/Notes/?key=secret#top")]
+    [InlineData("https://example.com:443", "example.com", "https://example.com/")]
+    [InlineData("ex\u0430mple.com", "xn--exmple-4nf.com", "https://xn--exmple-4nf.com/")] // A Cyrillic letter.
+    public void Typed_address_becomes_a_site_with_a_plain_name(string typed, string name, string address)
+    {
+        PlayerSite site = PlayerSite.TryOwn(typed)!;
+        Assert.Equal((null, name, address), (site.Kind, site.Name, site.Home.AbsoluteUri));
+        Assert.Null(site.Elsewhere(new Uri(site.Home, "/another")));
+        Assert.Null(site.Elsewhere(new Uri("https://www." + site.Home.IdnHost.Replace("www.", "") + "/")));
+        Assert.Equal("login.example.org", site.Elsewhere(new Uri("https://login.example.org/")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    [InlineData("notes")]
+    [InlineData("two words.com")]
+    [InlineData("http://example.com")]
+    [InlineData("file:///c:/windows")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://user:pass@example.com")]
+    [InlineData("example.com:8443")]
+    [InlineData("192.168.0.1")]
+    [InlineData("https://[::1]/")]
+    [InlineData("example.com\nx")]
+    public void Address_that_would_not_be_safe_is_refused(string? typed) => Assert.Null(PlayerSite.TryOwn(typed));
+
+    [Theory]
+    [InlineData("mail.example.com", "mail")]
+    [InlineData("www.example.co.uk/a", "example")]
+    [InlineData("app.example.com", "example")]
+    [InlineData("app.com", "app")]
+    [InlineData("my.com", "my")]
+    public void Small_button_has_one_word(string typed, string expected) => Assert.Equal(expected, PlayerSite.TryOwn(typed)!.Short);
+
+    [Fact]
+    public void Long_addresses_have_a_limit_and_a_short_name()
+    {
+        Assert.Equal(60, PlayerSite.TryOwn($"example.com/{new string('a', 500)}")!.Name.Length);
+        Assert.Null(PlayerSite.TryOwn($"example.com/{new string('a', 2_000)}"));
+    }
+
+    [Fact]
+    public void Own_sites_survive_the_file_and_bad_ones_are_refused()
+    {
+        Assert.DoesNotContain("sites", System.Text.Encoding.UTF8.GetString(SettingsJson.Write(IslandSettings.Default)));
+        string[] sites = ["https://example.com/", "https://example.org/a?b#c"];
+        Assert.Equal(sites, SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { Sites = sites })).Settings!.Sites);
+        foreach (string bad in (string[])["\"a.com\"", "[1]", "[\"http://a.com\"]", "[\"a.com\",\"https://a.com/\"]", "[\"a.com\",\"b.com\",\"c.com\",\"d.com\",\"e.com\",\"f.com\",\"g.com\"]"])
+        {
+            Assert.Equal(SettingsReadStatus.Invalid, SettingsJson.Read(System.Text.Encoding.UTF8.GetBytes($$"""{"schemaVersion":1,"sites":{{bad}}}""")).Status);
+        }
     }
 
     [Fact]

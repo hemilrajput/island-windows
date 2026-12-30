@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using Island.Core.Geometry;
+using Island.Core.Media;
 using Island.Core.Pc;
 using Island.Core.Presentation;
 using Island.Core.Settings;
@@ -22,6 +23,7 @@ internal partial class HomeView : UserControl
 
     private readonly Ticker _clock, _digits;
     private IslandFeeds? _feeds;
+    private IReadOnlyList<PlayerSite> _sites = [];
     private bool _details, _narrow;
 
     public HomeView()
@@ -40,6 +42,8 @@ internal partial class HomeView : UserControl
     public event Action<CardPage>? PageRequested;
 
     public event Action? SettingsRequested;
+
+    public event Action<PlayerSite>? SiteRequested;
 
     internal bool HasTimer => _clock.IsRunning || _digits.IsRunning;
 
@@ -63,6 +67,7 @@ internal partial class HomeView : UserControl
         ShowLoad();
         ShowShelf(offers.Shelf, feeds.Shelf.Shelf.Items.Count);
         ShowWeather();
+        ShowSites(_details ? feeds.Sites?.Sites ?? [] : []);
         PrivacyRow.Visibility = Show(!_details);
         PrivacyButton.Content = reason == PrivacyReason.Unsaved ? "Set up" : "Settings";
         AutomationProperties.SetName(PrivacyButton, PrivacyText.Action(reason));
@@ -89,6 +94,7 @@ internal partial class HomeView : UserControl
         AutomationProperties.SetName(TasksTile, string.Empty);
         AutomationProperties.SetName(NextTile, string.Empty);
         AutomationProperties.SetName(WeatherRow, string.Empty);
+        ShowSites([]);
         _clock.Restart();
         _digits.Restart();
     }
@@ -99,6 +105,7 @@ internal partial class HomeView : UserControl
         _narrow = narrow;
         ShowTimer();
         WeatherDays.Visibility = Show(!narrow);
+        ShowSites(_sites);
         bool alone = narrow || DropZone.Visibility != Visibility.Visible;
         Grid.SetColumnSpan(Stats, alone ? 2 : 1);
         Stats.Columns = alone && !narrow ? 4 : 2;
@@ -258,6 +265,38 @@ internal partial class HomeView : UserControl
             column.Children.Add(new WeatherMark { Sky = WeatherText.SkyOf(day.Code), Width = 16, Height = 16, Margin = new Thickness(0, 1, 0, 0) });
             column.Children.Add(new TextBlock { Text = high, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
             WeatherDays.Children.Add(column);
+        }
+    }
+
+    /// <summary>A letter stands for each site, because asking a site for its picture would tell it about Island before anyone opens it.</summary>
+    private void ShowSites(IReadOnlyList<PlayerSite> sites)
+    {
+        SitesRow.Visibility = Show(sites.Count > 0);
+        if (sites.SequenceEqual(_sites) && SitesRow.Children.Count == sites.Count && Equals(SitesRow.Tag, _narrow))
+        {
+            return; // Buttons that stay keep the keyboard's place.
+        }
+
+        (_sites, SitesRow.Tag) = (sites, _narrow);
+        SitesRow.Children.Clear();
+        foreach (PlayerSite site in sites)
+        {
+            var mark = new TextBlock { Text = site.Short[..1].ToUpperInvariant(), FontSize = 16, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            mark.SetResourceReference(ForegroundProperty, "Island.Active");
+            var face = new StackPanel();
+            face.Children.Add(mark);
+            if (!_narrow)
+            {
+                var name = new TextBlock { Text = site.Short, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                name.SetResourceReference(ForegroundProperty, "Island.Secondary");
+                face.Children.Add(name);
+            }
+
+            var button = new Button { Content = face, Height = _narrow ? 38 : 48, MinHeight = 38, Padding = new Thickness(4, 0, 4, 1), Margin = new Thickness(3, 0, 3, 0), ToolTip = site.Name };
+            button.SetResourceReference(StyleProperty, "Island.RowButton");
+            AutomationProperties.SetName(button, $"Open {site.Name}");
+            button.Click += (_, _) => SiteRequested?.Invoke(site);
+            SitesRow.Children.Add(button);
         }
     }
 

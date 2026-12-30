@@ -12,7 +12,7 @@ using Island.Windows.Windowing;
 namespace Island.Desktop;
 
 /// <summary>
-/// The music websites, in a window under the island. Closing it only hides it, so the music goes on. An ordinary window,
+/// Websites in a window under the island. Music has one, and the sites the user chose have another. Closing it only hides it, so the music goes on. An ordinary window,
 /// because the island itself never takes the keyboard and cannot hold a web page.
 /// </summary>
 internal partial class PlayerWindow : Window
@@ -31,16 +31,37 @@ internal partial class PlayerWindow : Window
         _create = create;
         InitializeComponent();
         _quiet.Tick += (_, _) => Release();
-        foreach (PlayerSite site in PlayerSite.All)
-        {
-            var tab = new Button { Content = site.Name, Tag = site, Margin = new Thickness(0, 0, 4, 0) };
-            tab.Click += (_, _) => SiteRequested?.Invoke(site.Kind);
-            Sites.Children.Add(tab);
-        }
+        Offer(PlayerSite.All);
     }
 
-    /// <summary>The other player was chosen. It can need another size, which the owner decides.</summary>
-    public event Action<PlayerKind>? SiteRequested;
+    /// <summary>Puts these sites in the bar. An open one that is no longer among them ends.</summary>
+    public void Offer(IReadOnlyList<PlayerSite> sites)
+    {
+        if (_site is { } open && !sites.Contains(open))
+        {
+            Conceal();
+            Release();
+        }
+
+        bool music = sites.All(s => s.Kind is not null);
+        Title = music ? "Island music" : "Island websites";
+        CloseButton.ToolTip = music ? "Close. Music keeps playing" : "Close";
+        AutomationProperties.SetName(CloseButton, (string)CloseButton.ToolTip);
+        Sites.Children.Clear();
+        foreach (PlayerSite site in sites)
+        {
+            var tab = new Button { Tag = site, Margin = new Thickness(0, 0, 4, 0), ToolTip = music ? null : site.Name };
+            tab.Content = new TextBlock { Text = site.Name, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 100 };
+            AutomationProperties.SetName(tab, site.Name);
+            tab.Click += (_, _) => SiteRequested?.Invoke(site);
+            Sites.Children.Add(tab);
+        }
+
+        Mark();
+    }
+
+    /// <summary>Another site was chosen. It can need another size, which the owner decides.</summary>
+    public event Action<PlayerSite>? SiteRequested;
 
     /// <summary>Tests leave the keyboard where it is.</summary>
     internal bool TakesFocus { get; init; } = true;
@@ -157,13 +178,7 @@ internal partial class PlayerWindow : Window
     private async void Load(PlayerSite site)
     {
         _site = site;
-        foreach (Button tab in Sites.Children)
-        {
-            bool open = Equals(tab.Tag, site);
-            tab.SetResourceReference(StyleProperty, open ? "Island.SmallButton" : "Island.SmallQuietButton");
-            AutomationProperties.SetItemStatus(tab, open ? "Selected" : string.Empty);
-        }
-
+        Mark();
         HostText.Text = string.Empty;
         Say($"Opening {site.Name}…");
         IPlayerBrowser browser = _browser ?? Create();
@@ -178,6 +193,16 @@ internal partial class PlayerWindow : Window
             {
                 Fail($"{site.Name} could not open. Island needs Microsoft Edge WebView2, which is part of Windows 11.");
             }
+        }
+    }
+
+    private void Mark()
+    {
+        foreach (Button tab in Sites.Children)
+        {
+            bool open = Equals(tab.Tag, _site);
+            tab.SetResourceReference(StyleProperty, open ? "Island.SmallButton" : "Island.SmallQuietButton");
+            AutomationProperties.SetItemStatus(tab, open ? "Selected" : string.Empty);
         }
     }
 
@@ -202,7 +227,7 @@ internal partial class PlayerWindow : Window
         {
             if (_browser == browser)
             {
-                Fail("The player stopped.");
+                Fail(_site?.Kind is null ? "The website stopped." : "The player stopped.");
             }
         };
         Page.Children.Add(browser.View);
