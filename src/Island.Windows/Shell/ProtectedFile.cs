@@ -8,10 +8,8 @@ public enum ProtectedFileState { Missing, Read, Unreadable }
 /// A small file only this Windows account can read. Another account, or a copy on another PC, gets nothing.
 /// It does not protect against programs this user runs.
 /// </summary>
-public sealed unsafe partial class ProtectedFile(string path)
+public sealed unsafe partial class ProtectedFile(string path, int maximumBytes = 1024 * 1024)
 {
-    public const int MaximumBytes = 1024 * 1024;
-
     private const uint NoPrompt = 1;
 
     public ProtectedFileState TryRead(out byte[] content)
@@ -25,7 +23,7 @@ public sealed unsafe partial class ProtectedFile(string path)
                 return ProtectedFileState.Missing;
             }
 
-            if (file.Length > MaximumBytes || Transform(File.ReadAllBytes(path), protect: false) is not { } plain)
+            if (file.Length > maximumBytes || Transform(File.ReadAllBytes(path), protect: false) is not { } plain)
             {
                 return ProtectedFileState.Unreadable;
             }
@@ -46,7 +44,7 @@ public sealed unsafe partial class ProtectedFile(string path)
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            if (Transform(content.ToArray(), protect: true) is not { } sealedBytes || sealedBytes.Length > MaximumBytes)
+            if (Transform(content.ToArray(), protect: true) is not { } sealedBytes || sealedBytes.Length > maximumBytes)
             {
                 return false;
             }

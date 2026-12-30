@@ -36,7 +36,7 @@ public sealed record Reminder(Guid Id, string Text, DateTime Start, ReminderRepe
         ArgumentNullException.ThrowIfNull(zone);
         if (Repeat == ReminderRepeat.None)
         {
-            DateTimeOffset only = At(Start, zone);
+            DateTimeOffset only = ClockTime.At(Start, zone);
             return only > handled ? only : null;
         }
 
@@ -61,24 +61,11 @@ public sealed record Reminder(Guid Id, string Text, DateTime Start, ReminderRepe
                 continue;
             }
 
-            DateTimeOffset at = At(next, zone);
+            DateTimeOffset at = ClockTime.At(next, zone);
             if (at > handled)
             {
                 return at;
             }
         }
-    }
-
-    /// <summary>A time the clocks skip moves forward by the skipped amount. A time that happens twice means the first.</summary>
-    private static DateTimeOffset At(DateTime local, TimeZoneInfo zone)
-    {
-        if (zone.IsInvalidTime(local))
-        {
-            TimeSpan before = zone.GetUtcOffset(local.AddDays(-1));
-            return new DateTimeOffset(local, before).ToOffset(zone.GetUtcOffset(local.AddDays(1)));
-        }
-
-        return new DateTimeOffset(
-            local, zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local));
     }
 }

@@ -57,7 +57,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 ### I-33 · Clipboard history (L)
 - **You see:** recent text, links, pictures and files, with pins, search and snippets.
 - **Built with:** the clipboard change event. Items marked by password managers as excluded are skipped.
-- **Privacy:** off by default, encrypted for the Windows account, expires after ten hours unless pinned, one button clears it. Needs its own section in [SECURITY.md](SECURITY.md) first.
+- **Privacy:** off by default. Unpinned items stay in memory for at most ten hours. Pinned ones are encrypted for the Windows account. One button clears it. The rules are in [SECURITY.md](SECURITY.md).
 
 ### I-34 · Timer, reminders and calendar (L)
 - **You see:** a countdown in the small island, reminders with snooze and repeats, and the next event.

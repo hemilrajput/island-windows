@@ -36,7 +36,9 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-29 Microphone | Mute button, shortcut and in-use sign implemented. The in-use sign has not been checked with a real app. |
 | I-30 Shortcuts and position | Shortcuts can be changed in Settings. Recording one by keyboard was not tried by hand. Hover delay, roundness and side position have no controls yet. |
 | I-31 Looks | Parts only. The top-edge shape is placed and stored but not drawn, and the wallpaper reader is not connected to anything. |
-| I-34 Timer, reminders and calendar | Parts only. Timer, repeats, snooze and encrypted saving are tested, but nothing in the app uses them yet. No calendar. |
+| I-32 Shelf | Parts only. The list and its rules are tested. The app has no page for it and accepts no drops yet. |
+| I-33 Clipboard history | Parts only. History, pins, expiry, encrypted saving and the reader are tested, but nothing in the app starts them yet. |
+| I-34 Timer, reminders and calendar | Parts only. Timer, repeats, snooze, encrypted saving and the .ics reader are tested, but nothing in the app uses them yet. No real calendar link has been tried. |
 | Others in M7-M11 | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
@@ -44,7 +46,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 287 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 79 passed. None skipped.
+- `Island.Core.Tests`: 373 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 95 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -97,6 +99,12 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - That run found that laptop brightness could be read only once per process. Fixed, with a regression test.
 - Package: install, upgrade, rollback and uninstall in a temporary folder. Uninstall removed only Island's own shortcut, sign-in entry and hooks, and kept the settings.
 - Known problem: clicking the island through an accessibility tool makes Island the active window. A click with a real mouse has not been checked.
+
+## Files, clipboard and time (M7)
+
+- The real clipboard reader was run in a separate Windows station with its own clipboard, never on the user's. Text, files and pictures came back whole. Content marked with any of the three exclusion marks was skipped, and text over the limit was skipped rather than cut.
+- Calendar tests use made-up answers and never reach the network.
+- Not run: a real password manager, a real calendar link, a picture copied from a browser.
 
 ## Issue #2, part 1
 

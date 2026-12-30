@@ -45,11 +45,38 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Song title, artist and artwork | Memory only, while now playing is on. Never logged or sent anywhere. Treated as untrusted text, and artwork over 8 MiB is ignored. |
 | Microphone and camera use | Memory only, while the sign is on. Island reads Windows' own usage records and the mute state. It never opens either device, records, or reads device names. App names are details. |
 | Quick controls | Read while the Controls page is open, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |
+| File shelf | Paths only, in memory, cleared on exit. Island never opens, copies, moves or deletes the files. Paths and names are details. |
+| Timer and reminders | Reminder text and times in one file, encrypted for this Windows account. The timer is memory only. Reminder text is a detail. |
+| Calendar | The .ics link in one file, encrypted for this Windows account. Events stay in memory. See below. |
+| Clipboard history | Off unless the user turns it on. See below. |
 | Diagnostic logs | Rotate at 1 MiB. Keep at most three files and remove records older than seven days. Include counters, error categories and timings only. |
 | Diagnostic export | User-initiated, local, previewable. Exclude task text, file paths, account details, raw EDIDs and sender payloads. |
 | Hook configuration | Only explicitly requested changes. Track precisely which entries the app owns so they can be removed safely. |
 
 Do not send usage data or crash dumps automatically. Keep optional debug logging redacted as well. A future user-approved secrets feature needs its own storage design. No plaintext tokens in configuration.
+
+## Clipboard history decision
+
+Copied text can hold passwords, customer data and keys, so this feature has stricter rules than the others.
+
+- Off by default, with its own switch and explanation. Turning it off forgets everything that is not pinned.
+- Content is skipped when the app that copied it marks it as excluded: `ExcludeClipboardContentFromMonitorProcessing` or `Clipboard Viewer Ignore` is present, or `CanIncludeInClipboardHistory` is zero. Blocks that contain a private key are skipped too. A password copied from an app that sets no mark is kept like any other text, and Settings says so.
+- Unpinned items live in memory only, for at most ten hours, and are gone when Island exits. Pinned items and snippets are saved in one file, encrypted for this Windows account.
+- One button clears the history. Content appears only on displays that allow details. Other displays do not offer the page.
+- Island puts an item back on the clipboard only when the user picks it. It never pastes, types or opens a link by itself.
+- Nothing is logged, sent or included in a diagnostic export.
+
+Encryption for the Windows account protects a copied or stolen file. It does not protect against other programs the same user runs.
+
+## Calendar link decision
+
+An .ics link gives anyone who has it the whole calendar, so it is treated like a password.
+
+- Off by default. This is the only feature so far that uses the network. Island contacts the link's own server and nobody else, and opens no listening port.
+- Only `https` and `webcal` links are accepted, and `webcal` is fetched over https. Redirects to plain http are refused. No cookies, stored sign-ins or account names are sent.
+- Settings shows the server name, never the full link. Errors shown or logged never contain the address.
+- Answers are limited to 8 MiB and 30 seconds. Island asks again every 30 minutes while the feature is on, and less often after failures.
+- Event notes, places, people and links are ignored. Event titles are details.
 
 ## Sign-in startup decision
 
@@ -58,6 +85,7 @@ Island can start at sign-in through one `Run` value for the current user. It is 
 ## Release review
 
 - [ ] Run the app as a normal Windows user and verify all basic monitor operations.
+- [ ] Check with a password manager that its passwords never appear in clipboard history.
 - [ ] Verify no network listener, background service or startup entry exists without a corresponding documented decision.
 - [ ] Confirm other-user, remote and wrong-session pipe tests fail closed.
 - [ ] Verify local notification hooks neither block nor approve work.
