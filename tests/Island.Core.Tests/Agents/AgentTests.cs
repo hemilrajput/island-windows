@@ -122,6 +122,17 @@ public class AgentTests
     }
 
     [Fact]
+    public void Turn_that_gains_its_key_later_stays_one_task()
+    {
+        Send(AgentEvent.Started, "s", null);
+        Send(AgentEvent.Waiting, "s", "t");
+        Send(AgentEvent.Finished, "s", "t");
+        Send(AgentEvent.Finished, "s", null);
+        Assert.Equal([TaskState.Finished], States);
+        Assert.Equal(2, _alerts); // Waiting, then finished.
+    }
+
+    [Fact]
     public void Same_turn_key_in_another_session_is_unaffected()
     {
         Send(AgentEvent.Started, "a", "t");

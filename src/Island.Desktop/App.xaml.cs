@@ -124,11 +124,10 @@ public partial class App : Application
             {
                 // Windows may already be mirroring, so withhold details until a scan confirms.
                 _windows.SetRedacted(true);
-                _taskWindow?.Refresh(PrivacyLevel.Generic);
             }
 
             Theme.Apply(Resources, _settings.Current.Theme);
-            _displays.Invalidate();
+            RescanDisplays();
         };
         _shell.LockChanged += OnLockChanged;
         _shell.MenuRequested += ShowMenu;
@@ -142,7 +141,7 @@ public partial class App : Application
             ShowSettings(); // Without a tray icon this window is the only way to exit.
         }
 
-        _displays.Invalidate();
+        RescanDisplays();
 #if DEBUG
         _demo = new DemoFeed(_tasks);
 #endif
@@ -215,6 +214,13 @@ public partial class App : Application
 
     private void UpdateOccupied() =>
         _windows!.SetOccupied(FullscreenPolicy.FindOccupied(DesktopObserver.ReadWindows(), _topology.Screens));
+
+    /// <summary>Withholds task window details at once, because a pending scan makes every display unsettled.</summary>
+    private void RescanDisplays()
+    {
+        _displays!.Invalidate();
+        UpdateTaskWindow();
+    }
 
     private void UpdateTaskWindow()
     {
@@ -349,7 +355,7 @@ public partial class App : Application
                 TogglePresentation();
                 break;
             case MenuRefresh:
-                _displays!.Invalidate();
+                RescanDisplays();
                 break;
             case MenuExit:
                 Shutdown();
@@ -407,7 +413,7 @@ public partial class App : Application
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow(_settings!);
-            _settingsWindow.RefreshRequested += () => _displays!.Invalidate();
+            _settingsWindow.RefreshRequested += () => RescanDisplays();
             _settingsWindow.HideRequested += TogglePresentation;
             _settingsWindow.IdentifyRequested += Identify;
             _settingsWindow.TestRequested += () => _tasks!.SendTest(SourceWindow.Capture(_observer!.LastForeground));

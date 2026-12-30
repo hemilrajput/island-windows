@@ -36,7 +36,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 196 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 47 passed. None skipped.
+- `Island.Core.Tests`: 197 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 47 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -49,13 +49,13 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 
 ## Issue #1 review
 
-Commit 4de516b. Each new test was also run against the old behaviour and failed there.
+Commit 4de516b, with a follow-up from a code review. Each new test in 4de516b was also run against the old behaviour and failed there. The build and both test suites pass in Release with the commands in the issue.
 
 | Item | Evidence | Still open |
 |---|---|---|
-| 1 Move or resize | Unit test. Screen capture of display 2 during 180 programmatic moves: 0 of 849 frames showed details, against 11 of 835 with the old code. | Mouse drag, keyboard snap, 150% scaling and disconnecting while open, by hand. |
+| 1 Move or resize | Unit test. Screen capture of display 2 during 180 programmatic moves: 0 of 849 frames showed details, against 11 of 835 with the old code. | Mouse drag, keyboard snap, 150% scaling and disconnecting while open, by hand. Hiding details as soon as any rescan starts was reviewed but has no automated test. |
 | 2 Partial display query | Injected paths in both orders, recovery to mirror and then extend, bounded retry. | Real Extend, Duplicate, Extend. |
-| 3 One outcome per turn | The four sequences in the issue, plus a forgotten session. | - |
+| 3 One outcome per turn | The four sequences in the issue, a forgotten session, and a turn whose ID arrives late. A real Claude Code session sent its ID on every event. | - |
 | 4 Obsolete waiting alerts | The timeline in the issue, second wait, display loss, late receipt. | - |
 | 5 Idle task lists | No timer, rows or source checks with 50 finished tasks and no open list. | - |
 | 6 Claude Code status | Off, unavailable, listening and received, through a second enablement. | - |

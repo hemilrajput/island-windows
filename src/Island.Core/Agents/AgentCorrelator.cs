@@ -92,6 +92,12 @@ public sealed class AgentCorrelator(TimeProvider clock)
             Run? run = s.Turns.GetValueOrDefault(turn)
                 ?? (signal.Turn is null && signal.Event != AgentEvent.Started && s.Turns.Count == 1
                     ? s.Turns.Values.Single() : null);
+            if (run is null && signal.Turn is not null && signal.Event != AgentEvent.Started
+                && s.Turns.Count == 1 && s.Turns.Remove(string.Empty, out run))
+            {
+                s.Turns.Add(turn, run); // The only open turn started without the identifier it has now.
+            }
+
             switch (signal.Event)
             {
                 case AgentEvent.Started when signal.Turn is null && (run is not null || s.Uncertain):
