@@ -71,6 +71,33 @@ public class PcReadingsTests
     [InlineData("#0078D4 is blue")]
     public void Anything_else_is_not_a_colour(string? text) => Assert.Null(ColorText.Read(text));
 
+    [Fact]
+    public void Network_speed_is_the_busiest_adapter_not_the_sum()
+    {
+        AdapterTotal[] before = [new("wifi", 1000, 500), new("vpn", 900, 400), new("restarted", 9000, 9000), new("gone", 1, 1)];
+        AdapterTotal[] after = [new("wifi", 5000, 1500), new("vpn", 4700, 1300), new("restarted", 10, 10), new("new", 7_000_000, 0)];
+        Assert.Equal(new NetworkRate(2000, 500), PcReadings.Network(before, after, TimeSpan.FromSeconds(2)));
+        Assert.Equal(new NetworkRate(0, 0), PcReadings.Network(before, before, TimeSpan.FromSeconds(2)));
+        Assert.Null(PcReadings.Network([], after, TimeSpan.FromSeconds(2)));
+        Assert.Null(PcReadings.Network(before, after, TimeSpan.Zero));
+    }
+
+    [Theory]
+    [InlineData(-5, "0 KB/s")]
+    [InlineData(400, "0 KB/s")]
+    [InlineData(999_400, "999 KB/s")]
+    [InlineData(999_500, "1.0 MB/s")]
+    [InlineData(9_949_000, "9.9 MB/s")]
+    [InlineData(9_950_000, "10 MB/s")]
+    [InlineData(999_400_000, "999 MB/s")]
+    [InlineData(1_250_000_000, "1.3 GB/s")]
+    [InlineData(long.MaxValue, "99.9 GB/s")]
+    public void Network_speed_keeps_its_length(long bytes, string expected)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        Assert.Equal(expected, NetworkRate.Describe(bytes));
+    }
+
     [Theory]
     [InlineData("en-US", "2:12")]
     [InlineData("de-DE", "14:12")]

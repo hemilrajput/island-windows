@@ -275,6 +275,7 @@ public class HomeTests
         Assert.True(load.Graphics is null or (>= 0 and <= 100));
         Assert.True(load.Celsius is null or (> 15 and < 120));
         Assert.True(load.Disk is null or (>= 0 and <= 100));
+        Assert.True(load.Network is null or { Down: >= 0, Up: >= 0 });
     }
 
     private static Desk WithPc(bool styled = false)

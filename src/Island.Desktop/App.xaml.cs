@@ -364,7 +364,9 @@ public partial class App : Application
 
         _microphone!.Apply(settings.Microphone);
         _sensors!.Apply(settings.SensorUse);
-        _pc!.Apply(settings.Home && (settings.Shape != IslandShape.TaskStrip || settings.DesktopWidget != WidgetCorner.None)); // The strip only counts tasks.
+        _pc!.Apply(
+            settings.Home && (settings.Shape != IslandShape.TaskStrip || settings.DesktopWidget != WidgetCorner.None), // The strip only counts tasks.
+            settings.GameStrip != WidgetCorner.None);
         _controls!.Apply(settings.QuickControls);
         _time!.Apply(settings.Reminders);
         if (!settings.Notes)
@@ -433,6 +435,7 @@ public partial class App : Application
     {
         IReadOnlyList<DesktopWindow> windows = DesktopObserver.ReadWindows();
         _windows!.Widgets.SetOthers(windows);
+        _windows.Strips.KeepOnTop();
         return _windows.SetOccupied(FullscreenPolicy.FindOccupied(windows, _topology.Screens));
     }
 
@@ -640,6 +643,10 @@ public partial class App : Application
         else if (action == ShortcutAction.Record)
         {
             RecordPointed();
+        }
+        else if (action == ShortcutAction.GameStrip)
+        {
+            _windows!.Strips.Toggle();
         }
         else if (_settings!.Current.Capture)
         {

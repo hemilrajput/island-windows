@@ -22,6 +22,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     private bool _reliable;
     private bool _excluded;
     private DesktopWidgets? _widgets;
+    private GameStrips? _strips;
 
     public int HostCount => _hosts.Count;
 
@@ -70,6 +71,8 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 
     internal DesktopWidgets Widgets => _widgets ??= CreateWidgets();
 
+    internal GameStrips Strips => _strips ??= new GameStrips(feeds.Pc);
+
     /// <summary>Reconciles windows with a snapshot whose profiles were matched against these settings.</summary>
     public void Apply(Topology topology, IslandSettings settings)
     {
@@ -116,6 +119,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 
         RefreshVisibility();
         Widgets.Apply(enabled, settings);
+        Strips.Apply(enabled, settings);
     }
 
     /// <summary>Surfaces currently covered by another application's fullscreen window.</summary>
@@ -215,6 +219,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         if (_excluded != status.IsActive)
         {
             Widgets.ExcludeFromCapture(status.IsActive);
+            Strips.ExcludeFromCapture(status.IsActive);
         }
 
         _excluded = status.IsActive;
@@ -238,6 +243,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         }
 
         Widgets.SetRedacted(redacted);
+        Strips.SetRedacted(redacted);
     }
 
     public IReadOnlyList<RoutingScreen> GetRoutingScreens() =>
@@ -269,6 +275,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     public void Dispose()
     {
         _widgets?.Dispose();
+        _strips?.Dispose();
         foreach (IslandHost host in _hosts.Values)
         {
             Release(host);
@@ -403,6 +410,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     private void RefreshVisibility()
     {
         Widgets.SetVisible(IsVisible);
+        Strips.SetVisible(IsVisible, _occupied);
         if (_expanded is not null && !IsShown(_expanded))
         {
             CollapseAll();

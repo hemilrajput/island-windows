@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using Island.Core.Pc;
 
@@ -10,7 +12,7 @@ public interface IPcSampler : IDisposable
 }
 
 /// <summary>
-/// Processor, memory, graphics and temperature, without administrator rights or a driver. Use from one thread at a
+/// Processor, memory, graphics, temperature and network speed, without administrator rights or a driver. Use from one thread at a
 /// time and away from the dispatcher. Exists only while someone looks at the numbers.
 /// </summary>
 public sealed unsafe partial class PcSampler : IPcSampler
@@ -18,12 +20,20 @@ public sealed unsafe partial class PcSampler : IPcSampler
     private const uint AsDouble = 0x200, MoreData = 0x800007D2;
     private const double Kelvin = 273.15;
 
+    /// <summary>Listing the adapters takes far longer than reading their counters.</summary>
+    private static readonly TimeSpan ListAgain = TimeSpan.FromSeconds(30);
+
     private readonly nint _query, _graphics, _zones;
     private ProcessorTimes _last;
+    private NetworkInterface[] _adapters = [];
+    private AdapterTotal[] _totals;
+    private long _listed, _read;
 
     public PcSampler()
     {
         _last = ReadTimes();
+        _totals = ReadAdapters();
+        _read = Stopwatch.GetTimestamp();
         if (PdhOpenQuery(0, 0, out _query) == 0)
         {
             _ = PdhAddEnglishCounter(_query, @"\GPU Engine(*)\Utilization Percentage", 0, out _graphics);
@@ -44,9 +54,13 @@ public sealed unsafe partial class PcSampler : IPcSampler
             _ = PdhCollectQueryData(_query);
         }
 
+        AdapterTotal[] totals = ReadAdapters();
+        long read = Stopwatch.GetTimestamp();
+        NetworkRate? network = PcReadings.Network(_totals, totals, Stopwatch.GetElapsedTime(_read, read));
+        (_totals, _read) = (totals, read);
         return new PcLoad(
             busy, (int)Math.Min(memory.Percent, 100), PcReadings.Graphics(ReadAll(_graphics)),
-            PcReadings.Temperature(ReadAll(_zones).Select(z => z.Value - Kelvin)), ReadDisk());
+            PcReadings.Temperature(ReadAll(_zones).Select(z => z.Value - Kelvin)), ReadDisk(), network);
     }
 
     public void Dispose()
@@ -54,6 +68,28 @@ public sealed unsafe partial class PcSampler : IPcSampler
         if (_query != 0)
         {
             _ = PdhCloseQuery(_query);
+        }
+    }
+
+    /// <summary>Bytes only. No address, name or destination is read.</summary>
+    private AdapterTotal[] ReadAdapters()
+    {
+        try
+        {
+            if (_listed == 0 || Stopwatch.GetElapsedTime(_listed) > ListAgain)
+            {
+                _listed = Stopwatch.GetTimestamp();
+                _adapters = [.. NetworkInterface.GetAllNetworkInterfaces().Where(a =>
+                    a.OperationalStatus == OperationalStatus.Up && a.NetworkInterfaceType != NetworkInterfaceType.Loopback)];
+            }
+
+            return [.. _adapters.Select(a => (a.Id, Bytes: a.GetIPStatistics()))
+                .Select(a => new AdapterTotal(a.Id, a.Bytes.BytesReceived, a.Bytes.BytesSent))];
+        }
+        catch (NetworkInformationException) // An adapter went away. The next reading lists them again.
+        {
+            _listed = 0;
+            return [];
         }
     }
 

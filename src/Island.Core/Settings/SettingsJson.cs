@@ -104,6 +104,11 @@ public static class SettingsJson
                 w.WriteString("desktopWidget", Name(settings.DesktopWidget)); // As above.
             }
 
+            if (settings.GameStrip != WidgetCorner.None)
+            {
+                w.WriteString("gameStrip", Name(settings.GameStrip)); // As above.
+            }
+
             if (settings.CornerRadiusDip != IslandSettings.RoundestCorner)
             {
                 w.WriteNumber("cornerRadiusDip", settings.CornerRadiusDip); // As above.
@@ -233,6 +238,7 @@ public static class SettingsJson
             Shape = o.Enum<IslandShape>("shape") ?? d.Shape,
             Surface = o.Enum<IslandSurface>("surface") ?? d.Surface,
             DesktopWidget = o.Enum<WidgetCorner>("desktopWidget") ?? d.DesktopWidget,
+            GameStrip = o.Enum<WidgetCorner>("gameStrip") ?? d.GameStrip,
             CornerRadiusDip = o.Int("cornerRadiusDip", 0, IslandSettings.RoundestCorner) ?? d.CornerRadiusDip,
             Weather = o.Object("weather") is { } w ? ReadWeather(w) : null,
             WorldClocks = ReadWorldClocks(o.Take("worldClocks")),
@@ -251,7 +257,7 @@ public static class SettingsJson
     private static readonly (string Key, ShortcutAction Action)[] FeatureShortcuts =
     [
         ("microphone", ShortcutAction.Microphone), ("screenshot", ShortcutAction.Screenshot), ("colorPicker", ShortcutAction.ColorPicker),
-        ("record", ShortcutAction.Record),
+        ("record", ShortcutAction.Record), ("gameStrip", ShortcutAction.GameStrip),
     ];
 
     private static ShortcutSettings ReadShortcuts(ObjectReader o)
@@ -265,6 +271,7 @@ public static class SettingsJson
             Screenshot = o.Chord("screenshot", defaults.Screenshot),
             ColorPicker = o.Chord("colorPicker", defaults.ColorPicker),
             Record = o.Chord("record", defaults.Record),
+            GameStrip = o.Chord("gameStrip", defaults.GameStrip),
         };
         o.RejectUnknown();
         foreach ((_, ShortcutAction action) in FeatureShortcuts)

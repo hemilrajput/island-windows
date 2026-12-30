@@ -56,6 +56,7 @@
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE720;" Content="Microphone and camera" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE722;" Content="Capture" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE80F;" Content="Home" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE7FC;" Content="Games" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE9E9;" Content="Quick controls" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE916;" Content="Time" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE706;" Content="Weather" />
@@ -414,6 +415,32 @@
                                     </local:SettingRow>
                                     <TextBlock Style="{DynamicResource Island.Note}" Margin="0,6,0,4" Text="Sits on the wallpaper of every display with an island, behind your windows. It rests while a window covers it." />
                                 </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Games" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <StackPanel>
+                                    <local:SettingRow>
+                                        <Label Content="PC load over full-screen apps" Target="{Binding ElementName=StripChoice}" />
+                                        <ComboBox x:Name="StripChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnStrip">
+                                            <ComboBoxItem Content="Off" />
+                                            <ComboBoxItem Content="Top left" />
+                                            <ComboBoxItem Content="Top right" />
+                                            <ComboBoxItem Content="Bottom left" />
+                                            <ComboBoxItem Content="Bottom right" />
+                                        </ComboBox>
+                                    </local:SettingRow>
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,6,0,4" Text="Processor, graphics, memory and network speed in one line, also over videos and slide shows. Clicks go through it. Set your game to borderless, because Windows shows nothing over exclusive full screen. Island never touches the game itself." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <local:ShortcutBox x:Name="StripShortcut" Title="Hide or show it" />
                             </Border>
                         </StackPanel>
                     </Border>

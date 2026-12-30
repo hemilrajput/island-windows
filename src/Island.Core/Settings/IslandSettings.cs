@@ -101,6 +101,7 @@ public sealed record IslandSettings
     {
         ShortcutAction.Microphone => Microphone,
         ShortcutAction.Screenshot or ShortcutAction.ColorPicker or ShortcutAction.Record => Capture,
+        ShortcutAction.GameStrip => GameStrip != WidgetCorner.None,
         _ => true,
     };
 
@@ -113,6 +114,9 @@ public sealed record IslandSettings
     /// <summary>Puts the Home page on the desktop as well.</summary>
     public WidgetCorner DesktopWidget { get; init; }
 
+    /// <summary>Shows how busy the PC is over full-screen apps.</summary>
+    public WidgetCorner GameStrip { get; init; }
+
     /// <summary>Addresses of websites on the Home page, in the order they are shown.</summary>
     public IReadOnlyList<string> Sites { get; init; } = [];
 
@@ -124,7 +128,7 @@ public sealed record IslandSettings
 }
 
 /// <summary>Values are the native registration IDs.</summary>
-public enum ShortcutAction { Tasks = 1, Presentation = 2, Microphone = 3, Screenshot = 4, ColorPicker = 5, Record = 6 }
+public enum ShortcutAction { Tasks = 1, Presentation = 2, Microphone = 3, Screenshot = 4, ColorPicker = 5, Record = 6, GameStrip = 7 }
 
 /// <summary>Null disables a binding.</summary>
 public sealed record ShortcutSettings
@@ -136,6 +140,7 @@ public sealed record ShortcutSettings
         ShortcutAction.Screenshot => Screenshot,
         ShortcutAction.ColorPicker => ColorPicker,
         ShortcutAction.Record => Record,
+        ShortcutAction.GameStrip => GameStrip,
         _ => Microphone,
     };
 
@@ -153,6 +158,7 @@ public sealed record ShortcutSettings
             ShortcutAction.Screenshot => this with { Screenshot = chord },
             ShortcutAction.ColorPicker => this with { ColorPicker = chord },
             ShortcutAction.Record => this with { Record = chord },
+            ShortcutAction.GameStrip => this with { GameStrip = chord },
             _ => this with { Microphone = chord },
         };
 
@@ -171,6 +177,9 @@ public sealed record ShortcutSettings
 
     /// <summary>Starts a recording, and stops it.</summary>
     public Chord? Record { get; init; } = new(ChordModifiers.Ctrl | ChordModifiers.Alt | ChordModifiers.Shift, 'R');
+
+    /// <summary>Hides the strip over full-screen apps, and shows it again.</summary>
+    public Chord? GameStrip { get; init; } = new(ChordModifiers.Ctrl | ChordModifiers.Alt | ChordModifiers.Shift, 'G');
 }
 
 public sealed record IntegrationSettings(bool BuildCli = false, bool Codex = false, bool ClaudeCode = false);

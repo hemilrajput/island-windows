@@ -94,6 +94,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 - **You see:** CPU, GPU, RAM, network, temperature and FPS over borderless games.
 - **Limits:** FPS needs Windows event tracing, which usually needs administrator rights or a special group (**check**). Many temperatures need a vendor library or driver. Start with CPU, GPU, RAM and network.
 - **Rule:** never inject code into a game.
+- **Built so far:** the strip with processor, graphics, memory, network speed and, where Windows offers it, temperature. No FPS. It shows over every full-screen app, not only games.
 
 ### I-40 · Stream tools (L)
 - **You see:** Twitch and YouTube chat and the OBS recording state.

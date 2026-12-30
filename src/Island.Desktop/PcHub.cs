@@ -8,7 +8,8 @@ internal sealed record PcSources(Func<IPcWatcher> Watcher, Func<IPcSampler> Samp
 
 /// <summary>
 /// Battery, network and load for every display. Windows reports the first two. The load is measured only while
-/// someone can see it, away from the dispatcher. Holds nothing while off. Dispatcher-owned.
+/// someone can see it, away from the dispatcher. The game strip needs only the load. Holds nothing while off.
+/// Dispatcher-owned.
 /// </summary>
 internal sealed class PcHub(PcSources? sources, Dispatcher dispatcher) : IDisposable
 {
@@ -18,6 +19,7 @@ internal sealed class PcHub(PcSources? sources, Dispatcher dispatcher) : IDispos
     private IPcWatcher? _watcher;
     private CancellationTokenSource? _sampling;
     private int _session;
+    private bool _measures;
 
     /// <summary>The battery or the network changed, or the feature was switched.</summary>
     public event Action? Changed;
@@ -33,10 +35,17 @@ internal sealed class PcHub(PcSources? sources, Dispatcher dispatcher) : IDispos
 
     internal bool IsSampling => _sampling is not null;
 
-    public void Apply(bool enabled)
+    public void Apply(bool enabled, bool strip = false)
     {
-        if (IsEnabled == enabled || sources is null)
+        if (sources is null)
         {
+            return;
+        }
+
+        _measures = enabled || strip;
+        if (IsEnabled == enabled)
+        {
+            Follow();
             return;
         }
 
@@ -48,7 +57,7 @@ internal sealed class PcHub(PcSources? sources, Dispatcher dispatcher) : IDispos
         }
         else
         {
-            Dispose();
+            StopWatching();
             Status = PcStatus.Unknown;
         }
 
@@ -67,15 +76,21 @@ internal sealed class PcHub(PcSources? sources, Dispatcher dispatcher) : IDispos
 
     public void Dispose()
     {
+        _measures = false;
+        StopWatching();
+        Follow();
+    }
+
+    private void StopWatching()
+    {
         _session++;
         _watcher?.Dispose();
         _watcher = null;
-        Follow();
     }
 
     private void Follow()
     {
-        bool wanted = IsEnabled && _viewers.Count > 0;
+        bool wanted = _measures && _viewers.Count > 0;
         if (wanted && _sampling is null)
         {
             _sampling = new CancellationTokenSource();

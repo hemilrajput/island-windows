@@ -2,20 +2,26 @@ using Island.Core.Geometry;
 
 namespace Island.Core.Displays;
 
-/// <summary>Where the overview sits on the desktop of each display.</summary>
+/// <summary>Where the overview sits on the desktop, or the strip over a full-screen app.</summary>
 public enum WidgetCorner { None, TopLeft, TopRight, BottomLeft, BottomRight }
 
 public static class WidgetPolicy
 {
     public static readonly Dip Width = new(400);
 
-    private static readonly Dip Margin = new(24);
+    private static readonly Dip Margin = new(24), StripMargin = new(12);
 
     /// <summary>The widget's place in the work area, or null when the display is too small for it.</summary>
-    public static PixelRect? Place(PixelRect work, int dpi, WidgetCorner corner, Dip height)
+    public static PixelRect? Place(PixelRect work, int dpi, WidgetCorner corner, Dip height) =>
+        Place(work, corner, Width.ToPixels(dpi), height.ToPixels(dpi), Margin.ToPixels(dpi));
+
+    /// <summary>The place of the game strip on a whole display, because a full-screen app also covers the taskbar.</summary>
+    public static PixelRect? PlaceStrip(PixelRect screen, int dpi, WidgetCorner corner, Dip width, Dip height) =>
+        Place(screen, corner, width.ToPixels(dpi), height.ToPixels(dpi), StripMargin.ToPixels(dpi));
+
+    private static PixelRect? Place(PixelRect work, WidgetCorner corner, long width, long tall, long margin)
     {
-        long width = Width.ToPixels(dpi), tall = height.ToPixels(dpi), margin = Margin.ToPixels(dpi);
-        if (corner == WidgetCorner.None || tall <= 0 || width + (2 * margin) > work.Width || tall + (2 * margin) > work.Height)
+        if (corner == WidgetCorner.None || width <= 0 || tall <= 0 || width + (2 * margin) > work.Width || tall + (2 * margin) > work.Height)
         {
             return null;
         }

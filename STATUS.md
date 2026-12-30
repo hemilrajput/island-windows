@@ -54,6 +54,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been checked on a real screen, by mouse or by shortcut. Recording is implemented with a sign on every island, tiles, a shortcut and a tray entry. No real display has been recorded yet. |
 | I-36 Widgets | Part built: the Home page and the resting island with clock, battery, network and PC load. Weather, world clocks, to-do, notes and the desktop widget are built. Device batteries are not. |
 | I-38 Lyrics and web drawer | Part built: YouTube Music and Spotify in a window of Island's own, and synced lyrics. Other sites are not built. |
+| I-39 Game strip | Part built: processor, graphics, memory, temperature where offered, and network speed over full-screen apps. No frame rate, and not tried with a real game. |
 | I-43 Agent sessions | Part built: timelines and totals of time. Usage is not built, and replies or stopping a session need a new security decision. |
 | Others in M7-M11 | Not started. |
 
@@ -166,6 +167,12 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Tests: where songs may be named for every kind of display, that nothing else is named with them, the volume alone being opened and let go, the black notch taking the cover's colours and giving them back under a light theme, square tiles and full rows, and the card taking a new height when a song starts. Pictures were reviewed in black at 460 and 280 DIPs.
 - Real app, Release build, attached and black, 125%, on a display that hides names, with a silent made-up song in Windows' media controls: the card opened on Music with title, artist, cover, its colours, the time and the volume, and paused the song. The small island named it 0.4 s after it started, five times out of five. One earlier try missed it. That was the first start of a freshly built test program, which is the likely reason. YouTube Music opened from the page and listed songs without an account.
 - Not run: the volume slider on real sound, 150%, Narrator, a song played in Island's own player by the user.
+
+## Game strip
+
+- One line of numbers in a corner over any full-screen app. Off by default. Settings: `gameStrip`, `shortcuts.gameStrip`. An ordinary window that passes clicks through. Nothing is loaded into a game.
+- Tests: only over a covered display, lock, Hide all, a pending display change, mirrored displays, the shortcut, working without Home, no measuring while hidden, the same width for all numbers, clicks reaching the window below, and the speed of the busiest adapter instead of a sum.
+- One reading takes 1.4 ms on this PC, 7.8 ms before the list of network adapters was kept for 30 s. That is 0.016% of the whole machine at one reading every two seconds. The cost of drawing over a game was not measured.
 
 ## Agent timelines
 

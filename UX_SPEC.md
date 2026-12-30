@@ -97,6 +97,14 @@ On by default, because it holds nothing personal of its own. It can be switched 
 - **Rings.** Four more squares: processor, memory, graphics, and temperature on a PC that lets apps read it. Other PCs show how full the system drive is. They are measured every two seconds, and only while a Home page can be seen, in the card or on the desktop.
 - **Drop zone.** The shelf tile, with a dashed edge. Shows what is on the shelf and opens it. Files can be dropped anywhere on the island.
 - **On the desktop.** Off until a corner is chosen in Settings. The same page, 400 DIPs wide and 24 from the edges, on the wallpaper of every display with an island and behind all other windows. It has no drop zone, because files dropped there belong to the desktop. Its buttons open the island's card. While one window covers it, it measures nothing and its clock rests. Session lock, Hide all, a removed display and the privacy of each display apply as they do to the island. Screenshots and recordings by Island leave it out.
+
+### Game strip
+
+- Off until a corner is chosen in Settings. One line with processor, graphics, memory, temperature where Windows offers it, and network speed, 12 DIPs from that corner of a display that a full-screen app covers. It also shows over videos and slide shows, because Island cannot tell a game from them.
+- `Ctrl+Alt+Shift+G` hides it everywhere and shows it again. That choice lasts until Island ends or another corner is chosen.
+- Clicks go through it and it never takes the keyboard. Every number has a fixed width, so nothing moves. The background is black at 84% in every theme.
+- It measures every two seconds, and only while it is shown. Session lock, Hide all and a pending display change take it away, and a mirrored display never has one.
+- It is an ordinary window. Island loads nothing into a game, so exclusive full screen hides it and there is no frame rate. Windows gives frame rates only to administrators or a special group.
 - With counts only, tasks and reminders become numbers, and one line at the bottom says that names are hidden and leads to the setting. It does not replace the page.
 - Frames per second are left out, because reading them from other programs needs administrator rights.
 

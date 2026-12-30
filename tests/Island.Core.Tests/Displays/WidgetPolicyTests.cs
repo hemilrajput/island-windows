@@ -22,6 +22,19 @@ public class WidgetPolicyTests
         Assert.Equal((400 * dpi / 96, 300 * dpi / 96), (place.Width, place.Height));
     }
 
+    [Theory]
+    [InlineData(WidgetCorner.TopLeft, 96, -1908, 52)]
+    [InlineData(WidgetCorner.TopRight, 96, -412, 52)]
+    [InlineData(WidgetCorner.BottomLeft, 144, -1902, 1017)]
+    [InlineData(WidgetCorner.BottomRight, 144, -618, 1017)]
+    public void Game_strip_sits_close_to_the_corner_of_the_whole_display(WidgetCorner corner, int dpi, int left, int top)
+    {
+        PixelRect place = WidgetPolicy.PlaceStrip(Work, dpi, corner, new Dip(400), new Dip(30))!.Value;
+        Assert.Equal((left, top), (place.Left, place.Top));
+        Assert.Equal((400 * dpi / 96, 30 * dpi / 96), (place.Width, place.Height));
+        Assert.Null(WidgetPolicy.PlaceStrip(new PixelRect(0, 0, 423, 900), 96, corner, new Dip(400), new Dip(30)));
+    }
+
     [Fact]
     public void Display_without_room_gets_none()
     {
@@ -48,5 +61,20 @@ public class WidgetPolicyTests
         Assert.Contains("\"bottomRight\"", Encoding.UTF8.GetString(file));
         Assert.Equal(WidgetCorner.BottomRight, SettingsJson.Read(file).Settings!.DesktopWidget);
         Assert.Equal(SettingsReadStatus.Invalid, SettingsJson.Read("""{"schemaVersion":1,"desktopWidget":"middle"}"""u8.ToArray()).Status);
+    }
+
+    [Fact]
+    public void Game_strip_is_off_by_default_and_its_shortcut_is_free_until_then()
+    {
+        Assert.DoesNotContain("gameStrip", Encoding.UTF8.GetString(SettingsJson.Write(IslandSettings.Default)));
+        Assert.False(IslandSettings.Default.Uses(ShortcutAction.GameStrip));
+        IslandSettings on = IslandSettings.Default with { GameStrip = WidgetCorner.TopRight };
+        Assert.True(on.Uses(ShortcutAction.GameStrip));
+        IslandSettings read = SettingsJson.Read(SettingsJson.Write(on)).Settings!;
+        Assert.Equal((WidgetCorner.TopRight, "Ctrl+Alt+Shift+G"), (read.GameStrip, read.Shortcuts.GameStrip!.ToString()));
+        IslandSettings none = on with { Shortcuts = on.Shortcuts.With(ShortcutAction.GameStrip, null) };
+        Assert.Null(SettingsJson.Read(SettingsJson.Write(none)).Settings!.Shortcuts.GameStrip);
+        ShortcutSettings older = SettingsJson.Read("""{"schemaVersion":1,"shortcuts":{"tasks":"Ctrl+Alt+Shift+G"}}"""u8.ToArray()).Settings!.Shortcuts;
+        Assert.Equal(("Ctrl+Alt+Shift+G", null), (older.Tasks!.ToString(), older.GameStrip)); // The older choice stays.
     }
 }

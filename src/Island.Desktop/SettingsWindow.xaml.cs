@@ -58,6 +58,7 @@ internal partial class SettingsWindow : Window
         ScreenshotShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Screenshot, chord);
         ColorShortcut.Choose = chord => ChooseShortcut(ShortcutAction.ColorPicker, chord);
         RecordShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Record, chord);
+        StripShortcut.Choose = chord => ChooseShortcut(ShortcutAction.GameStrip, chord);
         _undoTimer.Tick += (_, _) => EndUndo();
         Closed += (_, _) => _undoTimer.Stop();
     }
@@ -141,6 +142,7 @@ internal partial class SettingsWindow : Window
             HomeBox.IsChecked = settings.Home;
             WidgetChoice.SelectedIndex = (int)settings.DesktopWidget;
             WidgetChoice.IsEnabled = settings.Home;
+            StripChoice.SelectedIndex = (int)settings.GameStrip;
             CaptureBox.IsChecked = settings.Capture;
             RemindersBox.IsChecked = settings.Reminders;
             CalendarBox.IsChecked = settings.Calendar;
@@ -474,6 +476,7 @@ internal partial class SettingsWindow : Window
         ShortcutAction.Screenshot => ScreenshotShortcut,
         ShortcutAction.ColorPicker => ColorShortcut,
         ShortcutAction.Record => RecordShortcut,
+        ShortcutAction.GameStrip => StripShortcut,
         _ => MicrophoneShortcut,
     };
 
@@ -510,6 +513,15 @@ internal partial class SettingsWindow : Window
         {
             var corner = (WidgetCorner)WidgetChoice.SelectedIndex;
             _service.Update(s => s with { DesktopWidget = corner });
+        }
+    }
+
+    private void OnStrip(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading)
+        {
+            var corner = (WidgetCorner)StripChoice.SelectedIndex;
+            _service.Update(s => s with { GameStrip = corner });
         }
     }
 

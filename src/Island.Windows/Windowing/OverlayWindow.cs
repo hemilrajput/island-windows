@@ -16,25 +16,36 @@ public static unsafe partial class OverlayWindow
     private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
     private const int RegionUnion = 2;
     private const uint Previous = 3;
-    private const long WsExTopmost = 0x8;
+    private const long WsExTopmost = 0x8, WsExTransparent = 0x20;
     private static readonly nint HwndTopmost = -1, HwndBottom = 1;
 
     public static void MakePassive(nint hwnd, bool topmost = true)
     {
-        long style = GetWindowLongPtr(hwnd, GwlExStyle);
+        AddStyle(hwnd, WsExToolWindow | WsExNoActivate);
+        if (topmost)
+        {
+            PutOnTop(hwnd);
+        }
+    }
+
+    /// <summary>Above every other window, also those that always stay on top.</summary>
+    public static void PutOnTop(nint hwnd) =>
+        Check(SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
+
+    /// <summary>The pointer never sees the window, so clicks reach the app below. Only for a window with transparency.</summary>
+    public static void PassClicksThrough(nint hwnd) => AddStyle(hwnd, WsExTransparent);
+
+    private static void AddStyle(nint hwnd, long style)
+    {
+        long before = GetWindowLongPtr(hwnd, GwlExStyle);
         Marshal.SetLastPInvokeError(0);
-        if (SetWindowLongPtr(hwnd, GwlExStyle, (nint)(style | WsExToolWindow | WsExNoActivate)) == 0)
+        if (SetWindowLongPtr(hwnd, GwlExStyle, (nint)(before | style)) == 0)
         {
             int error = Marshal.GetLastPInvokeError();
             if (error != 0)
             {
                 throw new Win32Exception(error);
             }
-        }
-
-        if (topmost)
-        {
-            Check(SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
         }
     }
 
