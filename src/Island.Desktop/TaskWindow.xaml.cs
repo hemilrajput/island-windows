@@ -22,6 +22,8 @@ internal partial class TaskWindow : Window
     private bool _detailed;
     private PixelRect? _held;
     private int _frames;
+    private bool _exact; // The bounds being applied were calculated for the target display.
+    private bool _heldExact;
 
     public TaskWindow(TaskHub tasks)
     {
@@ -78,8 +80,10 @@ internal partial class TaskWindow : Window
     private void MoveTo(PixelRect bounds)
     {
         nint handle = new WindowInteropHelper(this).EnsureHandle();
+        _exact = true;
         OverlayWindow.Move(handle, bounds);
         OverlayWindow.Move(handle, bounds); // Undo any resize suggested while crossing DPI boundaries.
+        _exact = false;
     }
 
     /// <summary>
@@ -109,6 +113,7 @@ internal partial class TaskWindow : Window
         }
 
         _held = proposed;
+        _heldExact = _exact;
         OverlayWindow.HoldPosition(lParam);
         return 0;
     }
@@ -124,7 +129,16 @@ internal partial class TaskWindow : Window
         CompositionTarget.Rendering -= OnFrame;
         OverlayWindow.WaitForComposition();
         _held = null;
-        MoveTo(bounds);
+        if (_heldExact)
+        {
+            MoveTo(bounds);
+        }
+        else
+        {
+            // The user's own move: let Windows rescale it, or the window grows on every round trip.
+            OverlayWindow.Move(new WindowInteropHelper(this).Handle, bounds);
+        }
+
         Moved?.Invoke(); // Details return only if the final position allows them.
     }
 
