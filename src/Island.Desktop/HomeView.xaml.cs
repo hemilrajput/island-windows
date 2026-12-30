@@ -14,8 +14,8 @@ using Island.Core.Weather;
 namespace Island.Desktop;
 
 /// <summary>
-/// The overview: the time, what is going on, how busy the PC is and a place for files. Without details it only counts
-/// and names nothing. The load is measured only while this page can be seen.
+/// The overview: the day as a clock face, how busy the PC is and a place for files. Without details it names nothing.
+/// The load is measured only while this page can be seen.
 /// </summary>
 internal partial class HomeView : UserControl
 {
@@ -24,6 +24,10 @@ internal partial class HomeView : UserControl
     private readonly Ticker _clock, _digits;
     private IslandFeeds? _feeds;
     private IReadOnlyList<PlayerSite> _sites = [];
+    private IReadOnlyList<DayMark> _marks = [];
+    private (string Text, string When, bool IsDue) _next = (string.Empty, string.Empty, false);
+    private DayMark? _pointed;
+    private int? _pull;
     private bool _details;
 
     public HomeView()
@@ -31,6 +35,24 @@ internal partial class HomeView : UserControl
         InitializeComponent();
         _clock = new Ticker(this, () => _feeds is null ? null : TimeText.UntilNextMinute(_feeds.Time.Now), ShowClock);
         _digits = new Ticker(this, () => _feeds?.Time is { IsTimerOver: false, Timer: { } timer } time ? timer.NextChangeAt(time.Now) : null, ShowTimer);
+        Day.Pointed += mark =>
+        {
+            _pointed = mark;
+            ShowCentre();
+        };
+        Day.Pulling += minutes =>
+        {
+            _pull = minutes;
+            ShowCentre();
+        };
+        Day.Pulled += minutes => _feeds?.Time.StartTimer(TimeSpan.FromMinutes(minutes));
+        Day.Clicked += () => OnTime(this, new RoutedEventArgs());
+        foreach ((Border part, Liquid level, _, TextBlock text) in Numbers)
+        {
+            level.Rider = text;
+            part.MouseEnter += (_, _) => level.Stir(5);
+        }
+
         IsVisibleChanged += (_, _) =>
         {
             _feeds?.Pc.SetViewer(this, IsVisible);
@@ -59,13 +81,14 @@ internal partial class HomeView : UserControl
         }
 
         (_feeds, _details) = (feeds, reason == PrivacyReason.None);
-        ShowClock();
+        _marks = Marks(feeds, PrivacyText.WordingOf(reason));
         TasksTile.Visibility = Show(IsWidget); // A card lists the tasks above.
         ShowTasks(feeds.Tasks.Snapshot);
         CardContent offers = feeds.Offers(reason);
-        NextTile.Visibility = Show(feeds.Time.IsEnabled || (_details && feeds.Calendar.IsEnabled));
-        TimerTile.Visibility = Show(feeds.Time.IsEnabled);
-        ShowNext();
+        Day.CanPull = feeds.Time.IsEnabled;
+        DayCentre.IsHitTestVisible = DayCentre.Focusable = offers.Time;
+        TimerButton.Visibility = Show(feeds.Time.IsEnabled);
+        ShowClock();
         ShowTimer();
         ShowStatus(feeds.Pc.Status);
         ShowLoad();
@@ -94,48 +117,132 @@ internal partial class HomeView : UserControl
         feeds.Weather?.SetViewer(this, false);
         feeds.Pc.Sampled -= ShowLoad;
         _feeds = null;
-        TasksTile.State = NextTile.State = WeatherNote.Text = string.Empty;
+        (_marks, _next, _pointed) = ([], (string.Empty, string.Empty, false), null);
+        Day.Show([], 0, null, false);
+        TasksTile.State = NextText.Text = NextWhen.Text = WeatherNote.Text = string.Empty;
         AutomationProperties.SetName(TasksTile, string.Empty);
-        AutomationProperties.SetName(NextTile, string.Empty);
+        AutomationProperties.SetName(DayCentre, string.Empty);
         AutomationProperties.SetName(WeatherRow, string.Empty);
         ShowSites([]);
         _clock.Restart();
         _digits.Restart();
     }
 
-    private (Dial Dial, TextBlock Text)[] Numbers =>
-        [(ProcessorDial, ProcessorText), (MemoryDial, MemoryText), (GraphicsDial, GraphicsText), (LastDial, LastText)];
+    private (Border Part, Liquid Level, ContentControl Mark, TextBlock Text)[] Numbers =>
+    [
+        (ProcessorPart, ProcessorLevel, ProcessorMark, ProcessorText), (MemoryPart, MemoryLevel, MemoryMark, MemoryText),
+        (GraphicsPart, GraphicsLevel, GraphicsMark, GraphicsText), (LastPart, LastLevel, LastMark, LastText),
+    ];
 
-    /// <summary>A narrow card has two tiles in a row.</summary>
+    /// <summary>A narrow card has the clock face across its width and the levels in a row below.</summary>
     public void SetNarrow(bool narrow)
     {
         WeatherDays.Visibility = Show(!narrow);
-        DateText.Visibility = Show(!narrow);
-        Tiles.Columns = narrow ? 2 : 4;
-        Tiles.Tallest = narrow ? 78 : double.PositiveInfinity;
-        foreach (GlyphButton tile in Tiles.Children)
+        Hero.IsNarrow = narrow;
+        Day.Margin = new Thickness(narrow ? 9 : IsWidget ? 16 : 12); // Clear of the corners.
+        DayCentre.Width = DayCentre.Height = IsWidget ? 112 : 136; // And the ring clear of the middle, so it can be pulled.
+        foreach ((_, _, ContentControl mark, TextBlock text) in Numbers)
         {
-            tile.IsLow = narrow;
-        }
-
-        foreach ((Dial dial, TextBlock text) in Numbers)
-        {
-            dial.Width = dial.Height = narrow ? 28 : 44; // Its symbol stands for the name.
-            text.FontSize = narrow ? 12 : 14;
+            (mark.FontSize, text.FontSize) = narrow ? (15, 13) : (20, 18); // The symbol stands for the name.
+            mark.Margin = narrow ? new Thickness(8, 7, 0, 0) : new Thickness(11, 10, 0, 0);
+            text.Margin = narrow ? new Thickness(8, 0, 2, 5) : new Thickness(11, 0, 4, 8);
         }
     }
 
     private void ShowClock()
+    {
+        ShowNext(); // An event stops being the next one when it starts.
+        ShowCentre();
+        ShowRing();
+    }
+
+    /// <summary>What the ring shows. Reminders and events are personal, a timer is not, and a watched display hears nothing about tasks.</summary>
+    private IReadOnlyList<DayMark> Marks(IslandFeeds feeds, TaskWording wording)
+    {
+        const int Most = 200; // More could not be told apart.
+        var marks = new List<DayMark>();
+        DateTimeOffset now = feeds.Time.Now;
+        if (wording != TaskWording.Neutral)
+        {
+            foreach (TaskItem task in feeds.Tasks.Snapshot.Items)
+            {
+                string subject = TaskText.Subject(task, wording);
+                marks.AddRange(TaskTimeline.Spans(task, now).Where(s => s.Length is not null || s.State == TaskState.Failed).Select(s => new DayMark(
+                    s.State == TaskState.Failed ? DayKind.Failed : s.State == TaskState.Waiting ? DayKind.Waiting : DayKind.Working,
+                    s.From, s.From + (s.Length ?? TimeSpan.Zero), subject)));
+            }
+        }
+
+        if (_details && feeds.Calendar.IsEnabled)
+        {
+            marks.AddRange(feeds.Calendar.Events.Where(e => !e.IsAllDay && e.End > now).Select(e => new DayMark(DayKind.Event, e.Start, e.End, e.Title)));
+        }
+
+        if (_details && feeds.Time.IsEnabled)
+        {
+            marks.AddRange(feeds.Time.Upcoming.Where(r => !r.IsDue).Select(r => new DayMark(DayKind.Reminder, r.Due, r.Due, r.Reminder.Text)));
+        }
+
+        return [.. marks.OrderByDescending(m => m.To).Take(Most)];
+    }
+
+    private void ShowRing()
+    {
+        if (_feeds?.Time is { } time)
+        {
+            DateTimeOffset now = time.Now;
+            Day.Show(
+                DayRing.Lay(_marks, now, time.Zone), DayRing.HandAt(now, time.Zone),
+                time.IsTimerOver ? null : time.Timer?.RemainingAt(now).TotalMinutes, _marks.Count > 0 && _feeds.Tasks.Snapshot.Status.Active > 0);
+        }
+    }
+
+    /// <summary>The middle says the time. A timer, something under the pointer or a pull around the ring takes its place.</summary>
+    private void ShowCentre()
     {
         if (_feeds?.Time is not { } time)
         {
             return;
         }
 
-        ClockText.Text = TimeText.ShortClock(time.Now, time.Zone);
-        AutomationProperties.SetName(ClockText, TimeText.Clock(time.Now, time.Zone));
-        DateText.Text = TimeText.Day(time.Now, time.Zone).ToString("dddd, d MMMM", CultureInfo.InvariantCulture);
-        ShowNext(); // An event stops being the next one when it starts.
+        DateTimeOffset now = time.Now;
+        string clock = TimeText.ShortClock(now, time.Zone);
+        (string Text, string When, bool IsDue) next = _pointed is { } mark ? (mark.Text, Range(mark), false) : _next;
+        if (_pull is { } minutes)
+        {
+            (ClockText.Text, DateText.Text) = minutes == 0 ? ("0 min", "Let go to cancel") : ($"{minutes} min", $"until {At(now.AddMinutes(minutes))}");
+            next = default;
+        }
+        else if (time.IsTimerOver)
+        {
+            (ClockText.Text, DateText.Text) = ("0:00", "Time’s up");
+        }
+        else if (time.Timer is { } timer)
+        {
+            (ClockText.Text, DateText.Text) = (timer.TextAt(now), timer.EndsAt is { } end ? $"until {At(end)}" : "Paused");
+            next = _pointed is null ? (clock, string.Empty, false) : next; // The time itself is still worth knowing.
+        }
+        else
+        {
+            (ClockText.Text, DateText.Text) = (clock, TimeText.Day(now, time.Zone).ToString("ddd d MMM", CultureInfo.InvariantCulture));
+        }
+
+        DateText.SetResourceReference(ForegroundProperty, time.IsTimerOver && _pull is null ? "Island.Waiting" : "Island.Secondary");
+        ClockText.FontSize = ClockText.Text.Length > 5 ? 26 : IsWidget ? 30 : 34;
+        (NextText.Text, NextWhen.Text) = (next.Text ?? string.Empty, next.When ?? string.Empty);
+        NextText.SetResourceReference(ForegroundProperty, next.IsDue ? "Island.Waiting" : "Island.Text");
+        NextPart.Visibility = Show(NextText.Text.Length > 0);
+        NextWhen.Visibility = Show(NextWhen.Text.Length > 0);
+        string day = TimeText.Day(now, time.Zone).ToString("dddd, d MMMM", CultureInfo.InvariantCulture);
+        string planned = _next.Text.Length > 0 ? $" Next: {_next.Text}{(_next.When.Length > 0 ? $", {_next.When}" : string.Empty)}." : string.Empty;
+        string running = time.IsTimerOver ? " Time’s up." : time.Timer is { IsPaused: true } ? " Timer paused." : time.Timer?.EndsAt is { } ends ? $" Timer until {At(ends)}." : string.Empty;
+        AutomationProperties.SetName(DayCentre, $"{At(now)}, {day}.{running}{planned} Show time");
+
+        string At(DateTimeOffset at) => TimeText.Clock(at, time.Zone);
+
+        string Range(DayMark of) => of.Kind == DayKind.Working && of.To >= now - TimeSpan.FromMinutes(1) ? $"since {At(of.From)}"
+            : of.From == of.To ? At(of.From) : of.Kind is DayKind.Event ? $"{At(of.From)} – {At(of.To)}"
+            : $"{At(of.From)} · {TaskTimeline.Length(of.To - of.From)}";
     }
 
     private void ShowTasks(TaskSnapshot snapshot)
@@ -167,24 +274,18 @@ internal partial class HomeView : UserControl
         CalendarEvent? meeting = _details && feeds.Calendar.IsEnabled ? feeds.Calendar.Next : null;
         (Reminder Reminder, DateTimeOffset Due, bool IsDue)[] reminders = time.IsEnabled ? [.. time.Upcoming] : [];
         bool due = reminders.Any(r => r.IsDue);
-        string text, when = string.Empty;
         if (!_details)
         {
-            text = reminders.Length == 0 ? "Nothing planned" : reminders.Length == 1 ? "1 reminder" : $"{reminders.Length} reminders";
+            _next = (reminders.Length == 0 ? string.Empty : reminders.Length == 1 ? "1 reminder" : $"{reminders.Length} reminders", string.Empty, due);
         }
         else if (reminders.Length > 0 && (meeting is null || due || reminders[0].Due <= meeting.Start))
         {
-            (text, when) = (reminders[0].Reminder.Text, reminders[0].IsDue ? "Now" : When(reminders[0].Due));
+            _next = (reminders[0].Reminder.Text, reminders[0].IsDue ? "Now" : When(reminders[0].Due), due);
         }
         else
         {
-            (text, when) = meeting is null ? ("Nothing planned", string.Empty) : (meeting.Title, When(meeting.Start));
+            _next = meeting is null ? (string.Empty, string.Empty, false) : (meeting.Title, When(meeting.Start), false);
         }
-
-        NextTile.State = text;
-        NextTile.Label = when;
-        NextTile.IsOn = due;
-        AutomationProperties.SetName(NextTile, $"Next: {text}{(when.Length > 0 ? $", {when}" : string.Empty)}. Show time");
 
         string When(DateTimeOffset at) => TimeText.Day(at, time.Zone) == TimeText.Day(time.Now, time.Zone)
             ? TimeText.Clock(at, time.Zone) : TimeText.When(at, time.Now, time.Zone);
@@ -197,19 +298,28 @@ internal partial class HomeView : UserControl
             return;
         }
 
-        TimerTile.IsOn = time.IsTimerOver;
-        TimerTile.State = time.IsTimerOver ? "Time’s up" : time.Timer is { } timer ? timer.TextAt(time.Now) : "25 min";
-        TimerTile.ToolTip = time.Timer is null ? "Start 25 minutes" : "Show timer";
-        AutomationProperties.SetName(TimerTile, time.Timer is null ? "Start a focus timer of 25 minutes" : "Show timer");
+        (string glyph, string does) = time.IsTimerOver ? ("\uE73E", "Dismiss timer") : time.Timer switch
+        {
+            null => ("\uE916", "Start a focus timer of 25 minutes"),
+            { IsPaused: true } => ("\uE768", "Resume timer"),
+            _ => ("\uE769", "Pause timer"),
+        };
+        TimerButton.Content = glyph;
+        TimerButton.ToolTip = time.Timer is null ? "Start 25 minutes. Or pull around the ring" : does;
+        TimerButton.SetResourceReference(ForegroundProperty, time.IsTimerOver ? "Island.Waiting" : time.Timer is null ? "Island.Active" : "Island.Good");
+        AutomationProperties.SetName(TimerButton, does);
+        ShowCentre();
+        ShowRing();
     }
 
     private void ShowStatus(PcStatus status)
     {
         BatteryPart.Visibility = Show(status.Battery is not null);
-        BatteryText.Text = status.Battery is { } percent ? $"{percent}%" : string.Empty;
-        BatteryGlyph.Content = PcGlyphs.Battery(status);
-        BatteryGlyph.SetResourceReference(ForegroundProperty, PcGlyphs.BatteryBrush(status));
-        AutomationProperties.SetName(BatteryGlyph, status.DescribeBattery());
+        BatteryText.Text = status.Battery is { } percent ? $"{percent}" : string.Empty;
+        BatteryDial.Value = status.Battery ?? double.NaN;
+        BatteryDial.SetResourceReference(Dial.BrushProperty, PcGlyphs.BatteryBrush(status));
+        BatteryPart.ToolTip = status.DescribeBattery();
+        AutomationProperties.SetName(BatteryText, status.DescribeBattery());
         NetworkGlyph.Content = PcGlyphs.Network(status.Network);
         NetworkGlyph.ToolTip = status.DescribeNetwork();
         AutomationProperties.SetName(NetworkGlyph, status.DescribeNetwork());
@@ -223,19 +333,19 @@ internal partial class HomeView : UserControl
         }
 
         PcLoad? load = pc.Load;
-        Set(ProcessorPart, ProcessorDial, ProcessorText, "CPU", load?.Processor, "%");
-        Set(MemoryPart, MemoryDial, MemoryText, "RAM", load?.Memory, "%");
-        Set(GraphicsPart, GraphicsDial, GraphicsText, "GPU", load?.Graphics, "%");
+        Set(ProcessorPart, ProcessorLevel, ProcessorText, "CPU", load?.Processor, "%");
+        Set(MemoryPart, MemoryLevel, MemoryText, "RAM", load?.Memory, "%");
+        Set(GraphicsPart, GraphicsLevel, GraphicsText, "GPU", load?.Graphics, "%");
         bool warm = load?.Celsius is not null;
         int? last = warm ? load!.Celsius : load?.Disk;
-        LastDial.Glyph = warm ? "\uE9CA" : "\uEDA2";
-        LastDial.SetResourceReference(Dial.BrushProperty, last >= (warm ? 85 : 90) ? "Island.Waiting" : "Island.Good");
-        Set(LastPart, LastDial, LastText, warm ? "Temperature" : "Disk", last, warm ? "°C" : "%");
+        LastMark.Content = warm ? "\uE9CA" : "\uEDA2";
+        LastLevel.SetResourceReference(Liquid.BrushProperty, last >= (warm ? 85 : 90) ? "Island.Waiting" : "Island.Good");
+        Set(LastPart, LastLevel, LastText, warm ? "Temperature" : "Disk", last, warm ? "°C" : "%");
 
-        static void Set(Border part, Dial dial, TextBlock text, string name, int? value, string unit)
+        static void Set(Border part, Liquid level, TextBlock text, string name, int? value, string unit)
         {
             part.ToolTip = name;
-            dial.Value = value ?? double.NaN;
+            level.Value = value ?? double.NaN;
             text.Text = value is null ? "–" : $"{value}{unit}";
             AutomationProperties.SetName(text, $"{name} {text.Text}");
         }
@@ -293,7 +403,8 @@ internal partial class HomeView : UserControl
         {
             var mark = new TextBlock { Text = site.Short[..1].ToUpperInvariant(), FontSize = 16, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
             mark.SetResourceReference(ForegroundProperty, "Island.Active");
-            var button = new Button { Content = mark, Height = 38, MinHeight = 38, Padding = new Thickness(4, 0, 4, 1), Margin = new Thickness(3, 0, 3, 0), ToolTip = site.Name };
+            // Without a fixed height, which would cut off half a pixel at 125%.
+            var button = new Button { Content = mark, MinHeight = 38, Padding = new Thickness(4, 0, 4, 1), Margin = new Thickness(3, 0, 3, 0), ToolTip = site.Name };
             button.SetResourceReference(StyleProperty, "Island.RowButton");
             AutomationProperties.SetName(button, $"Open {site.Name}");
             button.Click += (_, _) => SiteRequested?.Invoke(site);
@@ -303,11 +414,13 @@ internal partial class HomeView : UserControl
 
     private void ShowShelf(bool offered, int count)
     {
-        DropZone.Visibility = Show(offered && !IsWidget);
-        DropZone.Glyph = count > 0 ? "\uE8F1" : "\uE72D";
-        DropZone.State = count == 0 ? "Drop files" : count == 1 ? "1 item" : $"{count} items";
-        DropZone.ToolTip = count > 0 ? "Drop more, or open it" : "They wait on the shelf";
-        AutomationProperties.SetName(DropZone, count > 0 ? $"{DropZone.State} on the shelf. Show shelf" : "Drop files here. Show shelf");
+        offered &= !IsWidget;
+        DropZone.Visibility = Show(offered);
+        DropCount.Visibility = Show(offered && count > 0);
+        DropZone.Content = count > 0 ? "\uE8F1" : "\uE72D";
+        DropCountText.Text = $"{count}";
+        DropZone.ToolTip = count == 0 ? "Drop files on the island" : count == 1 ? "1 item on the shelf" : $"{count} items on the shelf";
+        AutomationProperties.SetName(DropZone, $"{DropZone.ToolTip}. Show shelf");
     }
 
     private void OnTasks(object sender, RoutedEventArgs e) => PageRequested?.Invoke(CardPage.Main);
@@ -320,13 +433,22 @@ internal partial class HomeView : UserControl
 
     private void OnTimer(object sender, RoutedEventArgs e)
     {
-        if (_feeds?.Time is { Timer: null } time)
+        if (_feeds?.Time is not { } time)
+        {
+            return;
+        }
+
+        if (time.IsTimerOver)
+        {
+            time.StopTimer();
+        }
+        else if (time.Timer is null)
         {
             time.StartTimer(Focus25);
         }
         else
         {
-            PageRequested?.Invoke(CardPage.Time);
+            time.TogglePause();
         }
     }
 

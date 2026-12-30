@@ -75,6 +75,7 @@ internal partial class IslandWindow : Window
             part.RenderTransform = _rise;
         }
 
+        Shine.Follow(Card);
         Home.PageRequested += page => PageRequested?.Invoke(page);
         Home.SettingsRequested += () => SettingsRequested?.Invoke();
         Clips.CaptureRequested += () => CaptureRequested?.Invoke(CaptureKind.Picture);
@@ -92,6 +93,7 @@ internal partial class IslandWindow : Window
     {
         _takesTurns = takesTurns;
         Media.AllowsMotion = motion;
+        Motions.SetAreAllowed(this, motion);
         Clips.SetCapture(capture);
         Controls.SetCapture(capture);
         if (_black != black)

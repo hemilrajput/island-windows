@@ -1,12 +1,14 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Island.Core.Clips;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Pc;
+using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
 using Island.Desktop;
@@ -58,54 +60,224 @@ public class HomeTests
         Settle(desk);
         Fits(desk.Details);
         Fits(desk.Counts);
-        Assert.False(desk.Open.Home.NextTile.IsVisible || desk.Open.Home.DropZone.IsVisible);
+        Assert.False(desk.Open.Home.NextPart.IsVisible || desk.Open.Home.DropZone.IsVisible || desk.Open.Home.TimerButton.IsVisible);
 
         desk.FillPersonal();
         Settle(desk);
         Fits(desk.Details);
-        Assert.True(desk.Open.Home.NextTile.IsVisible && desk.Open.Home.DropZone.IsVisible);
-        Assert.Equal("1 item", desk.Open.Home.DropZone.State);
-        Assert.Equal("2 reminders", desk.Closed.Home.NextTile.State);
+        Assert.True(desk.Open.Home.NextPart.IsVisible && desk.Open.Home.DropZone.IsVisible);
+        Assert.Equal(("1", "1 item on the shelf. Show shelf"), (desk.Open.Home.DropCountText.Text, AutomationProperties.GetName(desk.Open.Home.DropZone)));
+        Assert.Equal(("secret-reminder one", "Now"), (desk.Open.Home.NextText.Text, desk.Open.Home.NextWhen.Text));
+        Assert.Equal(("2 reminders", ""), (desk.Closed.Home.NextText.Text, desk.Closed.Home.NextWhen.Text));
         Click(desk.Open.Home.DropZone);
         Assert.Equal(CardPage.Shelf, desk.Details.Page);
     });
 
-    [Fact]
-    public void Tiles_are_square_and_every_row_is_full() => Run(() =>
+    [Theory]
+    [InlineData(1920)]
+    [InlineData(360)]
+    public void Levels_are_square_beside_or_below_the_day(int width) => Run(() =>
     {
-        Assert.Equal([1, 1, 1, 1], SquareGrid.Spans(4, 4));
-        Assert.Equal([2, 1, 1], SquareGrid.Spans(3, 4));
-        Assert.Equal([2, 2], SquareGrid.Spans(2, 4));
-        Assert.Equal([4], SquareGrid.Spans(1, 4));
-        Assert.Equal([1, 1, 2], SquareGrid.Spans(3, 2));
-        Assert.Empty(SquareGrid.Spans(0, 4));
-
-        using var desk = new Desk(styled: true, shape: IslandShape.Attached);
+        using var desk = new Desk(width, styled: true, IslandShape.Attached);
         desk.Pc.Apply(true);
         desk.FillPersonal();
         desk.Expand(true);
         Click(desk.Open.MainButton);
         Settle(desk);
-        FrameworkElement[] tiles = [.. desk.Open.Home.Tiles.Children.Cast<FrameworkElement>().Where(t => t.IsVisible), .. desk.Open.Home.Stats.Children.Cast<FrameworkElement>()];
-        Assert.Equal(7, tiles.Length);
-        Assert.All(tiles.Skip(1), t => Assert.Equal(t.ActualWidth, t.ActualHeight, 1.0)); // The first of three takes two places.
-        Assert.Equal(tiles[1].ActualHeight, tiles[0].ActualHeight, 1.0);
+        Rect[] places = [.. desk.Open.Home.Hero.Children.Cast<FrameworkElement>().Select(t => t.TransformToAncestor(desk.Open.Home.Hero).TransformBounds(new Rect(t.RenderSize)))];
+        Assert.Equal(5, places.Length);
+        Assert.All(places[1..], p => Assert.Equal(p.Width, p.Height, 1.0));
+        Assert.All(places, p => Assert.All(places.Where(o => o != p), o => Assert.False(Rect.Inflate(p, -1, -1).IntersectsWith(o))));
+        Assert.Equal(desk.Open.Home.Hero.ActualWidth, places.Max(p => p.Right), 1.0);
+        Assert.Equal(width == 1920 ? places[0].Bottom : places[1].Bottom, places[^1].Bottom, 1.0);
+        if (width == 1920)
+        {
+            Assert.Equal(places[0].Width, places[0].Height, 1.0);
+        }
+
+        FreeRing(desk.Open.Home);
     });
 
+    /// <summary>The ring can be pulled all the way around, and no button lies on it.</summary>
+    internal static void FreeRing(HomeView home)
+    {
+        double middle = home.Day.ActualWidth / 2, ring = Math.Min(middle, home.Day.ActualHeight / 2) - 9;
+        for (int angle = 0; angle < 360; angle += 5)
+        {
+            double turn = angle * Math.PI / 180;
+            Point at = home.Day.TransformToAncestor(home.DayPart).Transform(new Point(middle + (ring * Math.Sin(turn)), (home.Day.ActualHeight / 2) - (ring * Math.Cos(turn))));
+            Assert.Same(home.Day, home.DayPart.InputHitTest(at));
+        }
+    }
+
     [Fact]
-    public void Focus_timer_runs_for_25_minutes_and_then_leads_to_its_page() => Run(() =>
+    public void Focus_timer_starts_and_pauses_on_the_face_of_the_clock() => Run(() =>
     {
         using Desk desk = WithPc();
         desk.Time.Apply(true);
         desk.Windows.Refresh();
         desk.Expand(true);
-        Click(desk.Open.Home.TimerTile);
-        Assert.Equal((CardPage.Main, "25:00"), (desk.Details.Page, desk.Open.Home.TimerTile.State));
+        HomeView home = desk.Open.Home;
+        string clock = home.ClockText.Text;
+        Click(home.TimerButton);
+        Assert.Equal((CardPage.Main, "25:00", clock), (desk.Details.Page, home.ClockText.Text, home.NextText.Text)); // The time stays there.
         desk.Clock.Now += TimeSpan.FromSeconds(5);
-        Until(() => desk.Open.Home.TimerTile.State == "24:55"); // By itself.
-        Click(desk.Open.Home.TimerTile);
+        Until(() => home.ClockText.Text == "24:55"); // By itself.
+        Click(home.TimerButton);
+        Assert.Equal(("Paused", "Resume timer"), (home.DateText.Text, AutomationProperties.GetName(home.TimerButton)));
+        Click(home.TimerButton);
+        desk.Clock.Now += TimeSpan.FromMinutes(25);
+        desk.Time.Refresh();
+        Assert.Equal(("0:00", "Dismiss timer"), (home.ClockText.Text, AutomationProperties.GetName(home.TimerButton)));
+        Click(home.TimerButton);
+        Assert.Null(desk.Time.Timer);
+        Click(home.DayCentre);
         Assert.Equal(CardPage.Time, desk.Details.Page);
-        Assert.False(desk.Open.Home.HasTimer);
+        Assert.False(home.HasTimer);
+    });
+
+    [Fact]
+    public void Pull_around_the_day_sets_the_timer_and_the_middle_gives_up() => Run(() =>
+    {
+        using Desk desk = WithPc(styled: true);
+        desk.Time.Apply(true);
+        desk.Windows.Refresh();
+        desk.Expand(true);
+        Settle(desk);
+        HomeView home = desk.Open.Home;
+        string clock = home.ClockText.Text;
+        Point top = On(0), right = On(90);
+        home.Day.Pull(top, right);
+        Assert.Equal("15 min", home.ClockText.Text);
+        home.Day.Pull(top, new Point(home.Day.ActualWidth / 2, home.Day.ActualHeight / 2));
+        Assert.Equal(("0 min", "Let go to cancel"), (home.ClockText.Text, home.DateText.Text));
+        Release();
+        Assert.Equal((null, clock), (desk.Time.Timer, home.ClockText.Text));
+
+        home.Day.Pull(top, right);
+        home.Day.Pull(top, On(180));
+        Release();
+        Assert.Equal("30:00", home.ClockText.Text);
+        desk.Time.StopTimer();
+        desk.Time.Apply(false);
+        desk.Windows.Refresh();
+        home.Day.Pull(top, right);
+        Assert.Equal(clock, home.ClockText.Text); // Without the feature there is nothing to set.
+
+        Point On(double angle)
+        {
+            double radius = (Math.Min(home.Day.ActualWidth, home.Day.ActualHeight) / 2) - 9, turn = angle * Math.PI / 180;
+            return new Point((home.Day.ActualWidth / 2) + (radius * Math.Sin(turn)), (home.Day.ActualHeight / 2) - (radius * Math.Cos(turn)));
+        }
+
+        void Release() => home.Day.RaiseEvent(
+            new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+    });
+
+    [Fact]
+    public void Day_shows_names_only_where_they_are_allowed() => Run(() =>
+    {
+        using Desk desk = WithPc(styled: true);
+        desk.FillPersonal();
+        desk.Expand(true);
+        Click(desk.Open.MainButton);
+        Click(desk.Closed.MainButton); // A due reminder opened Time.
+        Settle(desk);
+        Assert.Equal([DayKind.Event], Kinds(desk.Open)); // One reminder is due and the other days away.
+        Assert.Empty(Kinds(desk.Closed));
+        Assert.Contains("secret-event one", Said(desk.Open));
+        Assert.DoesNotContain("secret", Said(desk.Closed));
+
+        desk.Time.Apply(false); // So no reminder opens another page.
+        desk.Windows.Refresh();
+        desk.Clock.Now = DateTimeOffset.UtcNow; // The made-up calendar is long over by then.
+        CardPageTests.Report(desk.Tasks, "secret-project", TaskState.Running);
+        Until(() => Kinds(desk.Open).Contains(DayKind.Working));
+        Assert.Contains("secret-project", Said(desk.Open));
+        Assert.Empty(Kinds(desk.Closed)); // Island cannot tell which display this is.
+        (Topology topology, IslandSettings settings) = desk.Applied;
+        settings = SettingsEditor.UpdateProfile(settings, settings.Profiles[0].Id, p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Generic } });
+        desk.Windows.Apply(DisplayPolicy.MatchProfiles(topology, settings), settings);
+        Assert.Equal([DayKind.Working], Kinds(desk.Open));
+        Assert.Contains("since", Said(desk.Open)); // When something works, but not in which project.
+        Assert.DoesNotContain("secret", Said(desk.Open));
+
+        desk.Windows.SetRedacted(true);
+        Assert.Empty(desk.Open.Home.Day.Arcs); // Someone watches.
+        Assert.DoesNotContain("secret", desk.Open.Home.NextText.Text + AutomationProperties.GetName(desk.Open.Home.DayCentre));
+
+        static DayKind[] Kinds(IslandWindow window) => [.. window.Home.Day.Arcs.Select(a => a.Mark.Kind).Distinct().Order()];
+
+        static string Said(IslandWindow window)
+        {
+            DayDial day = window.Home.Day;
+            string all = string.Empty;
+            for (int angle = 0; angle < 360; angle += 3)
+            {
+                double turn = angle * Math.PI / 180;
+                day.Point(new Point((day.ActualWidth / 2) + (50 * Math.Sin(turn)), (day.ActualHeight / 2) - (50 * Math.Cos(turn))));
+                all += window.Home.NextText.Text + window.Home.NextWhen.Text;
+            }
+
+            day.Point(null);
+            return all;
+        }
+    });
+
+    [Fact]
+    public void Water_settles_and_its_number_stays_dry_or_under_it() => WithMotion(() =>
+    {
+        var text = new TextBlock { Text = "20%", FontSize = 18, Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Bottom };
+        var water = new Liquid { Rider = text, Brush = Brushes.Teal, Value = 20 };
+        Window window = Shown(new Grid { Width = 100, Height = 100, Children = { water, text } });
+        Assert.True(water.IsMoving);
+        Until(() => !water.IsMoving);
+        Assert.Equal(0.2, water.Shown, 3);
+        Assert.InRange(Bottom(), 76, 79); // Just above the surface at 80.
+        water.Value = 60;
+        Assert.True(water.IsMoving);
+        Until(() => !water.IsMoving);
+        Assert.Equal((0.6, 92), (Math.Round(water.Shown, 3), Math.Round(Bottom())));
+
+        Motions.SetAreAllowed(window, false);
+        water.Value = 10;
+        Assert.Equal((false, 0.1), (water.IsMoving, Math.Round(water.Shown, 3)));
+        Assert.InRange(Bottom(), 86, 89);
+        window.Close();
+
+        double Bottom() => text.TransformToAncestor((Visual)window.Content).Transform(new Point(0, text.ActualHeight)).Y;
+    });
+
+    [Fact]
+    public void Lights_run_only_where_they_can_be_seen_and_may_move() => WithMotion(() =>
+    {
+        var light = new Comet { Brush = Brushes.Teal };
+        var day = new DayDial { Width = 150, Height = 150 };
+        day.Show([], 60, null, alive: true);
+        day.Resources["Island.Active"] = Brushes.Teal;
+        Window window = Shown(new StackPanel { Children = { light, day } });
+        Assert.Equal((true, true), (light.IsMoving, day.IsPulsing));
+        Motions.SetAreAllowed(window, false);
+        window.UpdateLayout();
+        Assert.Equal((false, false), (light.IsMoving, day.IsPulsing));
+        Motions.SetAreAllowed(window, true);
+        window.UpdateLayout();
+        Assert.True(light.IsMoving && day.IsPulsing);
+        light.Visibility = day.Visibility = Visibility.Collapsed;
+        Assert.Equal((false, false), (light.IsMoving, day.IsPulsing));
+        window.Close();
+    });
+
+    [Fact]
+    public void Pointer_lights_up_the_blocks_of_the_open_page() => Run(() =>
+    {
+        using Desk desk = WithPc(styled: true);
+        desk.Expand(true);
+        Settle(desk);
+        desk.Open.Shine.Light(desk.Open.Card, new Point(100, 100));
+        Assert.True(desk.Open.Shine.Blocks >= 5); // The day and the four levels.
+        Assert.False(desk.Open.Shine.IsHitTestVisible);
+        Assert.Equal(0, desk.Open.Shine.Opacity); // Until the pointer comes.
     });
 
     [Fact]
@@ -320,6 +492,28 @@ public class HomeTests
         Assert.True(load.Celsius is null or (> 15 and < 120));
         Assert.True(load.Disk is null or (>= 0 and <= 100));
         Assert.True(load.Network is null or { Down: >= 0, Up: >= 0 });
+    }
+
+    private static void WithMotion(Action test) => Run(() =>
+    {
+        Func<bool> usual = IslandHost.SystemAllowsMotion;
+        IslandHost.SystemAllowsMotion = () => true;
+        try
+        {
+            test();
+        }
+        finally
+        {
+            IslandHost.SystemAllowsMotion = usual;
+        }
+    });
+
+    private static Window Shown(FrameworkElement content)
+    {
+        var window = new Window { ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None, SizeToContent = SizeToContent.WidthAndHeight, Left = 0, Top = 0, Content = content };
+        window.Show();
+        window.UpdateLayout();
+        return window;
     }
 
     private static Desk WithPc(bool styled = false)

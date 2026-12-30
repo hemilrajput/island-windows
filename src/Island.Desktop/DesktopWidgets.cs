@@ -40,6 +40,10 @@ internal sealed class DesktopWidgets(IslandFeeds feeds) : IDisposable
         }
 
         Refresh();
+        foreach (WidgetWindow window in _windows.Values)
+        {
+            Motions.SetAreAllowed(window, settings.Motion == MotionMode.System);
+        }
     }
 
     public void SetVisible(bool visible)

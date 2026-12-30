@@ -106,9 +106,12 @@ public class WidgetTests
         desk.Sites.Apply(["https://one.example/"]);
         HomeView view = desk.Windows.Widgets.Windows.First().View;
         Assert.False(view.DropZone.IsVisible);
+        view.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary { Source = new Uri("/Island.Desktop;component/Styles.xaml", UriKind.Relative) });
+        view.UpdateLayout();
+        HomeTests.FreeRing(view);
         Click(view.TasksTile);
         Assert.Equal((desk.Details.SurfaceId, CardPage.Main), (desk.Windows.Expanded, desk.Details.Page));
-        Click(view.NextTile);
+        Click(view.DayCentre);
         Assert.Equal(CardPage.Time, desk.Details.Page);
         Click((System.Windows.Controls.Button)view.SitesRow.Children[0]);
         Assert.Equal([(desk.Details.Surface, desk.Sites.Sites[0])], asked);

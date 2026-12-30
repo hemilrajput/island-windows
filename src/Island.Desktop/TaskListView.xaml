@@ -95,6 +95,7 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
+                            <local:Comet Visibility="{Binding WorkVisibility}" Margin="6,-2,2,0" />
                           </StackPanel>
                         </Border>
                     </StackPanel>

@@ -21,16 +21,6 @@ internal sealed class GlyphButton : Button
     public static readonly DependencyProperty IsOnProperty = DependencyProperty.Register(
         nameof(IsOn), typeof(bool), typeof(GlyphButton), new PropertyMetadata(false));
 
-    /// <summary>A tile with room for one line of words instead of two.</summary>
-    public static readonly DependencyProperty IsLowProperty = DependencyProperty.Register(
-        nameof(IsLow), typeof(bool), typeof(GlyphButton), new PropertyMetadata(false));
-
-    public bool IsLow
-    {
-        get => (bool)GetValue(IsLowProperty);
-        set => SetValue(IsLowProperty, value);
-    }
-
     public string Glyph
     {
         get => (string)GetValue(GlyphProperty);

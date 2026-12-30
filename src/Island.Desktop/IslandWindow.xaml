@@ -188,6 +188,7 @@
                             <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
                         </Grid>
                     </ScrollViewer>
+                    <local:Glint x:Name="Shine" />
                 </Grid>
             </DockPanel>
         </Grid>

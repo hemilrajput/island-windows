@@ -188,6 +188,14 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Tests: the order of the parts and that it stays while the card is open, more rows and timelines in place, symbols with spoken names, wording for each kind of display, one click to show names, and connecting and disconnecting with made-up settings files in a folder of their own, including a file with comments and a missing program. Pictures with made-up content were reviewed in dark, light and high contrast at 460 and 280.
 - Not run: Connect against real Claude Code settings, Narrator on the new page, and a card near its full height at 150%.
 
+## The day and the levels
+
+- The overview is one clock face and four levels instead of a row with the time, tiles and rings. The ring shows when something worked, waited or failed in the last four hours, and events and reminders of the next seven and a half. Pulling around it sets the timer. The levels fill like a glass.
+- A row that works has a light along its edge, and a soft light follows the pointer over the edges of the blocks.
+- Displays that hide names show when something worked but not in which project, and nothing from the calendar or the reminders except their number. Mirrored and unconfirmed displays show nothing about tasks on the ring.
+- Tests: the place of every mark in two time zones, what lies outside the ring, the mark under the pointer, a pull that goes too far in either direction, letting go and giving up, what each kind of display says, squares beside and below the day, water that settles, numbers above or under it, and lights that stop when hidden or when animation is off. Pictures with made-up content were reviewed in dark, light and high contrast at 460 and 280.
+- Not run: pulling by hand in the running app, Narrator on the clock face, and a real high contrast theme.
+
 ## Agent timelines
 
 - The Tasks window shows when each task ran and when it waited for you, as one bar and in words. A line below sums up everything that ended since Island started. The card has the same button.

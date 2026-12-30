@@ -329,6 +329,9 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
 
     public string Lead => Project.Length > 0 ? $"  {Project} · " : "  ";
 
+    /// <summary>A light runs along the row while something works.</summary>
+    public Visibility WorkVisibility => Show(_state is { Item: { State: TaskState.Running, Stale: false } });
+
     public FontWeight StateWeight => Project.Length > 0 ? FontWeights.Normal : FontWeights.SemiBold;
 
     /// <summary>The first of two lines, on a narrow row.</summary>

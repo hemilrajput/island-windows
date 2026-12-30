@@ -4,24 +4,68 @@
              xmlns:local="clr-namespace:Island.Desktop"
              x:ClassModifier="internal" Focusable="False">
     <StackPanel>
-        <DockPanel Margin="4,0,4,12">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <StackPanel x:Name="BatteryPart" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ContentControl x:Name="BatteryGlyph" Style="{DynamicResource Island.Glyph}" FontSize="20" Foreground="{DynamicResource Island.Good}" />
-                    <TextBlock x:Name="BatteryText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,1" />
-                </StackPanel>
-                <ContentControl x:Name="NetworkGlyph" Style="{DynamicResource Island.Glyph}" FontSize="17" Margin="14,0,0,0" />
-            </StackPanel>
-            <TextBlock x:Name="ClockText" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" LineHeight="32" LineStackingStrategy="BlockLineHeight" />
-            <TextBlock x:Name="DateText" FontSize="13" VerticalAlignment="Bottom" Margin="10,0,8,5" TextTrimming="CharacterEllipsis"
-                       Foreground="{DynamicResource Island.Secondary}" />
-        </DockPanel>
-        <local:SquareGrid x:Name="Tiles">
-            <local:GlyphButton x:Name="TasksTile" Style="{DynamicResource Island.SquareTile}" Glyph="&#xE9D5;" Click="OnTasks" />
-            <local:GlyphButton x:Name="NextTile" Style="{DynamicResource Island.SquareTile}" Glyph="&#xE787;" Label="Next" Click="OnTime" />
-            <local:GlyphButton x:Name="TimerTile" Style="{DynamicResource Island.SquareTile}" Glyph="&#xE916;" Click="OnTimer" />
-            <local:GlyphButton x:Name="DropZone" Style="{DynamicResource Island.SquareDrop}" Click="OnShelf" />
-        </local:SquareGrid>
+        <local:HeroGrid x:Name="Hero">
+            <!-- The day as a clock face, with what belongs to a watch in the corners. -->
+            <Border x:Name="DayPart" Style="{DynamicResource Island.Block}" CornerRadius="20">
+                <Grid>
+                    <local:DayDial x:Name="Day" Margin="9" />
+                    <Button x:Name="DayCentre" Style="{DynamicResource Island.RoundButton}" Width="136" Height="136" Click="OnTime">
+                        <StackPanel MaxWidth="116">
+                            <TextBlock x:Name="ClockText" FontSize="34" FontWeight="SemiBold" HorizontalAlignment="Center" LineHeight="38" LineStackingStrategy="BlockLineHeight"
+                                       Typography.NumeralAlignment="Tabular" />
+                            <TextBlock x:Name="DateText" FontSize="12" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                            <StackPanel x:Name="NextPart" Margin="0,5,0,0">
+                                <TextBlock x:Name="NextText" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="NextWhen" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="DropZone" Style="{DynamicResource Island.CornerDrop}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Click="OnShelf" />
+                    <Border x:Name="DropCount" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="29,5,0,0" MinWidth="16" Height="16" CornerRadius="8" Padding="4,0" IsHitTestVisible="False"
+                            Background="{DynamicResource Island.Active}">
+                        <TextBlock x:Name="DropCountText" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1" Foreground="{DynamicResource Island.OnActive}" />
+                    </Border>
+                    <Grid x:Name="BatteryPart" Width="32" Height="32" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Background="Transparent">
+                        <local:Dial x:Name="BatteryDial" />
+                        <TextBlock x:Name="BatteryText" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1" />
+                    </Grid>
+                    <Button x:Name="TimerButton" Style="{DynamicResource Island.Corner}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Click="OnTimer" />
+                    <ContentControl x:Name="NetworkGlyph" Style="{DynamicResource Island.Glyph}" FontSize="17" Width="32" Height="32" HorizontalContentAlignment="Center" HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom" Margin="8" />
+                </Grid>
+            </Border>
+            <Border x:Name="ProcessorPart" Style="{DynamicResource Island.Block}" CornerRadius="16">
+                <Grid>
+                    <local:Liquid x:Name="ProcessorLevel" Radius="15" />
+                    <ContentControl x:Name="ProcessorMark" Style="{DynamicResource Island.Glyph}" Content="&#xEEA1;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="11,10,0,0" />
+                    <TextBlock x:Name="ProcessorText" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="11,0,4,8" Typography.NumeralAlignment="Tabular" />
+                </Grid>
+            </Border>
+            <Border x:Name="MemoryPart" Style="{DynamicResource Island.Block}" CornerRadius="16">
+                <Grid>
+                    <local:Liquid x:Name="MemoryLevel" Radius="15" Brush="{DynamicResource Island.FlowEnd}" />
+                    <ContentControl x:Name="MemoryMark" Style="{DynamicResource Island.Glyph}" Content="&#xEEA0;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="11,10,0,0" />
+                    <TextBlock x:Name="MemoryText" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="11,0,4,8" Typography.NumeralAlignment="Tabular" />
+                </Grid>
+            </Border>
+            <Border x:Name="GraphicsPart" Style="{DynamicResource Island.Block}" CornerRadius="16">
+                <Grid>
+                    <local:Liquid x:Name="GraphicsLevel" Radius="15" Brush="{DynamicResource Island.FlowMiddle}" />
+                    <ContentControl x:Name="GraphicsMark" Style="{DynamicResource Island.Glyph}" Content="&#xE7F4;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="11,10,0,0" />
+                    <TextBlock x:Name="GraphicsText" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="11,0,4,8" Typography.NumeralAlignment="Tabular" />
+                </Grid>
+            </Border>
+            <!-- The temperature where the PC tells, otherwise how full its drive is. -->
+            <Border x:Name="LastPart" Style="{DynamicResource Island.Block}" CornerRadius="16">
+                <Grid>
+                    <local:Liquid x:Name="LastLevel" Radius="15" />
+                    <ContentControl x:Name="LastMark" Style="{DynamicResource Island.Glyph}" Content="" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="11,10,0,0" />
+                    <TextBlock x:Name="LastText" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="11,0,4,8" Typography.NumeralAlignment="Tabular" />
+                </Grid>
+            </Border>
+        </local:HeroGrid>
+        <!-- The desktop only. A card lists the tasks above. -->
+        <local:GlyphButton x:Name="TasksTile" Style="{DynamicResource Island.InfoTile}" Glyph="&#xE9D5;" Margin="0,8,0,0" Click="OnTasks" />
         <!-- Always the same height, so nothing below moves when the weather arrives. -->
         <Border x:Name="WeatherRow" Style="{DynamicResource Island.Block}" Margin="0,8,0,0" Padding="12,0" Height="56" ToolTip="Weather from Open-Meteo.com">
             <DockPanel>
@@ -36,33 +80,6 @@
         </Border>
         <!-- One row for the most that can be added. Fewer keep the same size. -->
         <UniformGrid x:Name="SitesRow" Rows="1" Columns="6" Margin="-3,8,-3,0" />
-        <local:SquareGrid x:Name="Stats" Margin="0,8,0,0">
-            <Border x:Name="ProcessorPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
-                <StackPanel VerticalAlignment="Center">
-                    <local:Dial x:Name="ProcessorDial" Width="44" Height="44" Glyph="&#xEEA1;" />
-                    <TextBlock x:Name="ProcessorText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,0" />
-                </StackPanel>
-            </Border>
-            <Border x:Name="MemoryPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
-                <StackPanel VerticalAlignment="Center">
-                    <local:Dial x:Name="MemoryDial" Width="44" Height="44" Glyph="&#xEEA0;" Brush="{DynamicResource Island.FlowEnd}" />
-                    <TextBlock x:Name="MemoryText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,0" />
-                </StackPanel>
-            </Border>
-            <Border x:Name="GraphicsPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
-                <StackPanel VerticalAlignment="Center">
-                    <local:Dial x:Name="GraphicsDial" Width="44" Height="44" Glyph="&#xE7F4;" Brush="{DynamicResource Island.FlowMiddle}" />
-                    <TextBlock x:Name="GraphicsText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,0" />
-                </StackPanel>
-            </Border>
-            <!-- The temperature where the PC tells, otherwise how full its drive is. -->
-            <Border x:Name="LastPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
-                <StackPanel VerticalAlignment="Center">
-                    <local:Dial x:Name="LastDial" Width="44" Height="44" />
-                    <TextBlock x:Name="LastText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,0" />
-                </StackPanel>
-            </Border>
-        </local:SquareGrid>
         <!-- The desktop only. A card has a lock at the top. -->
         <DockPanel x:Name="PrivacyRow" Margin="4,10,0,0">
             <Button x:Name="PrivacyButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallQuietButton}" Click="OnSettings" />
