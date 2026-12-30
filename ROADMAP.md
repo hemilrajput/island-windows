@@ -31,10 +31,10 @@ Work in dependency order. Each ticket produces a testable result. Tick a box onl
 
 ## M3 · Shared task inbox
 
-- [ ] **I-13 — Reducer.** Implement immutable task transitions, sequence handling, incomplete evidence, unread state, bounded history, stale detection and fake time.
-- [ ] **I-14 — Router.** Implement source-first, foreground-first and primary-only policies, with a single alert reservation and optional sound.
+- [x] **I-13 — Reducer.** Implement immutable task transitions, sequence handling, incomplete evidence, unread state, bounded history, stale detection and fake time.
+- [x] **I-14 — Router.** Implement source-first, foreground-first and primary-only policies, with a single alert reservation and optional sound.
 - [ ] **I-15 — Task UI.** Show active, waiting and recent items from a shared snapshot. Add a verified-window action, global mark-read and dismiss.
-- [ ] **I-16 — Stress.** Simulate simultaneous task completions, a removed target and multiple monitors while a banner is being shown.
+- [x] **I-16 — Stress.** Simulate simultaneous task completions, a removed target and multiple monitors while a banner is being shown.
 
 **Exit criterion.** R01-R16 pass with deterministic fake adapters and at least one two-display demonstration. Repeated delivery produces no duplicated notices.
 

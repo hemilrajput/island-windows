@@ -37,6 +37,8 @@ internal partial class SettingsWindow : Window
 
     public event Action? IdentifyRequested;
 
+    public event Action? TestRequested;
+
     private Surface? Selected => _topology.Screens.FirstOrDefault(s => s.Id == _selected);
 
     private DisplayProfile? SelectedProfile =>
@@ -64,6 +66,8 @@ internal partial class SettingsWindow : Window
             HideButton.Content = settings.PresentationHidden ? "S_how islands" : "_Hide all islands";
             Mode.SelectedIndex = (int)settings.DisplayMode;
             ThemeChoice.SelectedIndex = (int)settings.Theme;
+            Routing.SelectedIndex = (int)settings.Routing;
+            Sound.IsChecked = settings.SoundEnabled;
             ShowDisplay(settings);
         }
         finally
@@ -140,7 +144,9 @@ internal partial class SettingsWindow : Window
                 Width = Math.Max(1, rects[i].Width - 4), Height = Math.Max(1, rects[i].Height - 4),
             };
             AutomationProperties.SetName(button, $"Display {i + 1}{(screen.Primary ? ", primary" : "")}");
-            button.Click += (_, _) =>
+            // Assistive technology toggles without raising Click, so follow the checked state instead.
+            button.Unchecked += (_, _) => button.IsChecked = true;
+            button.Checked += (_, _) =>
             {
                 _selected = screen.Id;
                 Update(_topology, Notice.Text.Length == 0 ? null : Notice.Text);
@@ -163,9 +169,21 @@ internal partial class SettingsWindow : Window
         {
             var mode = (DisplayMode)Mode.SelectedIndex;
             var theme = (IslandTheme)ThemeChoice.SelectedIndex;
-            _service.Update(s => s with { DisplayMode = mode, Theme = theme }, prompt: true);
+            var routing = (RoutingMode)Routing.SelectedIndex;
+            _service.Update(s => s with { DisplayMode = mode, Theme = theme, Routing = routing }, prompt: true);
         }
     }
+
+    private void OnSound(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = Sound.IsChecked == true;
+            _service.Update(s => s with { SoundEnabled = enabled });
+        }
+    }
+
+    private void OnTest(object sender, RoutedEventArgs e) => TestRequested?.Invoke();
 
     private void OnProtection(object sender, RoutedEventArgs e)
     {

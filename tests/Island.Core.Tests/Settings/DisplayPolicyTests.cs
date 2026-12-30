@@ -110,6 +110,19 @@ public class DisplayPolicyTests
         Assert.Equal([LaptopId], SettingsEditor.ForgetProfile(Saved, DeskId).Profiles.Select(p => p.Id));
     }
 
+    [Fact]
+    public void Window_touching_any_protected_display_is_generic()
+    {
+        Topology both = Match(Saved, Laptop, Desk);
+        Topology unknown = Match(Saved, Laptop, Desk with { Identity = new("other", "model-c") });
+        var laptopOnly = new PixelRect(100, 100, 500, 500);
+        var spanning = new PixelRect(-100, 100, 500, 500);
+        Assert.Equal(PrivacyLevel.Details, WindowPrivacy.Resolve(laptopOnly, unknown, Saved));
+        Assert.Equal(PrivacyLevel.Generic, WindowPrivacy.Resolve(spanning, unknown, Saved));
+        Assert.Equal(PrivacyLevel.Details, WindowPrivacy.Resolve(spanning, both, Saved));
+        Assert.Equal(PrivacyLevel.Generic, WindowPrivacy.Resolve(new(9000, 0, 9100, 100), both, Saved));
+    }
+
     private static Topology Match(IslandSettings settings, params Surface[] screens) =>
         DisplayPolicy.MatchProfiles(new Topology(1, screens), settings);
 }

@@ -7,6 +7,8 @@ namespace Island.Core.Settings;
 public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyLevel Privacy, FullscreenMode Fullscreen)
 {
     public PanelSpec Expanded => Compact with { Width = PanelSpec.Expanded.Width, Height = PanelSpec.Expanded.Height };
+
+    public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64) };
 }
 
 public static class DisplayPolicy
@@ -56,5 +58,21 @@ public static class DisplayPolicy
             enabled, compact,
             surface.MustBeGeneric ? PrivacyLevel.Generic : o.Privacy ?? PrivacyLevel.Generic,
             o.Fullscreen ?? d.Fullscreen);
+    }
+}
+
+public static class WindowPrivacy
+{
+    /// <summary>Details need every display the window touches to allow them.</summary>
+    public static PrivacyLevel Resolve(PixelRect window, Topology topology, IslandSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(topology);
+        Surface[] touched = [.. topology.Screens.Where(s =>
+            window.Left < s.Bounds.Right && window.Right > s.Bounds.Left
+            && window.Top < s.Bounds.Bottom && window.Bottom > s.Bounds.Top)];
+        return touched.Length > 0
+            && touched.All(s => DisplayPolicy.Resolve(s, settings).Privacy == PrivacyLevel.Details)
+                ? PrivacyLevel.Details
+                : PrivacyLevel.Generic;
     }
 }

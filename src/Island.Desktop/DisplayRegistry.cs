@@ -29,13 +29,13 @@ internal sealed class DisplayRegistry : IDisposable
         _timer.Tick += OnTimer;
     }
 
-    /// <summary>A change was signalled; the current snapshot may be out of date.</summary>
-    public event Action? Invalidated;
-
     /// <summary>A scan failed, so surfaces cannot be trusted until the next update.</summary>
     public event Action? Unreliable;
 
     public event Action? Updated;
+
+    /// <summary>A newer snapshot is on its way, so windows may be out of date.</summary>
+    public bool IsPending => _tracker.Current.Generation != _tracker.RequestedGeneration;
 
     public Topology Current => _tracker.Current;
 
@@ -49,7 +49,6 @@ internal sealed class DisplayRegistry : IDisposable
         _tracker.Invalidate();
         _failures = 0;
         Schedule(_coalescer.Signal());
-        Invalidated?.Invoke();
     }
 
     public void Dispose()

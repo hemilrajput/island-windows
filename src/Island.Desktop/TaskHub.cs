@@ -1,0 +1,123 @@
+using System.Windows.Threading;
+using Island.Core.Geometry;
+using Island.Core.Tasks;
+using Island.Windows.Windowing;
+
+namespace Island.Desktop;
+
+/// <summary>
+/// The single task store shared by every window. Quiet updates are published at most four times
+/// a second; everything else is published at once. Dispatcher-owned.
+/// </summary>
+internal sealed class TaskHub : IDisposable
+{
+    private readonly TaskReducer _reducer;
+    private readonly TimeProvider _clock;
+    private readonly Dictionary<TaskKey, SourceWindow> _sources = [];
+    private readonly DispatcherTimer _publish;
+    private readonly DispatcherTimer _housekeeping;
+
+    public TaskHub(TimeProvider clock, Dispatcher dispatcher)
+    {
+        _clock = clock;
+        _reducer = new TaskReducer(clock);
+        _publish = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromMilliseconds(250) };
+        _publish.Tick += (_, _) => Publish();
+        _housekeeping = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(30) };
+        _housekeeping.Tick += (_, _) =>
+        {
+            _reducer.MarkStale();
+            Publish(); // Also refreshes relative times.
+        };
+    }
+
+    public event Action<TaskSnapshot>? Changed;
+
+    public event Action<TaskTransition>? Accepted;
+
+    public TaskSnapshot Snapshot => _reducer.Snapshot;
+
+    public DateTimeOffset Now => _clock.GetUtcNow();
+
+    /// <summary>The source window must come from local observation, never from the report.</summary>
+    public ReduceResult Report(TaskReport report, SourceWindow? source = null)
+    {
+        ReduceResult result = _reducer.Apply(report, out TaskTransition? transition);
+        if (transition is null)
+        {
+            return result;
+        }
+
+        if (source is not null)
+        {
+            _sources[report.Key] = source;
+        }
+
+        if (transition.Alerts || report.IsTerminal)
+        {
+            Publish();
+        }
+        else
+        {
+            _publish.Start();
+        }
+
+        Accepted?.Invoke(transition);
+        return result;
+    }
+
+    /// <summary>Reports a made-up failed test run, using the last active window as its origin.</summary>
+    public void SendTest(SourceWindow? source) => Report(
+        new TaskReport(
+            Guid.NewGuid(), Guid.NewGuid(), 1, TaskSource.Synthetic, "example", TaskActivity.Test,
+            TaskState.Failed, Now, ExitCode: 1),
+        source);
+
+    public bool CanOpen(TaskKey key) => _sources.TryGetValue(key, out SourceWindow? source) && source.IsAlive;
+
+    public PixelRect? GetSourceMonitor(TaskKey key) => _sources.GetValueOrDefault(key)?.Monitor;
+
+    public void Open(TaskKey key)
+    {
+        if (_sources.GetValueOrDefault(key)?.Activate() == true)
+        {
+            MarkRead(key);
+        }
+    }
+
+    public void MarkRead(TaskKey key) => PublishIf(_reducer.MarkRead(key));
+
+    public void MarkAllRead() => PublishIf(_reducer.MarkAllRead());
+
+    public void Dismiss(TaskKey key) => PublishIf(_reducer.Dismiss(key));
+
+    public void Dispose()
+    {
+        _publish.Stop();
+        _housekeeping.Stop();
+        Changed = null;
+        Accepted = null;
+    }
+
+    private void PublishIf(bool changed)
+    {
+        if (changed)
+        {
+            Publish();
+        }
+    }
+
+    private void Publish()
+    {
+        _publish.Stop();
+        TaskSnapshot snapshot = _reducer.Snapshot;
+        _housekeeping.IsEnabled = snapshot.Items.Count > 0; // No timer while there is nothing to show.
+        var live = snapshot.Items.Select(i => i.Key).ToHashSet();
+        foreach (TaskKey key in _sources.Keys.Where(k => !live.Contains(k)).ToArray())
+        {
+            _sources.Remove(key);
+        }
+
+        Changed?.Invoke(snapshot);
+    }
+}

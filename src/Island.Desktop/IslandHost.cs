@@ -4,8 +4,8 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
-using Island.Core.Presentation;
 using Island.Core.Settings;
+using Island.Core.Tasks;
 using Island.Windows.Windowing;
 
 namespace Island.Desktop;
@@ -25,14 +25,18 @@ internal sealed class IslandHost : IDisposable
     private EffectiveDisplay _display;
     private TimeSpan _hoverOpen;
     private TimeSpan _hoverClose;
-    private bool _expanded;
+    private readonly TaskHub _tasks;
+    private IslandView _view;
+    private TaskItem? _alert;
+    private bool _redacted;
     private bool _requestedVisible;
     private bool _hasRoom;
     private bool _disposed;
     private (long Width, long Height, int Dpi) _clip;
 
-    public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings)
+    public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings, TaskHub tasks)
     {
+        _tasks = tasks;
         _surface = surface;
         _display = display;
         ApplyView(settings);
@@ -81,7 +85,49 @@ internal sealed class IslandHost : IDisposable
         ApplyVisibility();
     }
 
-    public void SetStatus(IslandStatus status) => _window.SetStatus(status);
+    private PrivacyLevel Privacy => _redacted ? PrivacyLevel.Generic : _display.Privacy;
+
+    public void RefreshTasks() => _window.SetTasks(_tasks, _tasks.Snapshot, Privacy);
+
+    /// <summary>Withholds details while a display change is unconfirmed.</summary>
+    public void SetRedacted(bool redacted)
+    {
+        if (_redacted != redacted)
+        {
+            _redacted = redacted;
+            RefreshPrivacy();
+        }
+    }
+
+    /// <summary>Shows one alert and runs the callback after its first rendered frame.</summary>
+    public void ShowAlert(TaskItem task, bool inline, Action rendered)
+    {
+        _alert = task;
+        _window.SetAlert(task, Privacy, inline);
+        if (!inline)
+        {
+            SetView(IslandView.Banner);
+        }
+
+        // Loaded runs after Render, so the frame has been produced by then.
+        _window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (!_disposed && _alert == task && _window.IsVisible)
+            {
+                rendered();
+            }
+        });
+    }
+
+    public void HideAlert()
+    {
+        _alert = null;
+        _window.SetAlert(null, Privacy, false);
+        if (_view == IslandView.Banner)
+        {
+            SetView(IslandView.Compact);
+        }
+    }
 
     public void SetVisible(bool visible)
     {
@@ -98,9 +144,12 @@ internal sealed class IslandHost : IDisposable
             return false;
         }
 
-        _expanded = expanded;
-        _window.SetExpanded(expanded);
-        Place();
+        if (expanded && _view == IslandView.Banner)
+        {
+            HideAlert(); // The card already lists the task.
+        }
+
+        SetView(expanded ? IslandView.Expanded : IslandView.Compact);
         return true;
     }
 
@@ -128,12 +177,34 @@ internal sealed class IslandHost : IDisposable
     {
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
-        _window.SetPrivacy(_display.Privacy);
+        RefreshPrivacy();
+    }
+
+    private void RefreshPrivacy()
+    {
+        RefreshTasks();
+        if (_alert is not null)
+        {
+            _window.SetAlert(_alert, Privacy, _view == IslandView.Expanded);
+        }
+    }
+
+    private void SetView(IslandView view)
+    {
+        _hover.Stop();
+        _view = view;
+        _window.SetView(view);
+        Place();
     }
 
     private void Place()
     {
-        PanelSpec panel = _expanded ? _display.Expanded : _display.Compact;
+        PanelSpec panel = _view switch
+        {
+            IslandView.Expanded => _display.Expanded,
+            IslandView.Banner => _display.Banner,
+            _ => _display.Compact,
+        };
         PixelRect? target = PlacementPolicy.CalculateBounds(_surface.Work, _surface.Dpi, panel);
         _hasRoom = target is not null;
         if (target is null)
@@ -197,9 +268,9 @@ internal sealed class IslandHost : IDisposable
             }
         });
 
-    private void OnMouseEnter(object sender, MouseEventArgs e) => StartHover(_hoverOpen, !_expanded);
+    private void OnMouseEnter(object sender, MouseEventArgs e) => StartHover(_hoverOpen, _view == IslandView.Compact);
 
-    private void OnMouseLeave(object sender, MouseEventArgs e) => StartHover(_hoverClose, _expanded);
+    private void OnMouseLeave(object sender, MouseEventArgs e) => StartHover(_hoverClose, _view == IslandView.Expanded);
 
     private void StartHover(TimeSpan delay, bool needed)
     {
@@ -214,11 +285,11 @@ internal sealed class IslandHost : IDisposable
     private void OnHoverElapsed(object? sender, EventArgs e)
     {
         _hover.Stop();
-        if (_expanded && !_window.IsMouseOver)
+        if (_view == IslandView.Expanded && !_window.IsMouseOver)
         {
             CollapseRequested?.Invoke(this);
         }
-        else if (!_expanded && _window.IsMouseOver)
+        else if (_view == IslandView.Compact && _window.IsMouseOver)
         {
             ExpandRequested?.Invoke(this, false);
         }

@@ -1,8 +1,16 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Settings;
+using Island.Core.Tasks;
 using Island.Desktop;
 using Island.Windows.Shell;
 using Island.Windows.Windowing;
@@ -21,7 +29,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Fifty_reconnects_leave_no_orphan_windows() => OnDispatcher(() =>
     {
-        var coordinator = new WindowCoordinator();
+        var coordinator = new WindowCoordinator(Hub());
         Apply(coordinator, A);
         nint survivor = Assert.Single(coordinator.Hosts).Handle;
 
@@ -42,7 +50,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Reapplying_a_snapshot_keeps_the_same_windows() => OnDispatcher(() =>
     {
-        using var coordinator = new WindowCoordinator();
+        using var coordinator = new WindowCoordinator(Hub());
         Apply(coordinator, A, B);
         nint[] before = [.. coordinator.Hosts.Select(h => h.Handle).Order()];
         Apply(coordinator, B, A);
@@ -104,7 +112,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Disabled_display_loses_its_window_and_returns() => OnDispatcher(() =>
     {
-        using var coordinator = new WindowCoordinator();
+        using var coordinator = new WindowCoordinator(Hub());
         Surface saved = A with { Identity = new DisplayIdentity("f", "m") };
         var id = new ProfileId(Guid.NewGuid());
         IslandSettings on = SettingsEditor.AddProfile(IslandSettings.Default, saved.Identity!, id, "Laptop");
@@ -122,7 +130,7 @@ public class DesktopLifecycleTests
     [Fact]
     public void Fullscreen_lock_and_presentation_hide_the_right_islands() => OnDispatcher(() =>
     {
-        using var coordinator = new WindowCoordinator();
+        using var coordinator = new WindowCoordinator(Hub());
         Apply(coordinator, A, B);
         Assert.Equal([false, false], Shown());
         coordinator.SetReliable(true);
@@ -139,6 +147,66 @@ public class DesktopLifecycleTests
 
         bool[] Shown() =>
             [.. new[] { A, B }.Select(s => coordinator.Hosts.Single(h => h.SurfaceId == s.Id).IsShown)];
+    });
+
+    [Fact]
+    public void Generic_island_has_no_project_text_even_after_details_were_shown() => OnDispatcher(() =>
+    {
+        using TaskHub hub = Hub();
+        var window = new IslandWindow();
+        var task = new TaskReport(
+            Guid.NewGuid(), Guid.NewGuid(), 1, TaskSource.Synthetic, "secret-project", TaskActivity.Test,
+            TaskState.Failed, hub.Now, ExitCode: 1);
+        Assert.Equal(ReduceResult.Accepted, hub.Report(task));
+        TaskItem item = hub.Snapshot.Items[0];
+        window.SetView(IslandView.Expanded);
+        window.Show();
+        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Details);
+        window.SetAlert(item, PrivacyLevel.Details, inline: true);
+        window.UpdateLayout();
+        Assert.Contains("secret-project", Texts(window));
+
+        window.SetTasks(hub, hub.Snapshot, PrivacyLevel.Generic);
+        window.SetAlert(item, PrivacyLevel.Generic, inline: true);
+        window.UpdateLayout();
+        Assert.DoesNotContain("secret-project", Texts(window));
+        window.Close();
+
+        static string Texts(DependencyObject root)
+        {
+            var text = new System.Text.StringBuilder(AutomationProperties.GetName(root));
+            text.Append((root as TextBlock)?.Text).Append((root as FrameworkElement)?.ToolTip);
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                text.Append(Texts(VisualTreeHelper.GetChild(root, i)));
+            }
+
+            return text.ToString();
+        }
+    });
+
+    [Fact]
+    public void Source_window_is_rejected_after_its_window_closes() => OnDispatcher(() =>
+    {
+        var source = new HwndSource(new HwndSourceParameters("source"));
+        SourceWindow? captured = SourceWindow.Capture(source.Handle);
+        Assert.True(captured!.IsAlive);
+        source.Dispose();
+        Assert.False(captured.IsAlive);
+        Assert.False(captured.Activate());
+        Assert.Null(SourceWindow.Capture(0));
+    });
+
+    [Fact]
+    public void Losing_a_shown_island_is_reported_once_after_reconciling() => OnDispatcher(() =>
+    {
+        using var coordinator = new WindowCoordinator(Hub());
+        var lost = new List<(SurfaceId, int)>();
+        coordinator.SurfaceLost += id => lost.Add((id, coordinator.HostCount));
+        Apply(coordinator, A, B);
+        coordinator.SetReliable(true);
+        Apply(coordinator, A);
+        Assert.Equal([(B.Id, 1)], lost);
     });
 
     [Fact]
@@ -166,6 +234,43 @@ public class DesktopLifecycleTests
         window.Close();
         Assert.False(System.IO.Directory.Exists(directory)); // Viewing settings must not write them.
     });
+
+    [Fact]
+    public void Settings_respond_to_assistive_technology_toggles() => OnDispatcher(() =>
+    {
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "IslandTests-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var service = new SettingsService(new SettingsStore(directory), Dispatcher.CurrentDispatcher);
+            var window = new SettingsWindow(service);
+            window.Update(new Topology(1, [A, B]), null);
+            window.Diagram.Measure(new Size(400, 170));
+            window.Diagram.Arrange(new Rect(0, 0, 400, 170));
+            window.Update(new Topology(1, [A, B]), null);
+
+            Toggle(window.Sound);
+            Assert.True(service.Current.SoundEnabled);
+            Assert.StartsWith("Display 1", window.DisplayTitle.Text);
+            Toggle(window.Diagram.Children.OfType<ToggleButton>().ElementAt(1));
+            Assert.StartsWith("Display 2", window.DisplayTitle.Text);
+            Toggle(window.Diagram.Children.OfType<ToggleButton>().ElementAt(1));
+            Assert.StartsWith("Display 2", window.DisplayTitle.Text);
+            Assert.Single(window.Diagram.Children.OfType<ToggleButton>(), b => b.IsChecked == true);
+            window.Close();
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(directory))
+            {
+                System.IO.Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        static void Toggle(ToggleButton button) =>
+            ((IToggleProvider)UIElementAutomationPeer.CreatePeerForElement(button).GetPattern(PatternInterface.Toggle)).Toggle();
+    });
+
+    private static TaskHub Hub() => new(TimeProvider.System, Dispatcher.CurrentDispatcher);
 
     private static void Apply(WindowCoordinator coordinator, params Surface[] screens) =>
         coordinator.Apply(new Topology(1, screens), IslandSettings.Default);

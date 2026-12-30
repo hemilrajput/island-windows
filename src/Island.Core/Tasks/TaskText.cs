@@ -13,6 +13,24 @@ public static class TaskText
 
     public static string Detailed(TaskItem task) => $"{task.Project} · {Describe(task)}";
 
+    /// <summary>Coarse age, so rows do not change every second.</summary>
+    public static string Age(TimeSpan age) => age switch
+    {
+        { TotalMinutes: < 1 } => "just now",
+        { TotalHours: < 1 } => $"{(int)age.TotalMinutes} min ago",
+        _ => $"{(int)age.TotalHours} h ago",
+    };
+
+    /// <summary>A symbol for each kind of state, so colour is never the only cue.</summary>
+    public static string Symbol(TaskItem task) => task switch
+    {
+        { Stale: true } => "?",
+        { State: TaskState.Waiting or TaskState.Failed } => "!",
+        { State: TaskState.Running } => "…",
+        { State: TaskState.Cancelled } => "–",
+        _ => "✓",
+    };
+
     private static string Describe(TaskItem task) => task switch
     {
         { Stale: true } => "Status unknown",

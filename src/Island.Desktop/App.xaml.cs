@@ -1,9 +1,11 @@
+using System.Media;
 using System.Windows;
 using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
-using Island.Core.Presentation;
+using Island.Core.Alerts;
 using Island.Core.Settings;
+using Island.Core.Tasks;
 using Island.Windows.Displays;
 using Island.Windows.Shell;
 using Island.Windows.Windowing;
@@ -27,7 +29,10 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private TaskWindow? _taskWindow;
     private Topology _topology = Topology.Empty;
-    private IslandStatus _status = IslandStatus.Empty;
+    private TaskHub? _tasks;
+    private AlertCoordinator? _alerts;
+    private DispatcherTimer? _alertTimer;
+    private readonly List<TaskTransition> _held = [];
     private ShortcutSettings? _boundShortcuts;
     private string? _shortcutNotice;
 #if DEBUG
@@ -58,7 +63,8 @@ public partial class App : Application
         }
 
         _settings = new SettingsService(new SettingsStore(SettingsStore.DefaultDirectory), Dispatcher);
-        _windows = new WindowCoordinator();
+        _tasks = new TaskHub(TimeProvider.System, Dispatcher);
+        _windows = new WindowCoordinator(_tasks);
         _badges = new IdentifyBadges();
         _displays = new DisplayRegistry(new DisplayProbe(), Dispatcher, TimeProvider.System);
         _observer = new DesktopObserver();
@@ -66,12 +72,14 @@ public partial class App : Application
 
         _settings.Changed += ApplySettings;
         _windows.TaskWindowRequested += OpenTasks;
-        _displays.Invalidated += _windows.CollapseAll;
         _displays.Unreliable += () => _windows.SetReliable(false);
         _displays.Updated += () =>
         {
             Reconcile();
+            _windows.SetRedacted(false);
             _windows.SetReliable(true);
+            UpdateTaskWindow();
+            ReleaseHeldAlerts();
         };
         _observer.Changed += _observerThrottle.Start; // Starting a running timer does not delay it.
         _observerThrottle.Tick += (_, _) =>
@@ -79,8 +87,42 @@ public partial class App : Application
             _observerThrottle.Stop();
             UpdateOccupied();
         };
-        _shell.DisplaysChanged += () =>
+        _alerts = new AlertCoordinator(TimeProvider.System, ReadRoutingSnapshot);
+        _alertTimer = new DispatcherTimer();
+        _alertTimer.Tick += (_, _) =>
         {
+            _alerts.Advance();
+            ScheduleAlerts();
+        };
+        _alerts.Present += PresentAlert;
+        _alerts.Withdraw += _windows.HideAlert;
+        _alerts.Delivered += () =>
+        {
+            if (_settings.Current.SoundEnabled)
+            {
+                SystemSounds.Asterisk.Play();
+            }
+        };
+        _windows.SurfaceLost += surface =>
+        {
+            _alerts.TargetLost(surface);
+            ScheduleAlerts();
+        };
+        _tasks.Changed += _ =>
+        {
+            _windows.RefreshTasks();
+            UpdateTaskWindow();
+        };
+        _tasks.Accepted += OnTaskAccepted;
+        _shell.DisplaysChanged += suspicious =>
+        {
+            if (suspicious)
+            {
+                // Windows may already be mirroring, so withhold details until a scan confirms.
+                _windows.SetRedacted(true);
+                _taskWindow?.Refresh(PrivacyLevel.Generic);
+            }
+
             Theme.Apply(Resources, _settings.Current.Theme);
             _displays.Invalidate();
         };
@@ -98,7 +140,7 @@ public partial class App : Application
 
         _displays.Invalidate();
 #if DEBUG
-        _demo = new DemoFeed(SetStatus);
+        _demo = new DemoFeed(_tasks);
 #endif
     }
 
@@ -107,6 +149,9 @@ public partial class App : Application
 #if DEBUG
         _demo?.Dispose();
 #endif
+        _alertTimer?.Stop();
+        _alerts?.Clear();
+        _tasks?.Dispose();
         _observerThrottle?.Stop();
         _observer?.Dispose();
         _displays?.Dispose();
@@ -127,6 +172,7 @@ public partial class App : Application
         if (settings.PresentationHidden)
         {
             _taskWindow?.Close();
+            ClearAlerts();
         }
 
         if (settings.Shortcuts != _boundShortcuts)
@@ -157,17 +203,85 @@ public partial class App : Application
         _topology = DisplayPolicy.MatchProfiles(_displays!.Current, settings);
         _windows!.Apply(_topology, settings);
         UpdateOccupied();
+        UpdateTaskWindow();
         UpdateSettingsWindow();
     }
 
     private void UpdateOccupied() =>
         _windows!.SetOccupied(FullscreenPolicy.FindOccupied(DesktopObserver.ReadWindows(), _topology.Screens));
 
-    private void SetStatus(IslandStatus status)
+    private void UpdateTaskWindow()
     {
-        _status = status;
-        _windows!.SetStatus(status);
-        _taskWindow?.SetStatus(status);
+        if (_taskWindow is { } window)
+        {
+            window.Refresh(!_displays!.IsPending && window.NativeBounds is { } bounds
+                ? WindowPrivacy.Resolve(bounds, _topology, _settings!.Current)
+                : PrivacyLevel.Generic);
+        }
+    }
+
+    private SurfaceId? FindSurface(PixelRect? monitor) =>
+        monitor is null ? null : _topology.Screens.FirstOrDefault(s => s.Bounds == monitor)?.Id;
+
+    private RoutingSnapshot ReadRoutingSnapshot() => new(
+        _windows!.GetRoutingScreens(), _settings!.Current.Routing,
+        FindSurface(_observer!.GetForegroundMonitor()), FindSurface(DesktopObserver.GetPointerMonitor()),
+        _windows.Expanded, Suppressed: !_windows.IsVisible);
+
+    private void OnTaskAccepted(TaskTransition transition)
+    {
+        if (!transition.Alerts)
+        {
+            return;
+        }
+
+        if (_displays!.IsPending)
+        {
+            // Never present on windows that may be about to disappear. Old alerts expire on release.
+            if (_windows!.IsVisible && _held.Count < AlertCoordinator.MaximumQueued)
+            {
+                _held.Add(transition);
+            }
+
+            return;
+        }
+
+        _alerts!.Submit(transition, () => FindSurface(_tasks!.GetSourceMonitor(transition.Task.Key)));
+        ScheduleAlerts();
+    }
+
+    private void ReleaseHeldAlerts()
+    {
+        TaskTransition[] held = [.. _held];
+        _held.Clear();
+        foreach (TaskTransition transition in held)
+        {
+            OnTaskAccepted(transition);
+        }
+    }
+
+    private void PresentAlert(TaskTransition transition, RouteDecision route) =>
+        _windows!.ShowAlert(route.Target, transition.Task, route.Inline, () =>
+        {
+            _alerts!.Confirm(transition.EventId);
+            ScheduleAlerts();
+        });
+
+    private void ScheduleAlerts()
+    {
+        _alertTimer!.Stop();
+        if (_alerts!.NextDeadline is { } due)
+        {
+            _alertTimer.Interval = due;
+            _alertTimer.Start();
+        }
+    }
+
+    private void ClearAlerts()
+    {
+        _held.Clear();
+        _alerts!.Clear();
+        ScheduleAlerts();
     }
 
     private void OnLockChanged(bool locked)
@@ -176,6 +290,7 @@ public partial class App : Application
         if (locked)
         {
             _taskWindow?.Close();
+            ClearAlerts();
         }
     }
 
@@ -252,7 +367,7 @@ public partial class App : Application
 
         screen ??= ScreenChooser.ForegroundFirst(
             _topology.Screens.Where(s => DisplayPolicy.Resolve(s, _settings!.Current).Enabled),
-            Find(_observer!.GetForegroundMonitor()), Find(DesktopObserver.GetPointerMonitor()));
+            FindSurface(_observer!.GetForegroundMonitor()), FindSurface(DesktopObserver.GetPointerMonitor()));
         if (screen is null)
         {
             ShowSettings();
@@ -261,15 +376,15 @@ public partial class App : Application
 
         if (_taskWindow is null)
         {
-            _taskWindow = new TaskWindow();
+            _taskWindow = new TaskWindow(_tasks!);
+            _taskWindow.Moved += UpdateTaskWindow;
             _taskWindow.SettingsRequested += ShowSettings;
             _taskWindow.Closed += (_, _) => _taskWindow = null;
-            _taskWindow.SetStatus(_status);
+            _taskWindow.Refresh(PrivacyLevel.Generic); // Until its display is known.
         }
 
         _taskWindow.Open(screen);
-
-        SurfaceId? Find(PixelRect? monitor) => _topology.Screens.FirstOrDefault(s => s.Bounds == monitor)?.Id;
+        UpdateTaskWindow();
     }
 
     private void ShowSettings()
@@ -280,6 +395,7 @@ public partial class App : Application
             _settingsWindow.RefreshRequested += () => _displays!.Invalidate();
             _settingsWindow.HideRequested += TogglePresentation;
             _settingsWindow.IdentifyRequested += Identify;
+            _settingsWindow.TestRequested += () => _tasks!.SendTest(SourceWindow.Capture(_observer!.LastForeground));
             _settingsWindow.ExitRequested += () => Shutdown();
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             UpdateSettingsWindow();

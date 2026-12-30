@@ -34,7 +34,8 @@ internal sealed class ShellWindow : IDisposable
         HasTrayIcon = _tray.Add();
     }
 
-    public event Action? DisplaysChanged;
+    /// <summary>True when content could already be visible on another display.</summary>
+    public event Action<bool>? DisplaysChanged;
 
     public event Action<bool>? LockChanged;
 
@@ -63,16 +64,19 @@ internal sealed class ShellWindow : IDisposable
     {
         switch (message)
         {
-            case WmDisplayChange or WmSettingChange or WmDeviceChange:
+            case WmSettingChange:
+                DisplaysChanged?.Invoke(false);
+                break;
+            case WmDisplayChange or WmDeviceChange:
             case WmPowerBroadcast when wParam is PbtResumeSuspend or PbtResumeAutomatic:
-                DisplaysChanged?.Invoke();
+                DisplaysChanged?.Invoke(true);
                 break;
             case SessionNotifications.Message when wParam is SessionNotifications.Lock:
                 LockChanged?.Invoke(true);
                 break;
             case SessionNotifications.Message when wParam is SessionNotifications.Unlock:
                 LockChanged?.Invoke(false);
-                DisplaysChanged?.Invoke();
+                DisplaysChanged?.Invoke(true);
                 break;
             case TrayIcon.CallbackMessage when TrayIcon.IsMenuRequest(lParam):
                 // Leave the native callback before running a modal menu loop.

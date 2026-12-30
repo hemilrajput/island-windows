@@ -1,0 +1,169 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Island.Core.Presentation;
+using Island.Core.Settings;
+using Island.Core.Tasks;
+
+namespace Island.Desktop;
+
+/// <summary>
+/// Shared task list. In generic mode the rows are removed, not hidden, so no project name stays in
+/// the visual or automation tree.
+/// </summary>
+internal partial class TaskListView : UserControl
+{
+    private readonly ObservableCollection<TaskRow> _rows = [];
+    private TaskHub? _hub;
+
+    public TaskListView()
+    {
+        InitializeComponent();
+        List.ItemsSource = _rows;
+    }
+
+    public void Update(TaskHub hub, TaskSnapshot snapshot, PrivacyLevel privacy)
+    {
+        _hub = hub;
+        bool details = privacy == PrivacyLevel.Details;
+        IslandStatus status = snapshot.Status;
+        Counts.Text = $"Active: {status.Active}\nWaiting for you: {status.Waiting}\nUnread: {status.Unread}\nDetails are hidden on this display.";
+        Counts.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
+        Empty.Visibility = details && snapshot.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!details)
+        {
+            _rows.Clear();
+            return;
+        }
+
+        (TaskKey Key, object Action)? focus = Keyboard.FocusedElement is Button { DataContext: TaskRow row } button
+            && IsAncestorOf(button) ? (row.Key, button.Tag) : null;
+        Synchronise(hub, snapshot.Items);
+        if (focus is { } f && Keyboard.FocusedElement is not Button { DataContext: TaskRow })
+        {
+            UpdateLayout(); // A moved row gets a new container; return focus to the same action.
+            Find(List, b => b.DataContext is TaskRow r && r.Key == f.Key && b.Tag == f.Action)?.Focus();
+        }
+    }
+
+    /// <summary>Edits rows in place so scrolling and unaffected rows stay put.</summary>
+    private void Synchronise(TaskHub hub, IReadOnlyList<TaskItem> items)
+    {
+        var wanted = items.Select(i => i.Key).ToHashSet();
+        for (int i = _rows.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(_rows[i].Key))
+            {
+                _rows.RemoveAt(i);
+            }
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            int existing = -1;
+            for (int j = i; j < _rows.Count && existing < 0; j++)
+            {
+                existing = _rows[j].Key == items[i].Key ? j : -1;
+            }
+
+            if (existing < 0)
+            {
+                _rows.Insert(i, new TaskRow(items[i].Key));
+            }
+            else if (existing != i)
+            {
+                _rows.Move(existing, i);
+            }
+
+            _rows[i].Update(items[i], hub.Now, hub.CanOpen(items[i].Key));
+        }
+    }
+
+    private void OnAction(object sender, RoutedEventArgs e)
+    {
+        if (_hub is not null && sender is Button { DataContext: TaskRow row, Tag: string action })
+        {
+            switch (action)
+            {
+                case "Open":
+                    _hub.Open(row.Key);
+                    break;
+                case "Read":
+                    _hub.MarkRead(row.Key);
+                    break;
+                case "Dismiss":
+                    _hub.Dismiss(row.Key);
+                    break;
+            }
+        }
+    }
+
+    private static Button? Find(DependencyObject parent, Predicate<Button> match)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if ((child is Button button && match(button) ? button : Find(child, match)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+}
+
+internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
+{
+    private (TaskItem Item, string Age, bool CanOpen)? _state;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public TaskKey Key { get; } = key;
+
+    public string Symbol { get; private set; } = string.Empty;
+
+    public string Text { get; private set; } = string.Empty;
+
+    public string Detail { get; private set; } = string.Empty;
+
+    public string Name => $"{Text}, {Detail}";
+
+    public string OpenName => $"Open source of {Text}";
+
+    public string ReadName => $"Mark {Text} as read";
+
+    public string DismissName => $"Dismiss {Text}";
+
+    public FontWeight Weight { get; private set; }
+
+    public Visibility OpenVisibility { get; private set; }
+
+    public Visibility ReadVisibility { get; private set; }
+
+    public Visibility DismissVisibility { get; private set; }
+
+    public void Update(TaskItem item, DateTimeOffset now, bool canOpen)
+    {
+        string age = TaskText.Age(now - item.UpdatedAt);
+        if (_state == (item, age, canOpen))
+        {
+            return;
+        }
+
+        _state = (item, age, canOpen);
+        Symbol = TaskText.Symbol(item);
+        Text = TaskText.Detailed(item);
+        Detail = item.Unread ? $"Unread, {age}" : age;
+        Weight = item.Unread ? FontWeights.SemiBold : FontWeights.Normal;
+        OpenVisibility = Show(canOpen);
+        ReadVisibility = Show(item.Unread);
+        DismissVisibility = Show(!item.IsActive || item.Stale);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
+    private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+}

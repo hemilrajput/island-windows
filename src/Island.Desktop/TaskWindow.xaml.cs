@@ -2,7 +2,8 @@ using System.Windows;
 using System.Windows.Interop;
 using Island.Core.Displays;
 using Island.Core.Geometry;
-using Island.Core.Presentation;
+using Island.Core.Settings;
+using Island.Core.Tasks;
 using Island.Windows.Windowing;
 
 namespace Island.Desktop;
@@ -13,14 +14,29 @@ internal partial class TaskWindow : Window
     private static readonly Dip PreferredWidth = new(560);
     private static readonly Dip PreferredHeight = new(440);
 
-    public TaskWindow() => InitializeComponent();
+    private readonly TaskHub _tasks;
+
+    public TaskWindow(TaskHub tasks)
+    {
+        _tasks = tasks;
+        InitializeComponent();
+        LocationChanged += (_, _) => Moved?.Invoke();
+        SizeChanged += (_, _) => Moved?.Invoke();
+    }
+
+    /// <summary>The window may now touch a display with different privacy.</summary>
+    public event Action? Moved;
+
+    public PixelRect? NativeBounds => OverlayWindow.GetBounds(new WindowInteropHelper(this).Handle);
 
     public event Action? SettingsRequested;
 
-    public void SetStatus(IslandStatus status)
+    public void Refresh(PrivacyLevel privacy)
     {
-        Summary.Text = status.GenericText;
-        Counts.Text = $"Active: {status.Active}\nWaiting for you: {status.Waiting}\nUnread: {status.Unread}";
+        TaskSnapshot snapshot = _tasks.Snapshot;
+        Summary.Text = snapshot.Status.GenericText;
+        ReadAllButton.IsEnabled = snapshot.Status.Unread > 0;
+        Tasks.Update(_tasks, snapshot, privacy);
     }
 
     /// <summary>Shows and activates the window, centred in the chosen work area.</summary>
@@ -38,6 +54,8 @@ internal partial class TaskWindow : Window
         Show();
         Activate();
     }
+
+    private void OnReadAll(object sender, RoutedEventArgs e) => _tasks.MarkAllRead();
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 

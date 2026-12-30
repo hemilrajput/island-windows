@@ -89,6 +89,9 @@ public sealed unsafe partial class DesktopObserver : IDisposable
             : null;
     }
 
+    /// <summary>Zero when no real application window has been active or it has since gone.</summary>
+    public nint LastForeground => _lastForeground != 0 && IsCandidate(_lastForeground) ? _lastForeground : 0;
+
     public static PixelRect? GetPointerMonitor() =>
         GetCursorPos(out long point) ? GetBounds(MonitorFromPoint(point, 0)) : null;
 
@@ -165,7 +168,7 @@ public sealed unsafe partial class DesktopObserver : IDisposable
             : OverlayWindow.GetBounds(hwnd);
     }
 
-    private static PixelRect? GetBounds(nint monitor)
+    internal static PixelRect? GetBounds(nint monitor)
     {
         MonitorInfo info = default;
         info.Size = (uint)sizeof(MonitorInfo);
@@ -225,7 +228,7 @@ public sealed unsafe partial class DesktopObserver : IDisposable
     private static partial int GetClassName(nint hwnd, char* name, int capacity);
 
     [LibraryImport("user32.dll")]
-    private static partial nint MonitorFromWindow(nint hwnd, uint flags);
+    internal static partial nint MonitorFromWindow(nint hwnd, uint flags);
 
     // POINT is two ints passed by value, which the x64 ABI packs into one register.
     [LibraryImport("user32.dll")]

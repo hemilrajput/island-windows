@@ -64,6 +64,20 @@
                         </ComboBox>
                     </StackPanel>
                 </WrapPanel>
+                <WrapPanel>
+                    <StackPanel Margin="0,0,24,0">
+                        <Label Content="Show _alerts on" Target="{Binding ElementName=Routing}" />
+                        <ComboBox x:Name="Routing" SelectionChanged="OnGlobal">
+                            <ComboBoxItem Content="The task's display" />
+                            <ComboBoxItem Content="The display I'm using" />
+                            <ComboBoxItem Content="Primary display only" />
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel>
+                        <CheckBox x:Name="Sound" Content="Play a so_und" MinHeight="32" VerticalContentAlignment="Center" Checked="OnSound" Unchecked="OnSound" />
+                        <Button Content="Send test alert" HorizontalAlignment="Left" Click="OnTest" />
+                    </StackPanel>
+                </WrapPanel>
                 <TextBlock Text="Choose a display to adjust it" Margin="0,4,0,8" />
                 <Canvas x:Name="Diagram" Height="170" SizeChanged="OnDiagramSize" />
                 <TextBlock x:Name="DisplayTitle" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,4" />
@@ -84,7 +98,7 @@
                 <WrapPanel x:Name="ProfilePanel">
                     <StackPanel Margin="0,0,24,0">
                         <CheckBox x:Name="EnabledBox" Content="Show an island _here" MinHeight="32"
-                                  VerticalContentAlignment="Center" Click="OnProtection" />
+                                  VerticalContentAlignment="Center" Checked="OnProtection" Unchecked="OnProtection" />
                         <Label Content="Project _details" Target="{Binding ElementName=Privacy}" />
                         <ComboBox x:Name="Privacy" SelectionChanged="OnProtection">
                             <ComboBoxItem Content="Counts only" />

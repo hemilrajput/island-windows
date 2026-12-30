@@ -1,14 +1,16 @@
 using Island.Core.Displays;
-using Island.Core.Presentation;
+using Island.Core.Alerts;
 using Island.Core.Settings;
+using Island.Core.Tasks;
 
 namespace Island.Desktop;
 
 /// <summary>One host per surface, one expanded card overall. Dispatcher-owned.</summary>
-internal sealed class WindowCoordinator : IDisposable
+internal sealed class WindowCoordinator(TaskHub tasks) : IDisposable
 {
     private readonly Dictionary<SurfaceId, IslandHost> _hosts = [];
-    private IslandStatus _status = IslandStatus.Empty;
+    private readonly HashSet<SurfaceId> _shown = [];
+    private bool _redacted;
     private Topology _topology = Topology.Empty;
     private IslandSettings _settings = IslandSettings.Default;
     private IReadOnlySet<SurfaceId> _occupied = new HashSet<SurfaceId>();
@@ -20,6 +22,13 @@ internal sealed class WindowCoordinator : IDisposable
 
     /// <summary>A click could not open a card because the display is too small for one.</summary>
     public event Action<Surface>? TaskWindowRequested;
+
+    /// <summary>
+    /// An island that could present alerts no longer can. Raised only after every window is up to date.
+    /// </summary>
+    public event Action<SurfaceId>? SurfaceLost;
+
+    public SurfaceId? Expanded => _expanded?.SurfaceId;
 
     /// <summary>Islands may be shown at all. Fullscreen hiding is decided per display.</summary>
     public bool IsVisible => _reliable && !_locked && !_settings.PresentationHidden;
@@ -90,12 +99,42 @@ internal sealed class WindowCoordinator : IDisposable
         RefreshVisibility();
     }
 
-    public void SetStatus(IslandStatus status)
+    public void RefreshTasks()
     {
-        _status = status;
         foreach (IslandHost host in _hosts.Values)
         {
-            host.SetStatus(status);
+            host.RefreshTasks();
+        }
+    }
+
+    /// <summary>Withholds details everywhere until a suspected display change is confirmed.</summary>
+    public void SetRedacted(bool redacted)
+    {
+        _redacted = redacted;
+        foreach (IslandHost host in _hosts.Values)
+        {
+            host.SetRedacted(redacted);
+        }
+    }
+
+    public IReadOnlyList<RoutingScreen> GetRoutingScreens() =>
+        [.. _topology.Screens.Select(s => new RoutingScreen(
+            s, _hosts.TryGetValue(s.Id, out IslandHost? host) && host.IsShown,
+            DisplayPolicy.Resolve(s, _settings).Privacy))];
+
+    public void ShowAlert(SurfaceId surface, TaskItem task, bool inline, Action rendered)
+    {
+        if (_hosts.TryGetValue(surface, out IslandHost? host))
+        {
+            Guard(host, () => host.ShowAlert(task, inline, rendered));
+        }
+    }
+
+    public void HideAlert(SurfaceId surface)
+    {
+        if (_hosts.TryGetValue(surface, out IslandHost? host))
+        {
+            Guard(host, host.HideAlert);
         }
     }
 
@@ -144,8 +183,8 @@ internal sealed class WindowCoordinator : IDisposable
         IslandHost? host = null;
         try
         {
-            host = new IslandHost(surface, DisplayPolicy.Resolve(surface, _settings), _settings);
-            host.SetStatus(_status);
+            host = new IslandHost(surface, DisplayPolicy.Resolve(surface, _settings), _settings, tasks);
+            host.SetRedacted(_redacted);
             host.ExpandRequested += RequestExpand;
             host.CollapseRequested += Collapse;
             _hosts.Add(surface.Id, host);
@@ -196,6 +235,14 @@ internal sealed class WindowCoordinator : IDisposable
         foreach (IslandHost host in _hosts.Values.ToArray())
         {
             Guard(host, () => host.SetVisible(IsShown(host)));
+        }
+
+        SurfaceId[] lost = [.. _shown.Where(id => !_hosts.TryGetValue(id, out IslandHost? h) || !h.IsShown)];
+        _shown.Clear();
+        _shown.UnionWith(_hosts.Values.Where(h => h.IsShown).Select(h => h.SurfaceId));
+        foreach (SurfaceId id in lost)
+        {
+            SurfaceLost?.Invoke(id);
         }
     }
 }
