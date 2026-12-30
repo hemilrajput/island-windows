@@ -145,7 +145,8 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - From a specification supplied by the user for a notch on macOS, applied to this Windows app: a pure black surface, spring motion, a wider small island while something goes on, and moving bars while music plays. Clicks already passed through everything outside the drawn shape, and sizes already came from each display.
 - Tests: the curve, the wider island on both kinds of display, the line only while open, readable colours, light theme, and a click region that matches the card at rest.
 - Own windows with made-up content, Debug build, attached and black on one display at 60 Hz: 20 opening and closing motions drew 21 frames each on average, median 16.7 ms apart, p95 36 ms, longest 61 ms. The small bars used 0.41% of the whole machine at 20 pictures a second. They now draw 11.
-- Not run: the bars with real music, 165 Hz, the motion on two displays with different refresh rates.
+- Real app, Release build of `de3083b`, attached and black, two unsaved displays at 125% and 100%: Home opened on both, Time and Controls on the first and Tasks on the second, through assistive technology. The active window never changed. 0% CPU over 10 s at rest, 78 MiB private memory.
+- Not run: the bars with real music, the wider island in the running app, 165 Hz, the motion on two displays with different refresh rates.
 
 ## Issue #2, part 1
 
