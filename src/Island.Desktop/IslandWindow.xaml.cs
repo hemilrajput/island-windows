@@ -390,12 +390,13 @@ internal partial class IslandWindow : Window
     {
         string text = alert?.Text(privacy) ?? string.Empty;
         TaskItem? task = privacy == PrivacyLevel.Details ? (alert as TaskAlert)?.Transition.Task : null;
-        (string glyph, Tone tone) = task is not null ? StatusMark.For(task) : ("\uEA8F", Tone.Waiting); // The same bell for every kind, so it reveals nothing.
+        bool done = alert is NoticeAlert { Succeeded: true };
+        (string glyph, Tone tone) = task is not null ? StatusMark.For(task) : done ? ("\uE73E", Tone.Active) : ("\uEA8F", Tone.Waiting); // The same bell for every kind, so it reveals nothing.
         BannerText.Text = inline ? string.Empty : text;
         BannerSymbol.Glyph = glyph;
         BannerSymbol.Tone = tone;
         AutomationProperties.SetName(
-            BannerSymbol, alert is null ? string.Empty : task is not null ? TaskText.Symbol(task) : "!");
+            BannerSymbol, alert is null ? string.Empty : task is not null ? TaskText.Symbol(task) : done ? "✓" : "!");
         Inline.Text = inline ? text : string.Empty;
         Inline.Visibility = Show(inline && alert is not null);
         InlineBox.Visibility = Inline.Visibility;

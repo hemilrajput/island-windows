@@ -52,6 +52,7 @@
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE943;" Content="Integrations" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8D6;" Content="Music" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE720;" Content="Microphone and camera" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE722;" Content="Screenshots" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE9E9;" Content="Quick controls" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE790;" Content="Appearance and startup" />
         </ListBox>
@@ -297,6 +298,27 @@
                             <Border Style="{DynamicResource Island.Row}">
                                 <CheckBox x:Name="SensorBox" Content="Show when an app is using the microphone or camera" MinHeight="32"
                                           VerticalContentAlignment="Center" Checked="OnMicrophone" Unchecked="OnMicrophone" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Screenshots" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <StackPanel>
+                                    <CheckBox x:Name="CaptureBox" Content="Take screenshots and pick colours with shortcuts" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnCapture" Unchecked="OnCapture" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Island reads the screen only when you press a shortcut. Screenshots go to the Island folder in Pictures and to the clipboard. Islands are left out of them." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <local:ShortcutBox x:Name="ScreenshotShortcut" Title="Take a screenshot" />
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <local:ShortcutBox x:Name="ColorShortcut" Title="Pick a colour" />
                             </Border>
                         </StackPanel>
                     </Border>

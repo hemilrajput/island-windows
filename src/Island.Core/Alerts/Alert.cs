@@ -1,3 +1,4 @@
+using Island.Core.Displays;
 using Island.Core.Settings;
 using Island.Core.Tasks;
 using Island.Core.Time;
@@ -29,4 +30,11 @@ public sealed record DueAlert(Reminder? Reminder, DateTimeOffset NoticedAt) : Al
 {
     public override string Text(PrivacyLevel privacy) => Reminder is null ? "Timer finished"
         : privacy == PrivacyLevel.Details ? Reminder.Text : "Reminder";
+}
+
+/// <summary>The outcome of something the user just did on one display. The message is the same everywhere, so it holds no details.</summary>
+public sealed record NoticeAlert(string Message, bool Succeeded, SurfaceId Surface, DateTimeOffset NoticedAt)
+    : Alert(Guid.NewGuid(), NoticedAt)
+{
+    public override string Text(PrivacyLevel privacy) => Message;
 }

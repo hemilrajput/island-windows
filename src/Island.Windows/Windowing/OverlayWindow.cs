@@ -108,6 +108,14 @@ public static unsafe partial class OverlayWindow
         _ = DwmSetWindowAttribute(hwnd, UseImmersiveDarkMode, &value, sizeof(int));
     }
 
+    /// <summary>Leaves a window as it is, but keeps it off the screen and out of pictures of the screen.</summary>
+    public static void Cloak(nint hwnd, bool cloaked)
+    {
+        const uint DwmCloak = 13;
+        int value = cloaked ? 1 : 0;
+        _ = DwmSetWindowAttribute(hwnd, DwmCloak, &value, sizeof(int));
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct WindowPosition
     {

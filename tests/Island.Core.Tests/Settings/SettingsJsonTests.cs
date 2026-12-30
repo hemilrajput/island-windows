@@ -154,6 +154,16 @@ public class SettingsJsonTests
         ShortcutSettings older = Valid("""{"schemaVersion":1,"shortcuts":{"tasks":"Ctrl+Alt+M"}}""").Shortcuts;
         Assert.Equal("Ctrl+Alt+M", older.Tasks!.ToString());
         Assert.Null(older.Microphone);
+        ShortcutSettings clash = Valid("{\"schemaVersion\":1,\"shortcuts\":{\"presentation\":\"Ctrl+Alt+Shift+S\"}}").Shortcuts;
+        Assert.Null(clash.Screenshot);
+        Assert.Equal("Ctrl+Alt+Shift+C", clash.ColorPicker!.ToString());
+        Assert.DoesNotContain("screenshot", untouched);
+        foreach (ShortcutSettings shortcuts in new[] { clash, new(), new ShortcutSettings().With(ShortcutAction.ColorPicker, null) })
+        {
+            IslandSettings settings = IslandSettings.Default with { Capture = shortcuts != clash, Shortcuts = shortcuts };
+            IslandSettings read = SettingsJson.Read(SettingsJson.Write(settings)).Settings!;
+            Assert.Equal((settings.Capture, shortcuts), (read.Capture, read.Shortcuts));
+        }
 
         foreach (ShortcutSettings shortcuts in new[] { older, new(), new ShortcutSettings().With(ShortcutAction.Microphone, null) })
         {

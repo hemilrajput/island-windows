@@ -179,7 +179,7 @@ public sealed class LookTests : IDisposable
         window.Close();
     });
 
-    private static WindowCoordinator Show(IslandSettings settings, WallpaperHub wallpaper, out IslandHost host)
+    internal static WindowCoordinator Show(IslandSettings settings, WallpaperHub wallpaper, out IslandHost host)
     {
         var tasks = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
         var windows = new WindowCoordinator(IslandFeeds.Create(tasks, wallpaper: wallpaper));
@@ -243,7 +243,7 @@ public sealed class LookTests : IDisposable
 
     private static void Wait() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
-    private static void Run(Action test)
+    internal static void Run(Action test)
     {
         Exception? failure = null;
         var thread = new Thread(() =>

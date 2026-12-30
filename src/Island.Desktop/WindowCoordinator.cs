@@ -2,6 +2,7 @@ using Island.Core.Displays;
 using Island.Core.Alerts;
 using Island.Core.Settings;
 using Island.Core.Tasks;
+using Island.Windows.Windowing;
 
 namespace Island.Desktop;
 
@@ -113,6 +114,33 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     {
         _locked = locked;
         RefreshVisibility();
+    }
+
+    /// <summary>Runs something short while no island is on the screen, such as taking a picture of it.</summary>
+    public void WithoutIslands(Action action)
+    {
+        nint[] shown = [.. _hosts.Values.Where(h => h.IsShown).Select(h => h.Handle)];
+        try
+        {
+            foreach (nint handle in shown)
+            {
+                OverlayWindow.Cloak(handle, true);
+            }
+
+            if (shown.Length > 0)
+            {
+                ScreenReader.WaitForScreen();
+            }
+
+            action();
+        }
+        finally
+        {
+            foreach (nint handle in shown)
+            {
+                OverlayWindow.Cloak(handle, false);
+            }
+        }
     }
 
     public void RefreshBackdrop()

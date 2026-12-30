@@ -66,7 +66,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 
 ### I-35 · Screenshot, recording and colour picker (L)
 - **You see:** shortcuts for each, with files saved in Pictures and Videos.
-- **Built with:** Windows Graphics Capture and Media Foundation.
+- **Built with:** a screen copy (`BitBlt`) for still pictures. Recording: Windows Graphics Capture and Media Foundation, **check**. Microsoft documents hiding the yellow border only for packaged apps, and does not say whether an unpackaged app may record a display without the picker.
 - **Privacy:** recording always shows a visible sign on every display and can be stopped from any of them.
 
 ## M8 · Widgets and notifications

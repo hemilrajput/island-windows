@@ -43,6 +43,8 @@ internal partial class SettingsWindow : Window
         TasksShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Tasks, chord);
         PresentationShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Presentation, chord);
         MicrophoneShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Microphone, chord);
+        ScreenshotShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Screenshot, chord);
+        ColorShortcut.Choose = chord => ChooseShortcut(ShortcutAction.ColorPicker, chord);
         _undoTimer.Tick += (_, _) => EndUndo();
         Closed += (_, _) => _undoTimer.Stop();
     }
@@ -107,6 +109,7 @@ internal partial class SettingsWindow : Window
             MicrophoneBox.IsChecked = settings.Microphone;
             SensorBox.IsChecked = settings.SensorUse;
             QuickControlsBox.IsChecked = settings.QuickControls;
+            CaptureBox.IsChecked = settings.Capture;
             ShortcutAction[] actions = Enum.GetValues<ShortcutAction>();
             foreach (ShortcutAction action in actions)
             {
@@ -352,6 +355,8 @@ internal partial class SettingsWindow : Window
     {
         ShortcutAction.Tasks => TasksShortcut,
         ShortcutAction.Presentation => PresentationShortcut,
+        ShortcutAction.Screenshot => ScreenshotShortcut,
+        ShortcutAction.ColorPicker => ColorShortcut,
         _ => MicrophoneShortcut,
     };
 
@@ -361,6 +366,15 @@ internal partial class SettingsWindow : Window
         {
             bool enabled = MicrophoneBox.IsChecked == true, sensors = SensorBox.IsChecked == true;
             _service.Update(s => s with { Microphone = enabled, SensorUse = sensors }, prompt: true);
+        }
+    }
+
+    private void OnCapture(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = CaptureBox.IsChecked == true;
+            _service.Update(s => s with { Capture = enabled }, prompt: true);
         }
     }
 

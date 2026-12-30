@@ -39,6 +39,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-32 Shelf | Parts only. The list and its rules are tested. The app has no page or switch for it and accepts no drops yet. |
 | I-33 Clipboard history | Parts only. History, pins, expiry, encrypted saving and the reader are tested, but the app has no page or switch for them yet. |
 | I-34 Timer, reminders and calendar | Parts only. Timer, repeats, snooze, encrypted saving and the .ics reader are tested. The app runs them and routes their alerts, but has no page or switch for them yet. No real calendar link has been tried. |
+| I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been used on a real screen, by mouse or by shortcut. Recording is not started. |
 | Others in M7-M11 | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
@@ -46,7 +47,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 415 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 113 passed. None skipped.
+- `Island.Core.Tests`: 428 passed, including G01-G17 and R01-R16. `Island.Windows.Tests`: 119 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.

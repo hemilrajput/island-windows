@@ -69,7 +69,7 @@ public static class SettingsJson
             {
                 ("nowPlaying", settings.NowPlaying), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
                 ("quickControls", settings.QuickControls), ("shelf", settings.Shelf), ("clipboardHistory", settings.ClipboardHistory),
-                ("reminders", settings.Reminders), ("calendar", settings.Calendar),
+                ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("capture", settings.Capture),
             })
             {
                 if (on)
@@ -102,9 +102,13 @@ public static class SettingsJson
             w.WriteStartObject("shortcuts");
             w.WriteString("tasks", settings.Shortcuts.Tasks?.ToString());
             w.WriteString("presentation", settings.Shortcuts.Presentation?.ToString());
-            if (settings.Microphone || settings.Shortcuts.Microphone != new ShortcutSettings().Microphone)
+            var usual = new ShortcutSettings();
+            foreach ((string key, ShortcutAction action) in FeatureShortcuts)
             {
-                w.WriteString("microphone", settings.Shortcuts.Microphone?.ToString());
+                if (settings.Uses(action) || settings.Shortcuts[action] != usual[action])
+                {
+                    w.WriteString(key, settings.Shortcuts[action]?.ToString());
+                }
             }
 
             w.WriteEndObject();
@@ -173,6 +177,7 @@ public static class SettingsJson
             ClipboardHistory = o.Bool("clipboardHistory") ?? false,
             Reminders = o.Bool("reminders") ?? false,
             Calendar = o.Bool("calendar") ?? false,
+            Capture = o.Bool("capture") ?? false,
             PresentationHidden = o.Bool("presentationHidden") ?? false,
             Motion = o.Enum<MotionMode>("motion") ?? d.Motion,
             Theme = o.Enum<IslandTheme>("theme") ?? d.Theme,
@@ -190,6 +195,11 @@ public static class SettingsJson
         return settings;
     }
 
+    private static readonly (string Key, ShortcutAction Action)[] FeatureShortcuts =
+    [
+        ("microphone", ShortcutAction.Microphone), ("screenshot", ShortcutAction.Screenshot), ("colorPicker", ShortcutAction.ColorPicker),
+    ];
+
     private static ShortcutSettings ReadShortcuts(ObjectReader o)
     {
         var defaults = new ShortcutSettings();
@@ -198,12 +208,16 @@ public static class SettingsJson
             Tasks = o.Chord("tasks", defaults.Tasks),
             Presentation = o.Chord("presentation", defaults.Presentation),
             Microphone = o.Chord("microphone", defaults.Microphone),
+            Screenshot = o.Chord("screenshot", defaults.Screenshot),
+            ColorPicker = o.Chord("colorPicker", defaults.ColorPicker),
         };
         o.RejectUnknown();
-        if (ReferenceEquals(result.Microphone, defaults.Microphone)
-            && result.FindOther(ShortcutAction.Microphone, result.Microphone) is not null)
+        foreach ((_, ShortcutAction action) in FeatureShortcuts)
         {
-            result = result with { Microphone = null }; // Files older than this action may already use its default.
+            if (ReferenceEquals(result[action], defaults[action]) && result.FindOther(action, result[action]) is not null)
+            {
+                result = result.With(action, null); // Files older than this action may already use its default.
+            }
         }
 
         return Enum.GetValues<ShortcutAction>().Any(a => result.FindOther(a, result[a]) is not null)

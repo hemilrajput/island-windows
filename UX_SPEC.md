@@ -102,6 +102,17 @@ Off until turned on in Settings, which adds the Controls page. It shows nothing 
 
 Island connects to these when the page opens and lets go when it closes. A control this PC or display does not support is left out. Changes made elsewhere show at once, with one exception: a monitor cannot report its own buttons, so its level is read again each time the page opens.
 
+## Screenshots and colours
+
+Off until turned on in Settings. Each has its own shortcut, and pressing it again closes what it opened.
+
+- Every display is covered by a still picture of itself, so nothing moves while choosing. This takes the keyboard, because the user just pressed a shortcut.
+- **Screenshot.** Drag to mark an area. A click takes the whole display. The size shows beside the area.
+- **Colour.** An enlarged view and the value follow the pointer. A click copies the value as `#RRGGBB`.
+- **Keys.** Arrows move one pixel, with Shift 20. Enter sets the first corner, then finishes. Esc drops the area, then closes. A right click closes too.
+- Switching to another app, locking and a display change close it without saving.
+- The outcome shows as a normal banner on that display, without a file name.
+
 ## Settings experience
 
 One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Quick controls, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.

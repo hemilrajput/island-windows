@@ -4,6 +4,7 @@ using System.IO;
 using System.Media;
 using System.Windows;
 using System.Windows.Threading;
+using Island.Core.Capture;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Alerts;
@@ -45,6 +46,7 @@ public partial class App : Application
     private ClipboardHub? _clips;
     private CalendarHub? _calendar;
     private WallpaperHub? _wallpaper;
+    private CaptureHub? _capture;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<Alert> _held = [];
@@ -101,6 +103,13 @@ public partial class App : Application
         _windows = new WindowCoordinator(
             new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper));
         _wallpaper.Changed += _windows.RefreshBackdrop;
+        _capture = new CaptureHub(
+            ScreenReader.Read, ClipData.TryWrite,
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Island"), TimeProvider.System)
+        {
+            WithoutIslands = _windows.WithoutIslands,
+        };
+        _capture.Finished += OnCaptured;
         _controls.Changed += _windows.RefreshControls;
         _controls.PageRequested += OpenWindowsPage;
         _sensors.Changed += _windows.RefreshTasks;
@@ -183,6 +192,7 @@ public partial class App : Application
                 _windows.SetRedacted(true);
             }
 
+            _capture.Close(); // Its still pictures no longer match the displays.
             Theme.Apply(Resources, _settings.Current.Theme);
             RescanDisplays();
         };
@@ -233,6 +243,7 @@ public partial class App : Application
         _observer?.Dispose();
         _displays?.Dispose();
         _badges?.Dispose();
+        _capture?.Dispose();
         _windows?.Dispose();
         _taskWindow?.Close();
         _settingsWindow?.Close();
@@ -268,6 +279,11 @@ public partial class App : Application
         _clipboardFailed = !_shell!.WatchClipboard(settings.ClipboardHistory);
         _ = _calendar!.ApplyAsync(settings.Calendar);
         _ = _wallpaper!.ApplyAsync(settings.Surface == IslandSurface.Frosted);
+        if (!settings.Capture)
+        {
+            _capture!.Close();
+        }
+
         BindShortcuts(settings);
         Reconcile();
     }
@@ -277,7 +293,7 @@ public partial class App : Application
     {
         foreach (ShortcutAction action in Enum.GetValues<ShortcutAction>())
         {
-            Chord? chord = action == ShortcutAction.Microphone && !settings.Microphone ? null : settings.Shortcuts[action];
+            Chord? chord = settings.Uses(action) ? settings.Shortcuts[action] : null;
             if (_boundShortcuts.TryGetValue(action, out Chord? bound) && bound == chord)
             {
                 continue;
@@ -412,6 +428,7 @@ public partial class App : Application
     {
         TaskAlert task => _tasks!.Snapshot.IsCurrent(task.Transition),
         DueAlert due => _time!.IsDue(due.Reminder),
+        NoticeAlert => true,
         _ => false,
     };
 
@@ -434,7 +451,12 @@ public partial class App : Application
             return;
         }
 
-        _alerts!.Submit(alert, () => alert is TaskAlert task ? FindSurface(_tasks!.GetSourceMonitor(task.Transition.Task.Key)) : null);
+        _alerts!.Submit(alert, () => alert switch
+        {
+            TaskAlert task => FindSurface(_tasks!.GetSourceMonitor(task.Transition.Task.Key)),
+            NoticeAlert notice => notice.Surface,
+            _ => null,
+        });
         ScheduleAlerts();
     }
 
@@ -477,6 +499,7 @@ public partial class App : Application
         _windows!.SetLocked(locked);
         if (locked)
         {
+            _capture!.Close();
             _taskWindow?.Close();
             ClearAlerts();
         }
@@ -502,7 +525,17 @@ public partial class App : Application
         {
             _microphone!.Toggle();
         }
+        else if (_settings!.Current.Capture)
+        {
+            CaptureKind kind = action == ShortcutAction.Screenshot ? CaptureKind.Picture : CaptureKind.Color;
+            _capture!.Toggle(kind, _topology, FindSurface(DesktopObserver.GetPointerMonitor()));
+        }
     }
+
+    private void OnCaptured(CaptureResult result) => OnAlert(new NoticeAlert(
+        result.Kind == CaptureKind.Picture ? result.Succeeded ? "Screenshot saved" : "Screenshot not saved"
+            : result.Succeeded ? $"Copied {result.Color}" : "Colour not copied",
+        result.Succeeded, result.Surface, TimeProvider.System.GetUtcNow()));
 
     private void ShowMenu(nint position)
     {
