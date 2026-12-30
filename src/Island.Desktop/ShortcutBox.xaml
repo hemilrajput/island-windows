@@ -1,13 +1,16 @@
 <UserControl x:Class="Island.Desktop.ShortcutBox"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Island.Desktop"
              x:ClassModifier="internal" Focusable="False">
-    <StackPanel Margin="0,0,0,8">
-        <TextBlock x:Name="TitleText" Margin="0,0,0,4" />
-        <WrapPanel>
-            <Button x:Name="Record" MinWidth="240" Click="OnRecord" PreviewKeyDown="OnKey" LostKeyboardFocus="OnLostFocus" />
-            <Button x:Name="Off" Content="Turn off" Click="OnOff" />
-        </WrapPanel>
-        <TextBlock x:Name="Message" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+    <StackPanel>
+        <local:SettingRow>
+            <TextBlock x:Name="TitleText" TextWrapping="Wrap" />
+            <WrapPanel>
+                <Button x:Name="Record" Style="{DynamicResource Island.Button}" MinWidth="168" MinHeight="32" Click="OnRecord" PreviewKeyDown="OnKey" LostKeyboardFocus="OnLostFocus" />
+                <Button x:Name="Off" Style="{DynamicResource Island.QuietButton}" Content="Turn off" MinHeight="32" Margin="4,0,-14,0" Click="OnOff" />
+            </WrapPanel>
+        </local:SettingRow>
+        <TextBlock x:Name="Message" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
 </UserControl>

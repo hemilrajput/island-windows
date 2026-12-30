@@ -56,6 +56,40 @@ internal partial class TaskListView : UserControl
 
     internal int RowCount => _rows.Count;
 
+    /// <summary>
+    /// Too little width for a line with everything on it, so each row drops its age and stacks its actions.
+    /// Inherited, because a new row must know it before its first measure. A binding would come later.
+    /// </summary>
+    public static readonly DependencyProperty IsNarrowProperty = DependencyProperty.RegisterAttached(
+        "IsNarrow", typeof(bool), typeof(TaskListView),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static bool GetIsNarrow(DependencyObject row) => (bool)row.GetValue(IsNarrowProperty);
+
+    protected override Size MeasureOverride(Size constraint)
+    {
+        SetValue(IsNarrowProperty, constraint.Width < 360);
+        return base.MeasureOverride(constraint);
+    }
+
+    /// <summary>The height of the first rows, or of everything when there are no more than those.</summary>
+    public double MeasureTop(int rows, double width)
+    {
+        Measure(new Size(width, double.PositiveInfinity));
+        if (_rows.Count <= rows)
+        {
+            return double.PositiveInfinity;
+        }
+
+        double height = List.Margin.Top + List.Margin.Bottom;
+        for (int i = 0; i < rows; i++)
+        {
+            height += (List.ItemContainerGenerator.ContainerFromIndex(i) as UIElement)?.DesiredSize.Height ?? 0;
+        }
+
+        return height;
+    }
+
     /// <summary>Shown tasks that nobody has read.</summary>
     public IReadOnlyList<TaskKey> UnreadKeys => [.. _rows.Where(r => r.Unread).Select(r => r.Key)];
 
@@ -79,8 +113,6 @@ internal partial class TaskListView : UserControl
         _hub = hub;
         _origin = origin;
         bool details = reason == PrivacyReason.None;
-        IslandStatus status = snapshot.Status;
-        Counts.Text = $"{status.Active} active · {status.Waiting} waiting for you";
         Reason.Text = PrivacyText.Message(reason);
         ChooseButton.Content = PrivacyText.Action(reason);
         ChooseButton.Visibility = SettingsRequested is null ? Visibility.Collapsed : Visibility.Visible;
@@ -211,10 +243,29 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
 
     public Visibility HeaderVisibility { get; private set; }
 
+    /// <summary>The plain character behind the glyph, which assistive technology reads.</summary>
     public string Symbol { get; private set; } = string.Empty;
+
+    public string Glyph { get; private set; } = string.Empty;
+
+    public Tone Tone { get; private set; }
+
+    public string Project { get; private set; } = string.Empty;
+
+    /// <summary>What it is doing or how it ended.</summary>
+    public string State { get; private set; } = string.Empty;
+
+    /// <summary>The quieter second line. Names the tool when there is nothing to act on.</summary>
+    public string Note { get; private set; } = string.Empty;
+
+    /// <summary>The same with the state in front, for when it does not fit behind the project.</summary>
+    public string LongNote => Join(State, Note);
+
+    public string Age { get; private set; } = string.Empty;
 
     public string Text { get; private set; } = string.Empty;
 
+    /// <summary>Everything besides <see cref="Text"/>, in one phrase.</summary>
     public string Detail { get; private set; } = string.Empty;
 
     public string Name => $"{Text}, {Detail}";
@@ -224,8 +275,6 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
     public string ReadName => $"Mark {Text} as read";
 
     public string DismissName => $"Dismiss {Text}";
-
-    public FontWeight Weight { get; private set; }
 
     public Visibility OpenVisibility { get; private set; }
 
@@ -246,16 +295,30 @@ internal sealed class TaskRow(TaskKey key) : INotifyPropertyChanged
         HeaderVisibility = Show(header.Length > 0);
         Symbol = TaskText.Symbol(item);
         Text = TaskText.Detailed(item);
-        Detail = (item.Unread ? $"Unread, {age}" : age)
-            + (unassigned ? " · Unassigned" : string.Empty)
-            // A waiting task already names its tool.
-            + (!canOpen && item is { State: TaskState.Failed, Unread: true } ? " · Review in original tool" : string.Empty);
-        Weight = item.Unread ? FontWeights.SemiBold : FontWeights.Normal;
+        (Glyph, Tone) = StatusMark.For(item);
+        Project = item.Project;
+        State = TaskText.Describe(item);
+        Age = age;
+        // A waiting task already names its tool.
+        string review = !canOpen && item is { State: TaskState.Failed, Unread: true } ? "Review in original tool" : string.Empty;
+        string origin = unassigned ? "Unassigned" : string.Empty;
+        Detail = Join(item.Unread ? $"Unread, {age}" : age, origin, review);
+        Note = Join(item.Unread ? "Unread" : string.Empty, origin, review);
+        if (Note.Length == 0)
+        {
+            Note = item.Key.Source switch
+            {
+                TaskSource.ClaudeCode => "Claude Code", TaskSource.Codex => "Codex", TaskSource.BuildCli => "Island command", _ => "Test event",
+            };
+        }
+
         OpenVisibility = Show(canOpen);
         ReadVisibility = Show(item.Unread);
         DismissVisibility = Show(!item.IsActive || item.Stale);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
+
+    private static string Join(params string[] parts) => string.Join(" · ", parts.Where(p => p.Length > 0));
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 }

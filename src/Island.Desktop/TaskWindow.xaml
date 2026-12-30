@@ -3,25 +3,37 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Island.Desktop"
         x:ClassModifier="internal"
-        Title="Island Tasks" WindowStartupLocation="Manual" FontSize="14"
+        Title="Island Tasks" WindowStartupLocation="Manual" UseLayoutRounding="True"
+        FontFamily="Segoe UI Variable, Segoe UI" FontSize="14"
+        Background="{DynamicResource Island.Surface}" Foreground="{DynamicResource Island.Text}"
         FocusManager.FocusedElement="{Binding ElementName=SettingsButton}">
-    <DockPanel Margin="16">
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
-            <Button x:Name="ReadAllButton" Content="Mark all _read" Padding="12,6" MinHeight="32" Margin="0,0,8,0" Click="OnReadAll" />
-            <Button x:Name="SettingsButton" Content="_Settings" Padding="12,6" MinHeight="32" Margin="0,0,8,0" Click="OnSettings" />
-            <Button Content="_Close" Padding="12,6" MinHeight="32" IsCancel="True" Click="OnClose" />
-        </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <TextBlock x:Name="Summary" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Padding="20,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Island.Border}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="ReadAllButton" Content="Mark all _read" Style="{DynamicResource Island.Button}" MinHeight="32" HorizontalAlignment="Left" Click="OnReadAll" />
+                <Button x:Name="SettingsButton" Grid.Column="1" Content="_Settings" Style="{DynamicResource Island.Button}" MinHeight="32" Margin="8,0,0,0" Click="OnSettings" />
+                <Button Grid.Column="2" Content="_Close" Style="{DynamicResource Island.Button}" MinHeight="32" Margin="8,0,0,0" IsCancel="True" Click="OnClose" />
+            </Grid>
+        </Border>
+        <ScrollViewer Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="20,16,20,20">
+                <TextBlock x:Name="Summary" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"
                            AutomationProperties.LiveSetting="Polite" />
-                <StackPanel x:Name="Filter" Orientation="Horizontal" Margin="0,0,0,12" Visibility="Collapsed">
-                    <RadioButton x:Name="AllScreens" Content="_All screens" IsChecked="True" MinHeight="32"
-                                 VerticalContentAlignment="Center" Margin="0,0,16,0" Checked="OnFilter" />
-                    <RadioButton x:Name="ThisScreen" Content="_This screen" MinHeight="32"
-                                 VerticalContentAlignment="Center" Checked="OnFilter" />
-                </StackPanel>
-                <local:TaskListView x:Name="Tasks" />
+                <DockPanel MinHeight="32" Margin="0,0,0,12">
+                    <StackPanel x:Name="Filter" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Visibility="Collapsed">
+                        <RadioButton x:Name="AllScreens" Content="_All screens" IsChecked="True" MinHeight="32"
+                                     VerticalContentAlignment="Center" Margin="0,0,4,0" Checked="OnFilter" />
+                        <RadioButton x:Name="ThisScreen" Content="_This screen" MinHeight="32"
+                                     VerticalContentAlignment="Center" Checked="OnFilter" />
+                    </StackPanel>
+                    <local:StatusChips x:Name="Chips" VerticalAlignment="Center" />
+                </DockPanel>
+                <local:TaskListView x:Name="Tasks" MinHeight="200" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

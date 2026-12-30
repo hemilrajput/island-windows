@@ -236,7 +236,7 @@ internal sealed class WindowsMedia : IDisposable
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-            image.DecodePixelWidth = 112; // 56 DIPs at 200%.
+            image.DecodePixelWidth = 192; // 96 DIPs at 200%.
             image.StreamSource = copy;
             image.EndInit();
             image.Freeze();

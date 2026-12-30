@@ -11,6 +11,8 @@ internal partial class ControlsView : UserControl
     private ControlsHub? _hub;
     private bool _updating;
 
+    private bool _wide = true;
+
     public ControlsView() => InitializeComponent();
 
     public void Update(ControlsHub hub)
@@ -29,7 +31,37 @@ internal partial class ControlsView : UserControl
         ShowRadio(WifiButton, "Wi-Fi", hub.Radios.Wifi);
         ShowRadio(BluetoothButton, "Bluetooth", hub.Radios.Bluetooth);
         PlanButton.Visibility = Show(PowerPlan.Next(hub.Plans) is not null);
-        PlanButton.Content = $"Power: {hub.Plans.FirstOrDefault(p => p.Active)?.Name}";
+        string plan = hub.Plans.FirstOrDefault(p => p.Active)?.Name ?? string.Empty;
+        PlanButton.State = plan;
+        PlanButton.Content = $"Power: {plan}";
+        PlanButton.ToolTip = plan; // Makers choose these names, so one can be too long for its tile.
+        InvalidateMeasure();
+    }
+
+    /// <summary>Three columns only where the longest name fits. Four tiles look better as a square.</summary>
+    protected override Size MeasureOverride(Size constraint)
+    {
+        bool wide = constraint.Width >= 420;
+        Tiles.Columns = wide && Tiles.Children.Cast<UIElement>().Count(t => t.Visibility == Visibility.Visible) != 4 ? 3 : 2;
+        if (_wide != wide)
+        {
+            _wide = wide;
+            foreach (Control tile in Tiles.Children)
+            {
+                if (wide)
+                {
+                    tile.ClearValue(FontSizeProperty);
+                    tile.ClearValue(PaddingProperty);
+                }
+                else
+                {
+                    tile.FontSize = 12;
+                    tile.Padding = new Thickness(9, 0, 3, 0);
+                }
+            }
+        }
+
+        return base.MeasureOverride(constraint);
     }
 
     /// <summary>A level arriving late must not pull the slider out of the user's hand.</summary>
@@ -43,12 +75,13 @@ internal partial class ControlsView : UserControl
     }
 
     /// <summary>The word says on or off, so colour is never the only sign.</summary>
-    private static void ShowRadio(Button button, string name, RadioStatus status)
+    private static void ShowRadio(GlyphButton button, string name, RadioStatus status)
     {
         button.Visibility = Show(status != RadioStatus.Missing);
         button.IsEnabled = status != RadioStatus.Blocked;
-        button.Content = $"{name}: {status switch { RadioStatus.On => "on", RadioStatus.Off => "off", _ => "blocked" }}";
-        button.Tag = status == RadioStatus.On ? "On" : null;
+        button.State = status switch { RadioStatus.On => "On", RadioStatus.Off => "Off", _ => "Blocked" };
+        button.Content = $"{name}: {button.State.ToLowerInvariant()}";
+        button.IsOn = status == RadioStatus.On;
     }
 
     private void OnVolume(object sender, RoutedPropertyChangedEventArgs<double> e)

@@ -75,6 +75,7 @@ This example represents two displays after the laptop has been confirmed by the 
 | `microphone` | Boolean. Default false. Shows the mute button and turns on the `shortcuts.microphone` binding. Written only when true, like `nowPlaying`. |
 | `sensorUse` | Boolean. Default false. Shows when an app uses the microphone or camera. Written only when true, like `nowPlaying`. |
 | `quickControls` | Boolean. Default false. Adds the Controls page to the card. Written only when true, like `nowPlaying`. |
+| `shelf`, `clipboardHistory`, `reminders`, `calendar` | Booleans. Default false. Each turns on one feature. Written only when true, like `nowPlaying`. Their content is never in this file. The rules are in [SECURITY.md](SECURITY.md). |
 | `motion` | `system` or `off`. System follows Windows reduced-motion settings. |
 | `theme` | `system`, `dark` or `light`. High contrast overrides the chosen palette. |
 | `shape` | `floating` or `attached`. Default floating. Attached touches the top edge of the work area, so `topGapDip` does not apply. Written only when not the default, like `nowPlaying`. No switch in Settings yet. |

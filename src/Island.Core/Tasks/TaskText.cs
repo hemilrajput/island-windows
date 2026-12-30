@@ -31,7 +31,8 @@ public static class TaskText
         _ => "✓",
     };
 
-    private static string Describe(TaskItem task) => task switch
+    /// <summary>What a task is doing or how it ended, without its project.</summary>
+    public static string Describe(TaskItem task) => task switch
     {
         { Stale: true } => "Status unknown",
         { State: TaskState.Running, Activity: TaskActivity.Build } => "Building" + Percent(task),

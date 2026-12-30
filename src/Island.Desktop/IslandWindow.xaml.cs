@@ -2,8 +2,11 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Island.Core.Alerts;
 using Island.Core.Audio;
+using Island.Core.Geometry;
 using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
@@ -12,6 +15,9 @@ namespace Island.Desktop;
 
 internal enum IslandView { Compact, Banner, Expanded }
 
+/// <summary>What fades in while the shape moves: everything, only the page, or nothing new.</summary>
+internal enum MotionContent { All, Page, Growth }
+
 /// <summary>View only. Size, position and lifetime belong to <see cref="IslandHost"/>.</summary>
 internal partial class IslandWindow : Window
 {
@@ -19,30 +25,57 @@ internal partial class IslandWindow : Window
         "Progress", typeof(double), typeof(IslandWindow),
         new PropertyMetadata(1.0, (d, e) => ((IslandWindow)d).DrawMotion((double)e.NewValue)));
 
+    /// <summary>Lets a theme switch redraw the cover's colours, which depend on the surface behind them.</summary>
+    private static readonly DependencyProperty SurfaceProperty = DependencyProperty.Register(
+        "Surface", typeof(Brush), typeof(IslandWindow),
+        new PropertyMetadata(null, (d, _) => ((IslandWindow)d).ShowCover()));
+
     private IslandView _view = IslandView.Compact;
+    private CardPage _page = CardPage.Tasks;
     private Motion? _motion;
     private MicrophoneHub? _microphone;
-    private bool _controlsOpen;
+    private ImageSource? _cover;
+    private CoverLook? _look;
 
-    private sealed record Motion(Rect From, Rect To);
+    private sealed record Motion(Rect From, Rect To, UIElement Content, double Opacity);
 
-    public IslandWindow() => InitializeComponent();
+    public IslandWindow()
+    {
+        InitializeComponent();
+        SetResourceReference(SurfaceProperty, "Island.Surface");
+    }
 
-    public event Action? ControlsRequested;
+    /// <summary>Someone chose another page. The owner decides, because the card's size changes too.</summary>
+    public event Action<CardPage>? PageRequested;
+
+    public event Action? SettingsRequested;
 
     public void SetTasks(TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false)
     {
         IslandStatus status = snapshot.Status;
         string text = status.GenericText; // Too narrow for project names, so always neutral.
-        bool waiting = status.Waiting > 0;
-        Summary.Text = text;
+        bool waiting = status.Waiting > 0, active = status.Active > 0;
+        Summary.Text = waiting ? $"{status.Waiting} waiting" : active ? $"{status.Active} running" : text;
+        ShortSummary.Text = waiting ? status.Waiting.ToString() : active ? status.Active.ToString() : "Idle";
+        AutomationProperties.SetName(ShortSummary, Summary.Text);
         Unread.Text = status.Unread > 0 ? status.Unread.ToString() : string.Empty;
-        Attention.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
-        Dot.Visibility = waiting ? Visibility.Collapsed : Visibility.Visible;
-        Dot.SetResourceReference(
-            System.Windows.Shapes.Shape.FillProperty, status.Active > 0 ? "Island.Active" : "Island.Secondary");
-        CardUnread.Text = status.Unread > 0 ? $"{status.Unread} unread" : string.Empty;
-        if (_view == IslandView.Expanded && !_controlsOpen)
+        UnreadBadge.Visibility = Show(status.Unread > 0);
+        Attention.Visibility = Show(waiting);
+        Dot.Visibility = Show(!waiting);
+        Dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, active ? "Island.Active" : "Island.Secondary");
+        if (active)
+        {
+            Dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Island.Active");
+        }
+        else
+        {
+            Dot.Fill = null;
+        }
+
+        bool details = reason == PrivacyReason.None;
+        Chips.Update(status, details ? snapshot.Items.Count : 0);
+        Chips.Visibility = Show(!details || snapshot.Items.Count > 0); // An empty list has its own words.
+        if (_view == IslandView.Expanded && _page == CardPage.Tasks)
         {
             Tasks.Update(hub, snapshot, reason, offersPersonal);
         }
@@ -57,14 +90,19 @@ internal partial class IslandWindow : Window
     /// <summary>Call after <see cref="SetTasks"/>. A song title fills the small island only when no task needs it.</summary>
     public void SetMedia(MediaHub hub, IslandStatus status, PrivacyLevel privacy)
     {
+        bool details = privacy == PrivacyLevel.Details;
         Media.Update(hub, privacy);
-        bool title = privacy == PrivacyLevel.Details && hub.Current is { Playing: true }
-            && status is { Active: 0, Waiting: 0 };
+        MusicButton.Visibility = Show(hub.Current is not null);
+        ShowTabs();
+        _cover = details ? hub.Artwork : null; // Its colours would reveal what is playing.
+        ShowCover();
+        bool title = details && hub.Current is { Playing: true } && status is { Active: 0, Waiting: 0 };
         Note.Visibility = Show(title);
         if (title)
         {
             Dot.Visibility = Visibility.Collapsed;
-            Summary.Text = hub.Current!.Title;
+            Summary.Text = ShortSummary.Text = hub.Current!.Title; // The short one is trimmed when it must be.
+            AutomationProperties.SetName(ShortSummary, Summary.Text);
             AutomationProperties.SetName(this, $"Island. Playing {hub.Current.Title}. {status.Unread} unread.");
         }
     }
@@ -77,6 +115,9 @@ internal partial class IslandWindow : Window
             + (use.Camera is not null ? "\uE722" : string.Empty);
         SensorIcons.Visibility = Show(SensorIcons.Text.Length > 0);
         SensorNote.Text = use.Describe(privacy == PrivacyLevel.Details);
+        SensorSign.Text = use.Microphone is not null ? "\uE720" : use.Camera is not null ? "\uE722" : string.Empty;
+        SensorSign.ToolTip = use.IsActive ? SensorNote.Text : null;
+        AutomationProperties.SetName(SensorSign, SensorNote.Text);
         if (use.IsActive)
         {
             AutomationProperties.SetName(SensorIcons, use.Describe(false));
@@ -87,35 +128,106 @@ internal partial class IslandWindow : Window
         MutedButton.Visibility = Show(microphone.IsMuted);
         MicrophoneButton.Visibility = Show(microphone.IsAvailable);
         MicrophoneButton.Content = microphone.IsMuted ? "\uF781" : "\uE720";
-        MicrophoneButton.SetResourceReference(ForegroundProperty, microphone.IsMuted ? "Island.Waiting" : "Island.Text");
-        AutomationProperties.SetName(MicrophoneButton, microphone.IsMuted ? "Unmute microphone" : "Mute microphone");
+        MicrophoneButton.SetResourceReference(ForegroundProperty, microphone.IsMuted ? "Island.Waiting" : "Island.Secondary");
+        string action = microphone.IsMuted ? "Unmute microphone" : "Mute microphone";
+        AutomationProperties.SetName(MicrophoneButton, action);
+        MicrophoneButton.ToolTip = action;
         if (microphone.IsMuted)
         {
             AutomationProperties.SetName(this, $"{AutomationProperties.GetName(this)} Microphone muted.");
         }
     }
 
-    /// <summary>Swaps the task list for the Controls page. Call <see cref="SetTasks"/> afterwards.</summary>
-    public void ShowControls(bool open)
+    public CardPage Page => _page;
+
+    /// <summary>Call <see cref="SetTasks"/> and <see cref="SetControls"/> afterwards, because only the open page is filled.</summary>
+    public void ShowPage(CardPage page)
     {
-        _controlsOpen = open;
-        TasksPage.Visibility = Show(!open);
-        Controls.Visibility = Show(open);
-        Heading.Text = open ? "Controls" : "Tasks";
-        ControlsButton.Content = open ? "\uE8FD" : "\uE9E9";
-        AutomationProperties.SetName(ControlsButton, open ? "Show tasks" : "Show controls");
+        _page = page;
+        TasksPage.Visibility = Show(page == CardPage.Tasks);
+        OtherPages.Visibility = Show(page != CardPage.Tasks);
+        Media.Visibility = Show(page == CardPage.Music);
+        Controls.Visibility = Show(page == CardPage.Controls);
+        ShowTabs();
+        ShowCover();
+    }
+
+    /// <summary>
+    /// The height the open page wants at this width. A longer list stops after its first rows and scrolls.
+    /// </summary>
+    public double MeasureCard(double width)
+    {
+        var room = new Size(width - 2, double.PositiveInfinity);
+        bool narrow = width < 360;
+        TasksButton.MinWidth = MusicButton.MinWidth = ControlsButton.MinWidth = narrow ? 30 : 34;
+        MicrophoneButton.Width = SettingsButton.Width = narrow ? 30 : 34;
+        Body.Width = room.Width;
+        UpdateLayout(); // A change deep inside reaches the card only through layout. The width is final, so the text is set once.
+        TasksScroll.MaxHeight = Tasks.MeasureTop(narrow ? PanelSpec.VisibleRows - 1 : PanelSpec.VisibleRows, room.Width - Card.Margin.Left - Card.Margin.Right);
+        Card.Measure(room);
+        Body.InvalidateMeasure(); // The next layout uses the real height again.
+        return Card.DesiredSize.Height + 2;
     }
 
     public void SetControls(ControlsHub hub)
     {
         ControlsButton.Visibility = Show(hub.IsEnabled);
-        if (_controlsOpen)
+        ShowTabs();
+        if (_view == IslandView.Expanded && _page == CardPage.Controls)
         {
             Controls.Update(hub);
         }
     }
 
-    private void OnControls(object sender, RoutedEventArgs e) => ControlsRequested?.Invoke();
+    /// <summary>A lone tab would be a button that does nothing, so a heading takes its place.</summary>
+    private void ShowTabs()
+    {
+        bool several = MusicButton.Visibility == Visibility.Visible || ControlsButton.Visibility == Visibility.Visible;
+        Tabs.Visibility = Show(several);
+        Heading.Visibility = Show(!several);
+        foreach (GlyphButton tab in (GlyphButton[])[TasksButton, MusicButton, ControlsButton])
+        {
+            bool open = PageOf(tab) == _page;
+            string name = (string)tab.Content;
+            tab.IsOn = open;
+            tab.ToolTip = open ? null : name;
+            AutomationProperties.SetName(tab, open ? name : $"Show {name.ToLowerInvariant()}");
+            AutomationProperties.SetItemStatus(tab, open ? "Selected" : string.Empty);
+        }
+    }
+
+    private CardPage PageOf(object tab) =>
+        tab == MusicButton ? CardPage.Music : tab == ControlsButton ? CardPage.Controls : CardPage.Tasks;
+
+    /// <summary>On the Music page the whole card takes the colours of the cover. Everywhere else it is plain.</summary>
+    private void ShowCover()
+    {
+        CoverLook? look = _view == IslandView.Expanded && _page == CardPage.Music && !SystemParameters.HighContrast
+            ? CoverLook.For(_cover, (GetValue(SurfaceProperty) as SolidColorBrush)?.Color ?? Theme.Dark.Surface) : null;
+        if (_look == look)
+        {
+            return;
+        }
+
+        _look = look;
+        Card.Resources = look?.Resources ?? []; // Text, accent and fills that suit the colours behind them.
+        if (look is null)
+        {
+            Shape.SetResourceReference(Border.BackgroundProperty, "Island.Surface");
+            Shape.SetResourceReference(Border.BorderBrushProperty, "Island.Border");
+        }
+        else
+        {
+            Shape.Background = look.Background;
+            Shape.BorderBrush = look.Border;
+        }
+    }
+
+    internal bool IsTinted => _look is not null;
+
+    private void OnTab(object sender, RoutedEventArgs e) => PageRequested?.Invoke(PageOf(sender));
+
+    private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
     private void OnMicrophone(object sender, RoutedEventArgs e) => _microphone?.Toggle();
 
@@ -126,6 +238,7 @@ internal partial class IslandWindow : Window
         Compact.Visibility = Show(view == IslandView.Compact);
         Banner.Visibility = Show(view == IslandView.Banner);
         Card.Visibility = Show(view == IslandView.Expanded);
+        ShowCover();
     }
 
     public bool IsMoving => _motion is not null;
@@ -135,11 +248,15 @@ internal partial class IslandWindow : Window
 
     /// <summary>
     /// Morphs the drawn shape from where it is now. The content is laid out once at its final size,
-    /// so no frame needs a window resize or new text layout.
+    /// so no frame needs a window resize or new text layout. A change of page leaves the header alone, and
+    /// growth lets a running fade go on.
     /// </summary>
-    public void StartMotion(Rect to, TimeSpan duration, Action completed)
+    public void StartMotion(Rect to, TimeSpan duration, Action completed, MotionContent content = MotionContent.All)
     {
-        var motion = _motion = new Motion(ShapeBounds, to);
+        UIElement fading = content switch { MotionContent.All => Body, MotionContent.Page => Pages, _ => _motion?.Content ?? Pages };
+        double opacity = content == MotionContent.Growth ? fading.Opacity : 0;
+        Fade(1);
+        var motion = _motion = new Motion(ShapeBounds, to, fading, opacity);
         LayOutBody(to);
         var animation = new DoubleAnimation(0, 1, duration)
         {
@@ -168,10 +285,11 @@ internal partial class IslandWindow : Window
 
     public void SetShape(Rect shape)
     {
+        Fade(1);
         _motion = null;
         BeginAnimation(ProgressProperty, null);
         LayOutBody(shape);
-        Draw(shape, 1);
+        Draw(shape);
     }
 
     private void LayOutBody(Rect shape)
@@ -188,29 +306,35 @@ internal partial class IslandWindow : Window
             Draw(
                 new Rect(
                     At(motion.From.X, motion.To.X), At(motion.From.Y, motion.To.Y),
-                    At(motion.From.Width, motion.To.Width), At(motion.From.Height, motion.To.Height)),
-                progress);
+                    At(motion.From.Width, motion.To.Width), At(motion.From.Height, motion.To.Height)));
+            Fade(At(motion.Opacity, 1));
         }
     }
 
-    private void Draw(Rect shape, double opacity)
+    private void Fade(double opacity) => (_motion?.Content ?? Body).Opacity = opacity;
+
+    private void Draw(Rect shape)
     {
         ShapeBounds = shape;
         Shape.Margin = new Thickness(shape.X, shape.Y, 0, 0);
         Shape.Width = shape.Width;
         Shape.Height = shape.Height;
-        Body.Opacity = opacity;
     }
 
-    public void SetAlert(TaskItem? task, PrivacyLevel privacy, bool inline)
+    public void SetAlert(Alert? alert, PrivacyLevel privacy, bool inline)
     {
-        string text = task is null ? string.Empty
-            : privacy == PrivacyLevel.Details ? TaskText.Detailed(task) : TaskText.Generic(task);
+        string text = alert?.Text(privacy) ?? string.Empty;
+        TaskItem? task = privacy == PrivacyLevel.Details ? (alert as TaskAlert)?.Transition.Task : null;
+        (string glyph, Tone tone) = task is not null ? StatusMark.For(task) : ("\uEA8F", Tone.Waiting); // The same bell for every kind, so it reveals nothing.
         BannerText.Text = inline ? string.Empty : text;
-        BannerSymbol.Text = task is null ? string.Empty : privacy == PrivacyLevel.Details ? TaskText.Symbol(task) : "!";
+        BannerSymbol.Glyph = glyph;
+        BannerSymbol.Tone = tone;
+        AutomationProperties.SetName(
+            BannerSymbol, alert is null ? string.Empty : task is not null ? TaskText.Symbol(task) : "!");
         Inline.Text = inline ? text : string.Empty;
-        Inline.Visibility = Show(inline && task is not null);
-        if (task is not null)
+        Inline.Visibility = Show(inline && alert is not null);
+        InlineBox.Visibility = Inline.Visibility;
+        if (alert is not null)
         {
             Announce(inline ? Inline : BannerText);
         }

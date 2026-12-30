@@ -1,0 +1,461 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Island.Core.Alerts;
+using Island.Core.Audio;
+using Island.Core.Controls;
+using Island.Core.Displays;
+using Island.Core.Geometry;
+using Island.Core.Media;
+using Island.Core.Presentation;
+using Island.Core.Settings;
+using Island.Core.Tasks;
+using Island.Desktop;
+using Island.Windows.Audio;
+using Island.Windows.Displays;
+using Island.Windows.Shell;
+using Island.Windows.Windowing;
+
+namespace Island.Windows.Tests;
+
+[Collection("Windows")]
+public class CardPageTests
+{
+    [Fact]
+    public void Card_opens_on_music_until_a_task_needs_a_look_and_leaves_with_the_song() => Run(() =>
+    {
+        using var desk = new Desk();
+        desk.Play(null);
+        desk.Expand(true);
+        Assert.Equal(CardPage.Music, desk.Details.Page);
+        Assert.True(desk.Open.Media.IsVisible);
+
+        desk.Media.Publish(null, null);
+        Assert.Equal(CardPage.Tasks, desk.Details.Page); // The song ended while its page was open.
+        Assert.True(desk.Open.Tasks.IsVisible);
+        Assert.False(desk.Open.MusicButton.IsVisible);
+        Fits(desk.Details);
+
+        desk.Expand(false);
+        desk.Play(null);
+        desk.Tasks.SendTest(null);
+        desk.Expand(true);
+        Assert.Equal(CardPage.Tasks, desk.Details.Page);
+        Assert.True(desk.Open.MusicButton.IsVisible);
+    });
+
+    [Fact]
+    public void Tabs_say_what_is_open_and_what_they_do() => Run(() =>
+    {
+        using var desk = new Desk();
+        desk.Expand(true);
+        Assert.False(desk.Open.Tabs.IsVisible); // Nowhere else to go, so a plain heading.
+        Assert.True(desk.Open.Heading.IsVisible);
+
+        desk.Play(null);
+        desk.Controls.Apply(true);
+        Assert.True(desk.Open.Tabs.IsVisible);
+        Assert.False(desk.Open.Heading.IsVisible);
+        Assert.Equal("Tasks", AutomationProperties.GetName(desk.Open.TasksButton));
+        Assert.Equal("Show music", AutomationProperties.GetName(desk.Open.MusicButton));
+        Click(desk.Open.MusicButton);
+        Assert.Equal("Show tasks", AutomationProperties.GetName(desk.Open.TasksButton));
+        Assert.Equal("Music", AutomationProperties.GetName(desk.Open.MusicButton));
+        Assert.Equal("Selected", AutomationProperties.GetItemStatus(desk.Open.MusicButton));
+    });
+
+    /// <summary>Song, project and app names must not reach text, tooltips or names, on any page.</summary>
+    [Fact]
+    public void Counts_only_displays_never_name_anything() => Run(() =>
+    {
+        using var desk = new Desk();
+        desk.Report("secret-project");
+        desk.Play(Cover());
+        desk.Sensors.Use("secret-app");
+        desk.Controls.Apply(true);
+        TaskItem task = desk.Tasks.Snapshot.Items.Single();
+        Assert.DoesNotContain("secret", Words(desk.Closed));
+
+        desk.Expand(true);
+        desk.Windows.ShowAlert(desk.Counts.SurfaceId, Alert(task), true, () => { });
+        desk.Windows.ShowAlert(desk.Details.SurfaceId, Alert(task), true, () => { });
+        Dictionary<CardPage, string> seen = [];
+        foreach (CardPage page in Enum.GetValues<CardPage>())
+        {
+            Click(Tab(desk.Closed, page));
+            Click(Tab(desk.Open, page));
+            Settle(desk);
+            Assert.Equal(page, desk.Counts.Page);
+            Assert.DoesNotContain("secret", Words(desk.Closed));
+            Assert.True(desk.Closed.Inline.IsVisible); // The alert stays in sight on every page.
+            Fits(desk.Counts);
+            Fits(desk.Details);
+            seen[page] = Words(desk.Open);
+        }
+
+        // Proves that the check above could have found them.
+        Assert.Contains("secret-project", seen[CardPage.Tasks]);
+        Assert.Contains("secret-song", seen[CardPage.Music]);
+        Assert.All(seen.Values, words => Assert.Contains("secret-app", words));
+
+        desk.Windows.HideAlert(desk.Counts.SurfaceId);
+        Settle(desk);
+        Fits(desk.Counts);
+        desk.Expand(false);
+        desk.Windows.ShowAlert(desk.Counts.SurfaceId, Alert(task), false, () => { });
+        Assert.True(desk.Closed.Banner.IsVisible);
+        Assert.DoesNotContain("secret", Words(desk.Closed));
+    });
+
+    /// <summary>Colours tell what is playing as well as a title does.</summary>
+    [Fact]
+    public void Only_an_open_music_page_with_details_takes_the_covers_colours() => Run(() =>
+    {
+        using var desk = new Desk();
+        desk.Play(Cover());
+        Assert.False(desk.Open.IsTinted);
+        desk.Expand(true);
+        Assert.Equal(CardPage.Music, desk.Counts.Page);
+        Assert.Equal(!SystemParameters.HighContrast, desk.Open.IsTinted);
+        Assert.False(desk.Closed.IsTinted);
+
+        desk.Windows.SetRedacted(true);
+        Assert.False(desk.Open.IsTinted);
+        desk.Windows.SetRedacted(false);
+        Assert.Equal(!SystemParameters.HighContrast, desk.Open.IsTinted);
+
+        Click(desk.Open.TasksButton);
+        Assert.False(desk.Open.IsTinted);
+        Click(desk.Open.MusicButton);
+        desk.Play(null);
+        Assert.False(desk.Open.IsTinted); // This song has no cover.
+    });
+
+    /// <summary>With the real styles: no scroll bar for a few pixels, no empty band, no cut names.</summary>
+    [Theory]
+    [InlineData(1920)]
+    [InlineData(296)] // Leaves the narrowest card, 280.
+    public void Every_page_is_exactly_as_tall_as_its_content(int width) => Run(() =>
+    {
+        using var desk = new Desk(width, styled: true);
+        desk.Expand(true);
+        Settle(desk);
+        Fits(desk.Details); // Nothing yet.
+        Fits(desk.Counts);
+
+        desk.Expand(false);
+        desk.Report("one");
+        desk.Expand(true);
+        Fits(desk.Details);
+        desk.Report("two"); // Arrives while the card is open, which then grows.
+        Settle(desk);
+        Fits(desk.Details);
+        double two = desk.Open.ShapeBounds.Height;
+        desk.Tasks.Dismiss(desk.Tasks.Snapshot.Items[0].Key);
+        Settle(desk);
+        Assert.Equal(two, desk.Open.ShapeBounds.Height); // It never shrinks away from the pointer.
+
+        foreach (string project in (string[])["three", "four", "five"])
+        {
+            desk.Report(project);
+        }
+
+        Settle(desk);
+        Assert.True(desk.Open.TasksScroll.ScrollableHeight > 0); // From here on the list scrolls.
+
+        desk.Play(Cover());
+        desk.Controls.Apply(true);
+        foreach (CardPage page in (CardPage[])[CardPage.Music, CardPage.Controls])
+        {
+            Click(Tab(desk.Open, page));
+            Click(Tab(desk.Closed, page));
+            Settle(desk);
+            Fits(desk.Details);
+            Fits(desk.Counts);
+        }
+
+        GlyphButton[] tiles = [.. desk.Open.Controls.Tiles.Children.Cast<GlyphButton>().Where(t => t.IsVisible)];
+        Assert.Equal(6, tiles.Length);
+        Assert.Single(tiles.Select(t => t.ActualHeight).Distinct());
+        foreach (TextBlock name in tiles.Select(t => Find(t).OfType<TextBlock>().Single(b => b.Text == t.Label)))
+        {
+            var free = new TextBlock { Text = name.Text, FontFamily = name.FontFamily, FontSize = name.FontSize, FontWeight = name.FontWeight };
+            free.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(name.ActualWidth >= free.DesiredSize.Width - 1, $"{name.Text} is cut at {width}.");
+        }
+    });
+
+    [Fact]
+    public void Small_island_prefers_a_whole_number_to_half_a_word() => Run(() =>
+    {
+        var window = new IslandWindow { ShowActivated = false, Left = 0, Top = 0, Width = 400, Height = 60 };
+        window.SetView(IslandView.Compact);
+        using var tasks = new TaskHub(TimeProvider.System, Dispatcher.CurrentDispatcher);
+        Report(tasks, "one", TaskState.Waiting);
+        window.SetTasks(tasks, tasks.Snapshot, PrivacyReason.None);
+        window.Show();
+        Assert.Equal(["1 waiting"], Shown(168));
+        Assert.Equal(["1"], Shown(90));
+        Assert.Equal("1 waiting", AutomationProperties.GetName(window.ShortSummary)); // Said in full all the same.
+        window.Close();
+
+        string[] Shown(double width)
+        {
+            window.SetShape(new Rect(0, 0, width, 36));
+            window.UpdateLayout();
+            return [.. ((TextBlock[])[window.Summary, window.ShortSummary]).Where(t => t.IsVisible).Select(t => t.Text)];
+        }
+    });
+
+    /// <summary>
+    /// The open card shows all of its page, and below the last thing there is only the card's margin.
+    /// </summary>
+    internal static void Fits(IslandHost host)
+    {
+        IslandWindow window = Window(host);
+        window.UpdateLayout();
+        double card = OverlayWindow.GetVisibleBounds(host.Handle)!.Value.Height * 96.0 / OverlayWindow.GetDpi(host.Handle);
+        ScrollViewer page = host.Page == CardPage.Tasks ? window.TasksScroll : window.OtherPages;
+        Assert.True(page.IsVisible);
+        Assert.InRange(page.ScrollableHeight, 0, 0.5);
+        double last = Find(window.Card).OfType<FrameworkElement>()
+            .Where(e => e.IsVisible && e.ActualHeight > 0 && e is TextBlock or ButtonBase or Slider or Border { Background: not null })
+            .Max(e => e.TransformToAncestor(window.Shape).Transform(new Point(0, e.ActualHeight)).Y);
+        Assert.InRange(card - last, 14, 30);
+    }
+
+    internal static TaskAlert Alert(TaskItem task) => new(new TaskTransition(Guid.NewGuid(), task, true, DateTimeOffset.UtcNow));
+
+    internal static IslandWindow Window(IslandHost host) => (IslandWindow)HwndSource.FromHwnd(host.Handle).RootVisual;
+
+    private static Button Tab(IslandWindow window, CardPage page) => page switch
+    {
+        CardPage.Music => window.MusicButton, CardPage.Controls => window.ControlsButton, _ => window.TasksButton,
+    };
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+    private static IEnumerable<DependencyObject> Find(DependencyObject root) =>
+        Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root)).Select(i => VisualTreeHelper.GetChild(root, i))
+            .SelectMany(child => Find(child).Prepend(child));
+
+    /// <summary>Everything a person or a screen reader could find, hidden or not.</summary>
+    private static string Words(IslandWindow window)
+    {
+        window.UpdateLayout();
+        return string.Join('|', Find(window).Prepend(window).SelectMany(e => new[]
+        {
+            AutomationProperties.GetName(e), AutomationProperties.GetHelpText(e), AutomationProperties.GetItemStatus(e),
+            (e as TextBlock)?.Text, (e as FrameworkElement)?.ToolTip?.ToString(), (e as ContentControl)?.Content as string, (e as Window)?.Title,
+        }));
+    }
+
+    /// <summary>Two flat colours of our own.</summary>
+    private static BitmapSource Cover()
+    {
+        byte[] pixels = [.. Enumerable.Range(0, 64 * 64).SelectMany(i => i % 64 < 32 ? new byte[] { 200, 60, 90, 255 } : [40, 120, 250, 255])];
+        var cover = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, pixels, 256);
+        cover.Freeze();
+        return cover;
+    }
+
+    private static void Report(TaskHub tasks, string project, TaskState state)
+    {
+        var run = Guid.NewGuid();
+        long step = 0;
+        foreach (TaskState next in (TaskState[])[TaskState.Running, state])
+        {
+            tasks.Report(new TaskReport(Guid.NewGuid(), run, ++step, TaskSource.Synthetic, project, TaskActivity.Build, next, tasks.Now, state == TaskState.Failed && next == state ? 1 : null));
+        }
+    }
+
+    private static void Settle(Desk desk)
+    {
+        long until = Environment.TickCount64 + 5000;
+        do
+        {
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Thread.Sleep(5);
+            Assert.True(Environment.TickCount64 < until, "The controls never answered.");
+        }
+        while (desk.Details.Page == CardPage.Controls && desk.Controls.Brightness is null);
+    }
+
+    private static void Run(Action test)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            failure = Record.Exception(test);
+            Dispatcher.CurrentDispatcher.InvokeShutdown();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null)
+        {
+            throw new InvalidOperationException(failure.Message, failure);
+        }
+    }
+
+    /// <summary>Two displays, one that shows details and one that only counts, with made-up feeds.</summary>
+    private sealed class Desk : IDisposable
+    {
+        public Desk(int width = 1920, bool styled = false)
+        {
+            Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
+            Tasks = new TaskHub(TimeProvider.System, dispatcher);
+            Controls = new ControlsHub(new ControlSources(() => new Volume(), _ => new Level(), () => new Radio(), () => new Plans()), dispatcher);
+            var sensors = new SensorHub(() => Sensors, dispatcher);
+            sensors.Apply(true);
+            Windows = new WindowCoordinator(IslandFeeds.Create(Tasks, Media, sensors: sensors, controls: Controls));
+            Tasks.Changed += _ => Windows.RefreshTasks();
+            Media.Changed += Windows.RefreshMedia;
+            Controls.Changed += Windows.RefreshControls;
+            sensors.Changed += Windows.RefreshTasks;
+            Windows.SetReliable(true);
+
+            // Heights are in DIPs, so the made-up screens use the scale of the real one they land on.
+            var probe = new IslandWindow { ShowActivated = false };
+            int dpi = OverlayWindow.GetDpi(new WindowInteropHelper(probe).EnsureHandle());
+            probe.Close();
+            var bounds = new PixelRect(0, 0, width * dpi / 96, 1080 * dpi / 96);
+            var identity = new DisplayIdentity("f", "m");
+            var saved = new Surface(new SurfaceId(Guid.NewGuid()), null, bounds, bounds, dpi, true, false, false, identity);
+            var id = new ProfileId(Guid.NewGuid());
+            IslandSettings settings = SettingsEditor.UpdateProfile(
+                SettingsEditor.AddProfile(IslandSettings.Default, identity, id, "Laptop"), id,
+                p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } }) with { Motion = MotionMode.Off };
+            Surface other = saved with { Id = new SurfaceId(Guid.NewGuid()), Primary = false, Identity = null };
+            Windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, other]), settings), settings);
+            Details = Windows.Hosts.Single(h => h.SurfaceId == saved.Id);
+            Counts = Windows.Hosts.Single(h => h.SurfaceId == other.Id);
+            if (styled)
+            {
+                foreach (IslandWindow window in (IslandWindow[])[Open, Closed])
+                {
+                    window.Resources.MergedDictionaries.Add(
+                        (ResourceDictionary)Application.LoadComponent(new Uri("/Island.Desktop;component/Styles.xaml", UriKind.Relative)));
+                    Theme.Apply(window.Resources, IslandTheme.Dark);
+                }
+            }
+        }
+
+        public WindowCoordinator Windows { get; }
+
+        public TaskHub Tasks { get; }
+
+        public MediaHub Media { get; } = new(TimeProvider.System);
+
+        public ControlsHub Controls { get; }
+
+        public Watcher Sensors { get; } = new();
+
+        public IslandHost Details { get; }
+
+        public IslandHost Counts { get; }
+
+        public IslandWindow Open => Window(Details);
+
+        public IslandWindow Closed => Window(Counts);
+
+        public void Expand(bool open)
+        {
+            Assert.True(Details.TrySetExpanded(open));
+            Assert.True(Counts.TrySetExpanded(open));
+        }
+
+        public void Play(BitmapSource? cover) => Media.Publish(
+            new NowPlaying("secret-song", "secret-artist", true, true, true, true, true, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(200), Media.Now), cover);
+
+        public void Report(string project) => CardPageTests.Report(Tasks, project, TaskState.Failed);
+
+        public void Dispose()
+        {
+            Windows.Dispose();
+            Controls.Dispose();
+            Tasks.Dispose();
+        }
+    }
+
+    private sealed class Watcher : ISensorWatcher
+    {
+        private SensorUse _use = SensorUse.None;
+
+        public event Action? Changed;
+
+        public SensorUse Read() => _use;
+
+        public void Use(string app)
+        {
+            _use = new SensorUse(app, app);
+            Changed?.Invoke();
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+#pragma warning disable CS0067 // These never change by themselves.
+    private sealed class Volume : IOutputVolume
+    {
+        public event Action? Changed;
+
+        public VolumeState? Read() => new(40, false);
+
+        public void SetPercent(int percent) => throw new InvalidOperationException("Nobody asked for this.");
+
+        public void SetMuted(bool muted) => throw new InvalidOperationException("Nobody asked for this.");
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class Level : IBrightness
+    {
+        public event Action<int>? Changed;
+
+        public int? Read() => 70;
+
+        public void Write(int percent) => throw new InvalidOperationException("Nobody asked for this.");
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class Radio : IRadios
+    {
+        public event Action? Changed;
+
+        public Task<RadioStates> ReadAsync() => Task.FromResult(new RadioStates(RadioStatus.On, RadioStatus.Off));
+
+        public Task SetAsync(RadioKind kind, bool on) => throw new InvalidOperationException("Nobody asked for this.");
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class Plans : IPowerPlans
+    {
+        public event Action? Changed;
+
+        public IReadOnlyList<PowerPlan> Read() => [new(Guid.NewGuid(), "Balanced", true), new(Guid.NewGuid(), "High performance", false)];
+
+        public void Activate(Guid plan) => throw new InvalidOperationException("Nobody asked for this.");
+
+        public void Dispose()
+        {
+        }
+    }
+#pragma warning restore CS0067
+}

@@ -32,13 +32,19 @@ internal partial class NowPlayingView : UserControl
         _hub = hub;
         NowPlaying? media = hub.Current;
         bool details = media is not null && privacy == PrivacyLevel.Details;
-        Visibility = Show(media is not null);
         TitleText.Text = details ? media!.Title : "Media playing";
         ArtistText.Text = details ? media!.Artist : string.Empty;
         ArtistText.Visibility = Show(ArtistText.Text.Length > 0);
         Cover.Visibility = Show(details);
-        Cover.Background = details && hub.Artwork is { } art ? new ImageBrush(art) { Stretch = Stretch.UniformToFill } : null;
-        NoCover.Visibility = Show(Cover.Background is null);
+        Neutral.Visibility = Show(!details);
+        ArrangeFor(details);
+        ImageSource? art = details ? hub.Artwork : null;
+        if (!ReferenceEquals((Cover.Background as ImageBrush)?.ImageSource, art))
+        {
+            Cover.Background = art is null ? null : new ImageBrush(art) { Stretch = Stretch.UniformToFill };
+        }
+
+        NoCover.Visibility = Show(art is null);
         Timeline.Visibility = Show(details && media!.Duration > TimeSpan.Zero);
         Previous.IsEnabled = media?.CanPrevious == true;
         Next.IsEnabled = media?.CanNext == true;
@@ -48,6 +54,27 @@ internal partial class NowPlayingView : UserControl
         Seek.IsEnabled = media?.CanSeek == true;
         ShowPosition();
         RunTimer();
+    }
+
+    /// <summary>With a song the buttons sit under its name. Without one, everything fits on a single line.</summary>
+    private void ArrangeFor(bool details)
+    {
+        Grid.SetColumn(Transport, details ? 1 : 2);
+        Transport.VerticalAlignment = details ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        Transport.Margin = new Thickness(details ? -10 : 8, 0, 0, 0); // Lines the first symbol up with the text.
+        Words.VerticalAlignment = details ? VerticalAlignment.Top : VerticalAlignment.Center;
+        TitleText.FontSize = details ? 18 : 16;
+        Block.Height = details ? 96 : 64;
+        Block.Padding = new Thickness(details ? 0 : 12, 0, details ? 0 : 12, 0);
+        Block.BorderThickness = new Thickness(details ? 0 : 1);
+        if (details)
+        {
+            Block.Style = null;
+        }
+        else
+        {
+            Block.SetResourceReference(StyleProperty, "Island.Block");
+        }
     }
 
     /// <summary>Nothing ticks unless a moving position can be seen.</summary>

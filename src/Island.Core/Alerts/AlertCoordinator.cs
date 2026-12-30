@@ -1,15 +1,14 @@
 using Island.Core.Displays;
-using Island.Core.Tasks;
 
 namespace Island.Core.Alerts;
 
 /// <summary>
 /// Allows one banner and at most one sound per accepted event across the whole workstation.
 /// Not thread-safe; dispatcher-owned. The owner calls <see cref="Advance"/> when
-/// <see cref="NextDeadline"/> elapses.
+/// <see cref="NextDeadline"/> elapses, and says whether an alert still describes what is going on.
 /// </summary>
 public sealed class AlertCoordinator(
-    TimeProvider clock, Func<RoutingSnapshot> readSnapshot, Func<TaskSnapshot> readTasks)
+    TimeProvider clock, Func<RoutingSnapshot> readSnapshot, Func<Alert, bool> isCurrent)
 {
     public const int MaximumQueued = 3;
     public static readonly TimeSpan Freshness = TimeSpan.FromSeconds(5);
@@ -17,7 +16,7 @@ public sealed class AlertCoordinator(
 
     /// <summary>Age is how old the event already was when it was received.</summary>
     private sealed record Pending(
-        TaskTransition Transition, Func<SurfaceId?> Source, long Received, TimeSpan Age, bool Retried);
+        Alert Content, Func<SurfaceId?> Source, long Received, TimeSpan Age, bool Retried);
 
     private sealed record Active(Pending Alert, RouteDecision Route, long? Shown);
 
@@ -25,7 +24,7 @@ public sealed class AlertCoordinator(
     private Active? _active;
 
     /// <summary>Show this alert, then call <see cref="Confirm"/> after its first visible frame.</summary>
-    public event Action<TaskTransition, RouteDecision>? Present;
+    public event Action<Alert, RouteDecision>? Present;
 
     public event Action<SurfaceId>? Withdraw;
 
@@ -40,11 +39,11 @@ public sealed class AlertCoordinator(
     };
 
     /// <summary>The source is resolved again for each routing attempt, because its window may move or close.</summary>
-    public void Submit(TaskTransition transition, Func<SurfaceId?>? source = null)
+    public void Submit(Alert content, Func<SurfaceId?>? source = null)
     {
-        ArgumentNullException.ThrowIfNull(transition);
-        TimeSpan age = clock.GetUtcNow() - transition.OccurredAt;
-        if (!transition.Alerts || age > Freshness || !readTasks().IsCurrent(transition))
+        ArgumentNullException.ThrowIfNull(content);
+        TimeSpan age = clock.GetUtcNow() - content.OccurredAt;
+        if (!content.Interrupts || age > Freshness || !isCurrent(content))
         {
             return;
         }
@@ -56,7 +55,7 @@ public sealed class AlertCoordinator(
         }
 
         var alert = new Pending(
-            transition, source ?? (() => null), clock.GetTimestamp(), age > TimeSpan.Zero ? age : TimeSpan.Zero, false);
+            content, source ?? (() => null), clock.GetTimestamp(), age > TimeSpan.Zero ? age : TimeSpan.Zero, false);
         if (_active is null)
         {
             Start(alert);
@@ -68,14 +67,13 @@ public sealed class AlertCoordinator(
     }
 
     /// <summary>
-    /// Call after every task change, before submitting its alert. Drops requests for attention whose
-    /// task has moved on, so a later wait of the same task is always a separate request.
+    /// Call after every change, before submitting its alert. Drops requests for attention whose task has
+    /// moved on, so a later wait of the same task is always a separate request.
     /// </summary>
     public void Revalidate()
     {
-        TaskSnapshot tasks = readTasks();
-        _queue.RemoveAll(p => !tasks.IsCurrent(p.Transition));
-        if (_active is { } active && !tasks.IsCurrent(active.Alert.Transition))
+        _queue.RemoveAll(p => !isCurrent(p.Content));
+        if (_active is { } active && !isCurrent(active.Alert.Content))
         {
             _active = null;
             Withdraw?.Invoke(active.Route.Target);
@@ -85,7 +83,7 @@ public sealed class AlertCoordinator(
 
     public void Confirm(Guid eventId)
     {
-        if (_active is { Shown: null } active && active.Alert.Transition.EventId == eventId)
+        if (_active is { Shown: null } active && active.Alert.Content.EventId == eventId)
         {
             _active = active with { Shown = clock.GetTimestamp() };
             Delivered?.Invoke();
@@ -150,12 +148,12 @@ public sealed class AlertCoordinator(
         if (AlertRouter.Choose(alert.Source(), readSnapshot()) is { } route)
         {
             _active = new Active(alert, route, null); // Reserve before presenting, which may re-enter.
-            Present?.Invoke(alert.Transition, route);
+            Present?.Invoke(alert.Content, route);
         }
     }
 
     private bool IsFresh(Pending alert) =>
-        alert.Age + clock.GetElapsedTime(alert.Received) <= Freshness && readTasks().IsCurrent(alert.Transition);
+        alert.Age + clock.GetElapsedTime(alert.Received) <= Freshness && isCurrent(alert.Content);
 
     private TimeSpan Remaining(long since, TimeSpan total)
     {

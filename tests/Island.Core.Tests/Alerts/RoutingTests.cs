@@ -4,6 +4,7 @@ using Island.Core.Geometry;
 using Island.Core.Settings;
 using Island.Core.Tasks;
 using Island.Core.Tests.Displays;
+using Island.Core.Time;
 
 namespace Island.Core.Tests.Alerts;
 
@@ -18,6 +19,7 @@ public class RoutingTests
     private readonly List<Guid> _events = [];
     private readonly List<SurfaceId> _withdrawn = [];
     private bool _confirm = true;
+    private bool _due = true;
     private int _sounds;
 
     private RoutingSnapshot _screens = new(
@@ -27,16 +29,16 @@ public class RoutingTests
     public RoutingTests()
     {
         _reducer = new TaskReducer(_clock);
-        _alerts = new AlertCoordinator(_clock, () => _screens, () => _reducer.Snapshot);
+        _alerts = new AlertCoordinator(_clock, () => _screens, a => a is TaskAlert t ? _reducer.Snapshot.IsCurrent(t.Transition) : _due);
         _alerts.Delivered += () => _sounds++;
         _alerts.Withdraw += _withdrawn.Add;
-        _alerts.Present += (transition, route) =>
+        _alerts.Present += (alert, route) =>
         {
             _presented.Add(route);
-            _events.Add(transition.EventId);
+            _events.Add(alert.EventId);
             if (_confirm)
             {
-                _alerts.Confirm(transition.EventId);
+                _alerts.Confirm(alert.EventId);
             }
         };
     }
@@ -311,6 +313,36 @@ public class RoutingTests
         Assert.Null(_alerts.NextDeadline);
     }
 
+    [Fact]
+    public void Reminders_follow_the_same_rules_as_tasks()
+    {
+        var reminder = new DueAlert(Reminder.Create("private words", _clock.GetUtcNow().DateTime, ReminderRepeat.None, _clock.GetUtcNow()), _clock.GetUtcNow());
+        Assert.Equal("private words", reminder.Text(PrivacyLevel.Details));
+        Assert.Equal("Reminder", reminder.Text(PrivacyLevel.Generic));
+        _screens = _screens with { Pointer = C };
+        Fail(B);
+        _alerts.Submit(reminder);
+        Assert.Single(_presented); // Waits for the task's banner.
+        _clock.Advance(AlertCoordinator.BannerDuration);
+        _alerts.Advance();
+        Assert.Equal([B, C], _presented.Select(p => p.Target)); // It has no source window.
+        Assert.Equal(2, _sounds);
+
+        _due = false; // Dismissed on the card.
+        _alerts.Revalidate();
+        Assert.Equal([B, C], _withdrawn);
+        Assert.Null(_alerts.NextDeadline);
+        _alerts.Submit(new DueAlert(null, _clock.GetUtcNow()));
+        Assert.Equal(2, _presented.Count);
+
+        _due = true;
+        _screens = _screens with { Suppressed = true };
+        _alerts.Submit(new DueAlert(null, _clock.GetUtcNow()));
+        _screens = _screens with { Suppressed = false };
+        _alerts.Advance();
+        Assert.Equal(2, _presented.Count); // Locked: nothing bursts out later.
+    }
+
     /// <summary>I-16: random events, topology loss and time. No event may alert or sound twice.</summary>
     [Fact]
     public void Stress_never_repeats_an_alert()
@@ -372,7 +404,7 @@ public class RoutingTests
         if (_reducer.Apply(report, out TaskTransition? transition) == ReduceResult.Accepted)
         {
             _alerts.Revalidate();
-            _alerts.Submit(transition!, () => source);
+            _alerts.Submit(new TaskAlert(transition!), () => source);
         }
     }
 

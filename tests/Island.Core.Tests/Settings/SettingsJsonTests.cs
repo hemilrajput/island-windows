@@ -140,6 +140,10 @@ public class SettingsJsonTests
         Assert.DoesNotContain("microphone", untouched);
         Assert.DoesNotContain("sensorUse", untouched);
         Assert.DoesNotContain("quickControls", untouched);
+        Assert.All(new[] { "shelf", "clipboardHistory", "reminders", "calendar" }, k => Assert.DoesNotContain(k, untouched));
+        IslandSettings personal = IslandSettings.Default with { Shelf = true, ClipboardHistory = true, Reminders = true, Calendar = true };
+        IslandSettings kept = SettingsJson.Read(SettingsJson.Write(personal)).Settings!;
+        Assert.True(kept is { Shelf: true, ClipboardHistory: true, Reminders: true, Calendar: true });
         Assert.DoesNotContain("shape", untouched);
         Assert.DoesNotContain("surface", untouched);
         IslandSettings looks = IslandSettings.Default with { Shape = IslandShape.Attached, Surface = IslandSurface.Frosted };

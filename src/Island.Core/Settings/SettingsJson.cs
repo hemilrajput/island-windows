@@ -64,24 +64,18 @@ public static class SettingsJson
             w.WriteString("routing", Name(settings.Routing));
             w.WriteBoolean("soundEnabled", settings.SoundEnabled);
             w.WriteBoolean("launchAtSignIn", settings.LaunchAtSignIn);
-            if (settings.NowPlaying)
+            // Older versions reject keys they do not know, so write these only when used.
+            foreach ((string key, bool on) in new[]
             {
-                w.WriteBoolean("nowPlaying", true); // Older versions reject the key, so write it only when used.
-            }
-
-            if (settings.Microphone)
+                ("nowPlaying", settings.NowPlaying), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
+                ("quickControls", settings.QuickControls), ("shelf", settings.Shelf), ("clipboardHistory", settings.ClipboardHistory),
+                ("reminders", settings.Reminders), ("calendar", settings.Calendar),
+            })
             {
-                w.WriteBoolean("microphone", true); // As above.
-            }
-
-            if (settings.SensorUse)
-            {
-                w.WriteBoolean("sensorUse", true); // As above.
-            }
-
-            if (settings.QuickControls)
-            {
-                w.WriteBoolean("quickControls", true); // As above.
+                if (on)
+                {
+                    w.WriteBoolean(key, true);
+                }
             }
 
             w.WriteBoolean("presentationHidden", settings.PresentationHidden);
@@ -170,6 +164,10 @@ public static class SettingsJson
             Microphone = o.Bool("microphone") ?? false,
             SensorUse = o.Bool("sensorUse") ?? false,
             QuickControls = o.Bool("quickControls") ?? false,
+            Shelf = o.Bool("shelf") ?? false,
+            ClipboardHistory = o.Bool("clipboardHistory") ?? false,
+            Reminders = o.Bool("reminders") ?? false,
+            Calendar = o.Bool("calendar") ?? false,
             PresentationHidden = o.Bool("presentationHidden") ?? false,
             Motion = o.Enum<MotionMode>("motion") ?? d.Motion,
             Theme = o.Enum<IslandTheme>("theme") ?? d.Theme,

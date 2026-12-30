@@ -36,7 +36,7 @@ public class ControlsTests
         window.UpdateLayout();
         Assert.Equal(4, pc.Open);
         Assert.False(window.Tasks.IsVisible);
-        Assert.Equal(PanelSpec.ControlsHeight.Value, Height(host));
+        CardPageTests.Fits(host);
         Assert.Equal(40, window.Controls.VolumeSlider.Value);
         Assert.Equal(70, window.Controls.BrightnessSlider.Value);
         Assert.True(window.Controls.WifiButton.IsVisible);
@@ -58,6 +58,7 @@ public class ControlsTests
         window.UpdateLayout();
         Assert.True(window.Tasks.IsVisible); // Opens on tasks again.
         Assert.Equal(tasksHeight, Height(host));
+        CardPageTests.Fits(host);
     });
 
     [Fact]

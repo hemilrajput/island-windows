@@ -52,6 +52,9 @@ internal sealed class TimeHub : IDisposable
     public IReadOnlyList<(Reminder Reminder, DateTimeOffset Due, bool IsDue)> Upcoming =>
         [.. _reminders.Upcoming(Zone).Select(x => (x.Reminder, x.Due, _due.Contains(x.Reminder.Id)))];
 
+    /// <summary>Whether it still waits to be dismissed. Null asks about the timer.</summary>
+    public bool IsDue(Reminder? reminder) => reminder is null ? IsTimerOver : _due.Contains(reminder.Id);
+
     internal bool HasTimer => _wake.IsEnabled;
 
     public void Apply(bool enabled)

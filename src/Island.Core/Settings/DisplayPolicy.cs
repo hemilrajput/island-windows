@@ -11,19 +11,11 @@ public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyRe
 {
     public PrivacyLevel Privacy => Reason == PrivacyReason.None ? PrivacyLevel.Details : PrivacyLevel.Generic;
 
-    /// <summary>
-    /// Counts need far less room than a task list, plus a row when they offer another display.
-    /// Media adds a song with its timeline, or only a row of controls. The Controls page is the same on every display.
-    /// </summary>
-    public PanelSpec Expanded(PrivacyLevel shown, bool offersPersonal = false, bool media = false, bool controls = false) => Compact with
-    {
-        Width = PanelSpec.Expanded.Width,
-        Height = new Dip(
-            (controls ? PanelSpec.ControlsHeight
-                : shown == PrivacyLevel.Details ? PanelSpec.Expanded.Height
-                : new Dip(PanelSpec.CountsHeight.Value + (offersPersonal ? 40 : 0))).Value
-            + (!media ? 0 : shown == PrivacyLevel.Details ? 96 : 48)),
-    };
+    /// <summary>The open card. Its content decides the height, which differs between pages and displays.</summary>
+    public PanelSpec Expanded(Dip height) => Largest with { Height = new Dip(Math.Min(height.Value, Largest.Height.Value)) };
+
+    /// <summary>Room for every page, so the window never changes size between them.</summary>
+    public PanelSpec Largest => Compact with { Width = PanelSpec.Expanded.Width, Height = PanelSpec.Expanded.Height };
 
     public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64) };
 }

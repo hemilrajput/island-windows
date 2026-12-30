@@ -62,7 +62,11 @@ public class DesktopLifecycleTests
         using var windows = new WindowCoordinator(IslandFeeds.Create(hub));
         long generation = 0;
         windows.SetReliable(shown);
-        Reconnect(5); // Fill the framework's own caches first.
+        for (int i = 0; i < 4; i++)
+        {
+            Reconnect(5); // Fill the framework's own caches first, which takes a few rounds.
+        }
+
         (uint User, uint Drawing) before = Count();
         Reconnect(20);
         (uint User, uint Drawing) after = Count();
@@ -202,12 +206,12 @@ public class DesktopLifecycleTests
         window.SetView(IslandView.Expanded);
         window.Show();
         window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
-        window.SetAlert(item, PrivacyLevel.Details, inline: true);
+        window.SetAlert(CardPageTests.Alert(item), PrivacyLevel.Details, inline: true);
         window.UpdateLayout();
         Assert.Contains("secret-project", Texts(window));
 
         window.SetTasks(hub, hub.Snapshot, PrivacyReason.CountsOnly);
-        window.SetAlert(item, PrivacyLevel.Generic, inline: true);
+        window.SetAlert(CardPageTests.Alert(item), PrivacyLevel.Generic, inline: true);
         window.UpdateLayout();
         Assert.DoesNotContain("secret-project", Texts(window));
         window.Close();
@@ -585,12 +589,13 @@ public class DesktopLifecycleTests
         IslandHost details = windows.Hosts.Single(h => h.SurfaceId == saved.Id), counts = windows.Hosts.Single(h => h.SurfaceId == B.Id);
         Assert.True(details.TrySetExpanded(true));
         Assert.True(counts.TrySetExpanded(true));
-        Assert.Equal(320, Height(details));
-        Assert.Equal(216, Height(counts)); // Room to offer the personal display.
+        long full = Height(details);
+        CardPageTests.Fits(details);
+        CardPageTests.Fits(counts); // Room to offer the personal display.
         Assert.Null(Button(details));
 
         Button button = Button(counts)!;
-        Assert.True(button.TransformToAncestor(Root(counts)).Transform(new Point(0, button.ActualHeight)).Y <= 216 - 16);
+        Assert.True(button.TransformToAncestor(Root(counts)).Transform(new Point(0, button.ActualHeight)).Y <= Height(counts) - 15);
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.Equal(B.Id, requested);
 
@@ -604,15 +609,15 @@ public class DesktopLifecycleTests
         Assert.Equal(B.Id, asked);
 
         windows.SetRedacted(true); // Details are withheld, so this card shrinks too.
-        Assert.Equal(176, Height(details));
+        CardPageTests.Fits(details);
         Assert.False(card.Tasks.PersonalButton.IsVisible); // Nothing is trusted until a scan confirms it.
         Assert.Equal(PrivacyText.Message(PrivacyReason.Unverified), card.Tasks.Reason.Text);
         windows.SetRedacted(false);
-        Assert.Equal(320, Height(details));
+        Assert.Equal(full, Height(details));
 
         windows.Apply(DisplayPolicy.MatchProfiles(new Topology(2, [other]), settings), settings);
         Assert.False(card.Tasks.PersonalButton.IsVisible); // The personal display is gone.
-        Assert.Equal(176, Height(counts));
+        CardPageTests.Fits(counts);
 
         // Each window converts with the DPI of the real monitor it is on.
         static long Height(IslandHost h) =>
@@ -847,8 +852,10 @@ public class DesktopLifecycleTests
 
         details.TrySetExpanded(true);
         counts.TrySetExpanded(true);
-        Assert.Equal(320 + 96, Height(details));
-        Assert.Equal(176 + 40 + 48, Height(counts));
+        Assert.Equal((CardPage.Music, CardPage.Music), (details.Page, counts.Page)); // No task needs a look.
+        CardPageTests.Fits(details);
+        CardPageTests.Fits(counts);
+        Assert.True(Height(counts) < Height(details)); // Only the buttons.
         open.UpdateLayout();
         closed.UpdateLayout();
         Assert.Contains("secret-artist", AllText(open));
@@ -871,7 +878,7 @@ public class DesktopLifecycleTests
         media.Publish(song with { Playing = false }, null);
         Assert.False(open.Media.IsTicking);
         media.Publish(null, null);
-        Assert.Equal(320, Height(details));
+        CardPageTests.Fits(details);
         Assert.False(open.Media.IsVisible);
         Assert.DoesNotContain("secret", AllText(open));
 

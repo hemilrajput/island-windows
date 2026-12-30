@@ -63,6 +63,8 @@ internal partial class TaskWindow : Window
         TaskSnapshot snapshot = _tasks.Snapshot;
         int unread = snapshot.Status.Unread;
         Summary.Text = snapshot.Status.GenericText + (unread > 0 ? $" · {unread} unread" : string.Empty);
+        Chips.Update(snapshot.Status, _detailed ? snapshot.Items.Count : 0);
+        Chips.Visibility = _detailed && snapshot.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ReadAllButton.Visibility = _detailed ? Visibility.Visible : Visibility.Collapsed;
         Filter.Visibility = _detailed && snapshot.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ThisScreen.IsEnabled = screen is not null;

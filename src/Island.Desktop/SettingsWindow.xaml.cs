@@ -13,18 +13,23 @@ namespace Island.Desktop;
 /// <summary>Edits settings and shows anonymous display details. Never shows device identifiers.</summary>
 internal partial class SettingsWindow : Window
 {
+    /// <summary>Below this width the sections need the whole window.</summary>
+    private const double NarrowPage = 700;
+
     private readonly SettingsService _service;
     private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromSeconds(15) };
     private Topology _topology = Topology.Empty;
     private SurfaceId? _selected;
     private IslandSettings? _undo;
     private bool _loading;
+    private bool _following; // The list is catching up with the page, not leading it.
 
     public SettingsWindow(SettingsService service)
     {
         _service = service;
         _loading = true;
         InitializeComponent();
+        Follow(0);
         _loading = false;
         string command = System.IO.Path.Combine(AppContext.BaseDirectory, "island.exe");
         if (System.IO.File.Exists(command)) // An installed copy has its command beside it, not on the PATH.
@@ -212,6 +217,7 @@ internal partial class SettingsWindow : Window
                 IsChecked = screen.Id == _selected,
                 Width = Math.Max(1, rects[i].Width - 4), Height = Math.Max(1, rects[i].Height - 4),
             };
+            button.SetResourceReference(StyleProperty, "Island.Monitor");
             AutomationProperties.SetName(button, $"Display {i + 1}{(screen.Primary ? ", primary" : "")}");
             // Assistive technology toggles without raising Click, so follow the checked state instead.
             button.Unchecked += (_, _) => button.IsChecked = true;
@@ -229,6 +235,43 @@ internal partial class SettingsWindow : Window
             }
         }
     }
+
+    private void OnPageSize(object sender, SizeChangedEventArgs e) =>
+        Nav.Visibility = e.NewSize.Width < NarrowPage ? Visibility.Collapsed : Visibility.Visible;
+
+    private void OnNav(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_following && Nav.SelectedIndex >= 0)
+        {
+            Scroll.ScrollToVerticalOffset(TopOf(Nav.SelectedIndex));
+            Scroll.UpdateLayout(); // Raises the change now, while the choice still stands.
+        }
+    }
+
+    /// <summary>Marks the section at the top. At the end of the page a later section can be the chosen one.</summary>
+    private void OnScroll(object sender, ScrollChangedEventArgs e)
+    {
+        int chosen = Nav.SelectedIndex, first = 0;
+        for (int i = 1; i < Sections.Children.Count && TopOf(i) <= Scroll.VerticalOffset + 1; i++)
+        {
+            first = i;
+        }
+
+        bool end = Scroll.VerticalOffset >= Scroll.ScrollableHeight - 1;
+        if (!end || chosen < first || TopOf(chosen) >= Scroll.VerticalOffset + Scroll.ViewportHeight)
+        {
+            Follow(first);
+        }
+    }
+
+    private void Follow(int section)
+    {
+        _following = true;
+        Nav.SelectedIndex = section;
+        _following = false;
+    }
+
+    private double TopOf(int section) => Sections.Children[section].TranslatePoint(default, Sections).Y;
 
     private void OnDiagramSize(object sender, SizeChangedEventArgs e) => DrawDiagram();
 

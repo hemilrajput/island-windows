@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Media;
 using System.Windows;
 using System.Windows.Threading;
@@ -39,16 +40,20 @@ public partial class App : Application
     private MicrophoneHub? _microphone;
     private SensorHub? _sensors;
     private ControlsHub? _controls;
+    private TimeHub? _time;
+    private ShelfHub? _shelf;
+    private ClipboardHub? _clips;
+    private CalendarHub? _calendar;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
-    private readonly List<TaskTransition> _held = [];
+    private readonly List<Alert> _held = [];
     private readonly Dictionary<ShortcutAction, Chord?> _boundShortcuts = []; // Only what Windows accepted.
 #if DEBUG
     private DemoFeed? _demo;
 #endif
 
     private readonly StartupEntry _startup = new(Environment.ProcessPath!);
-    private bool _startupFailed;
+    private bool _startupFailed, _clipboardFailed;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -87,7 +92,12 @@ public partial class App : Application
             new ControlSources(
                 () => new SystemVolume(), monitor => new MonitorBrightness(monitor), () => new WindowsRadios(), () => new PowerPlans()),
             Dispatcher);
-        _windows = new WindowCoordinator(new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls));
+        _time = new TimeHub(TimeProvider.System, Dispatcher, Protected("reminders.bin"));
+        _shelf = new ShelfHub();
+        _clips = new ClipboardHub(TimeProvider.System, Dispatcher, Protected("clips.bin", ClipboardHub.FileBytes));
+        _calendar = new CalendarHub(TimeProvider.System, Dispatcher, Protected("calendar.bin"));
+        _windows = new WindowCoordinator(
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar));
         _controls.Changed += _windows.RefreshControls;
         _controls.PageRequested += OpenWindowsPage;
         _sensors.Changed += _windows.RefreshTasks;
@@ -131,7 +141,7 @@ public partial class App : Application
             _observerThrottle.Stop();
             UpdateOccupied();
         };
-        _alerts = new AlertCoordinator(TimeProvider.System, ReadRoutingSnapshot, () => _tasks.Snapshot);
+        _alerts = new AlertCoordinator(TimeProvider.System, ReadRoutingSnapshot, IsCurrent);
         _alertTimer = new DispatcherTimer();
         _alertTimer.Tick += (_, _) =>
         {
@@ -158,7 +168,9 @@ public partial class App : Application
             UpdateTaskWindow();
             DropObsoleteAlerts(); // A task can also become uncertain without an accepted report.
         };
-        _tasks.Accepted += OnTaskAccepted;
+        _tasks.Accepted += t => OnAlert(new TaskAlert(t));
+        _time.Changed += DropObsoleteAlerts; // Dismissing a reminder also ends its banner.
+        _time.Announced += r => OnAlert(new DueAlert(r, _time.Now));
         _shell.DisplaysChanged += suspicious =>
         {
             if (suspicious)
@@ -171,6 +183,14 @@ public partial class App : Application
             RescanDisplays();
         };
         _shell.LockChanged += OnLockChanged;
+        _shell.Copied += _clips.OnCopied;
+        _shell.ClockChanged += () =>
+        {
+            TimeZoneInfo.ClearCachedData();
+            _time.Refresh();
+            _clips.Refresh();
+            _ = _calendar.RefreshAsync();
+        };
         _shell.MenuRequested += ShowMenu;
         _shell.HotKeyPressed += OnHotKey;
         _shell.CloseRequested += () => Shutdown();
@@ -197,6 +217,9 @@ public partial class App : Application
         _microphone?.Dispose();
         _sensors?.Dispose();
         _controls?.Dispose();
+        _time?.Dispose();
+        _clips?.Dispose();
+        _calendar?.Dispose();
         _integrations?.Dispose();
         _alertTimer?.Stop();
         _alerts?.Clear();
@@ -214,6 +237,10 @@ public partial class App : Application
         base.OnExit(e);
     }
 
+    /// <summary>Readable by this Windows account only.</summary>
+    private static ProtectedFile Protected(string name, int maximumBytes = 1024 * 1024) =>
+        new(Path.Combine(SettingsStore.DefaultDirectory, name), maximumBytes);
+
     private void ApplySettings()
     {
         IslandSettings settings = _settings!.Current;
@@ -230,6 +257,11 @@ public partial class App : Application
         _microphone!.Apply(settings.Microphone);
         _sensors!.Apply(settings.SensorUse);
         _controls!.Apply(settings.QuickControls);
+        _time!.Apply(settings.Reminders);
+        _shelf!.Apply(settings.Shelf);
+        _clips!.Apply(settings.ClipboardHistory);
+        _clipboardFailed = !_shell!.WatchClipboard(settings.ClipboardHistory);
+        _ = _calendar!.ApplyAsync(settings.Calendar);
         BindShortcuts(settings);
         Reconcile();
     }
@@ -365,15 +397,22 @@ public partial class App : Application
 
     private void DropObsoleteAlerts()
     {
-        _held.RemoveAll(t => !_tasks!.Snapshot.IsCurrent(t));
+        _held.RemoveAll(a => !IsCurrent(a));
         _alerts!.Revalidate();
         ScheduleAlerts();
     }
 
-    private void OnTaskAccepted(TaskTransition transition)
+    private bool IsCurrent(Alert alert) => alert switch
+    {
+        TaskAlert task => _tasks!.Snapshot.IsCurrent(task.Transition),
+        DueAlert due => _time!.IsDue(due.Reminder),
+        _ => false,
+    };
+
+    private void OnAlert(Alert alert)
     {
         DropObsoleteAlerts();
-        if (!transition.Alerts)
+        if (!alert.Interrupts)
         {
             return;
         }
@@ -383,30 +422,30 @@ public partial class App : Application
             // Never present on windows that may be about to disappear. Old alerts expire on release.
             if (_windows!.IsVisible && _held.Count < AlertCoordinator.MaximumQueued)
             {
-                _held.Add(transition);
+                _held.Add(alert);
             }
 
             return;
         }
 
-        _alerts!.Submit(transition, () => FindSurface(_tasks!.GetSourceMonitor(transition.Task.Key)));
+        _alerts!.Submit(alert, () => alert is TaskAlert task ? FindSurface(_tasks!.GetSourceMonitor(task.Transition.Task.Key)) : null);
         ScheduleAlerts();
     }
 
     private void ReleaseHeldAlerts()
     {
-        TaskTransition[] held = [.. _held];
+        Alert[] held = [.. _held];
         _held.Clear();
-        foreach (TaskTransition transition in held)
+        foreach (Alert alert in held)
         {
-            OnTaskAccepted(transition);
+            OnAlert(alert);
         }
     }
 
-    private void PresentAlert(TaskTransition transition, RouteDecision route) =>
-        _windows!.ShowAlert(route.Target, transition.Task, route.Inline, () =>
+    private void PresentAlert(Alert alert, RouteDecision route) =>
+        _windows!.ShowAlert(route.Target, alert, route.Inline, () =>
         {
-            _alerts!.Confirm(transition.EventId);
+            _alerts!.Confirm(alert.EventId);
             ScheduleAlerts();
         });
 
@@ -580,6 +619,7 @@ public partial class App : Application
             DescribeTakenShortcuts(),
             _windowsMedia!.HasProblem ? "Windows did not let Island see what is playing." : null,
             _microphone!.HasProblem ? "Windows did not let Island control the microphone." : null,
+            _clipboardFailed ? "Windows did not let Island see what is copied." : null,
             _startupFailed ? "Island could not change whether it starts when you sign in." : null,
             _integrations!.HasProblem ? "Island could not start its local receiver, so status reports are off. Do not run Island as administrator." : null,
             _observer!.IsComplete ? null : "Fullscreen detection is limited in this session.",

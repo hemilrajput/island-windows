@@ -45,6 +45,15 @@ public sealed record IslandSettings
 
     public bool QuickControls { get; init; }
 
+    public bool Shelf { get; init; }
+
+    public bool ClipboardHistory { get; init; }
+
+    /// <summary>The timer and reminders.</summary>
+    public bool Reminders { get; init; }
+
+    public bool Calendar { get; init; }
+
     public bool PresentationHidden { get; init; }
 
     public MotionMode Motion { get; init; } = MotionMode.System;

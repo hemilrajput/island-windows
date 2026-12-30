@@ -5,35 +5,145 @@ using Microsoft.Win32;
 
 namespace Island.Desktop;
 
+/// <summary>
+/// Every colour the app draws with. Text on any listed background keeps at least 4.5:1, and symbols and
+/// control edges at least 3:1.
+/// </summary>
+internal sealed record Palette
+{
+    /// <summary>The island and the windows.</summary>
+    public required Color Surface { get; init; }
+
+    /// <summary>Raised blocks on the surface.</summary>
+    public required Color Tile { get; init; }
+
+    /// <summary>Outline of a raised block. Quiet, because the block is not a control.</summary>
+    public required Color TileEdge { get; init; }
+
+    public required Color TileHover { get; init; }
+
+    /// <summary>Buttons and boxes.</summary>
+    public required Color Fill { get; init; }
+
+    public required Color FillHover { get; init; }
+
+    public required Color FillPressed { get; init; }
+
+    /// <summary>Outline of a control, and the empty part of a slider.</summary>
+    public required Color Edge { get; init; }
+
+    public required Color EdgeHover { get; init; }
+
+    /// <summary>Outline of the island and lines between rows.</summary>
+    public required Color Border { get; init; }
+
+    public required Color Text { get; init; }
+
+    public required Color Secondary { get; init; }
+
+    /// <summary>The accent: running tasks, switches, sliders and the main button.</summary>
+    public required Color Active { get; init; }
+
+    public required Color ActiveHover { get; init; }
+
+    public required Color ActivePressed { get; init; }
+
+    public required Color ActiveTint { get; init; }
+
+    /// <summary>Text and symbols on the accent.</summary>
+    public required Color OnActive { get; init; }
+
+    public required Color Waiting { get; init; }
+
+    public required Color WaitingTint { get; init; }
+
+    public required Color Failure { get; init; }
+
+    public required Color FailureTint { get; init; }
+
+    /// <summary>Appears around a quiet button under the pointer, only where colours cannot show it.</summary>
+    public required Color QuietEdge { get; init; }
+}
+
 /// <summary>Publishes overlay brushes as application resources. High contrast always wins.</summary>
 internal static class Theme
 {
-    public static void Apply(ResourceDictionary resources, IslandTheme mode)
+    public static Palette Dark { get; } = new()
     {
-        if (SystemParameters.HighContrast)
+        Surface = Rgb(0x0B0D10), Tile = Rgb(0x171A1F), TileEdge = Rgb(0x23272E), TileHover = Rgb(0x1E2228),
+        Fill = Rgb(0x252A31), FillHover = Rgb(0x313740), FillPressed = Rgb(0x1D2127),
+        Edge = Rgb(0x7E8894), EdgeHover = Rgb(0xAEB7C2), Border = Rgb(0x2A2F37),
+        Text = Rgb(0xF4F6F8), Secondary = Rgb(0xB3BBC5),
+        Active = Rgb(0x76DCC4), ActiveHover = Rgb(0x94E8D4), ActivePressed = Rgb(0x5CC2AA),
+        ActiveTint = Rgb(0x1B3330), OnActive = Rgb(0x06231C),
+        Waiting = Rgb(0xFFC978), WaitingTint = Rgb(0x3A2E1C), Failure = Rgb(0xFF9E92), FailureTint = Rgb(0x3D2424),
+        QuietEdge = Colors.Transparent,
+    };
+
+    public static Palette Light { get; } = new()
+    {
+        Surface = Rgb(0xF2F4F7), Tile = Rgb(0xFFFFFF), TileEdge = Rgb(0xDFE3E9), TileHover = Rgb(0xF7F9FB),
+        Fill = Rgb(0xE9ECF1), FillHover = Rgb(0xDDE2E9), FillPressed = Rgb(0xD0D7E0),
+        Edge = Rgb(0x737D89), EdgeHover = Rgb(0x4A535E), Border = Rgb(0xCDD3DB),
+        Text = Rgb(0x12161B), Secondary = Rgb(0x4A535E),
+        Active = Rgb(0x08735C), ActiveHover = Rgb(0x07624E), ActivePressed = Rgb(0x065040),
+        ActiveTint = Rgb(0xDDF1EC), OnActive = Rgb(0xFFFFFF),
+        Waiting = Rgb(0x8A5A00), WaitingTint = Rgb(0xFBEFD6), Failure = Rgb(0xB3261E), FailureTint = Rgb(0xFBE4E1),
+        QuietEdge = Colors.Transparent,
+    };
+
+    /// <summary>Only colours the user chose in Windows. Edges take over from fills.</summary>
+    internal static Palette HighContrast()
+    {
+        Color window = SystemColors.WindowColor, text = SystemColors.WindowTextColor, highlight = SystemColors.HighlightColor;
+        return new Palette
         {
-            Set(resources, SystemColors.WindowColor, SystemColors.WindowTextColor, SystemColors.WindowTextColor,
-                SystemColors.HighlightColor, SystemColors.HotTrackColor, SystemColors.WindowTextColor);
-        }
-        else if (mode == IslandTheme.Light || (mode == IslandTheme.System && SystemUsesLight()))
-        {
-            Set(resources, Rgb(0xF5F8FA), Rgb(0x101820), Rgb(0x45525E), Rgb(0x0B7A62), Rgb(0x8A5A00), Rgb(0xC2CDD6));
-        }
-        else
-        {
-            Set(resources, Rgb(0x101820), Rgb(0xF5F8FA), Rgb(0xC2CDD6), Rgb(0x76DCC4), Rgb(0xFFD185), Rgb(0x101820));
-        }
+            Surface = window, Tile = window, TileEdge = text, TileHover = window,
+            Fill = window, FillHover = window, FillPressed = window, Edge = text, EdgeHover = highlight, Border = text,
+            Text = text, Secondary = text,
+            Active = highlight, ActiveHover = highlight, ActivePressed = highlight, ActiveTint = window,
+            OnActive = SystemColors.HighlightTextColor,
+            Waiting = SystemColors.HotTrackColor, WaitingTint = window,
+            Failure = SystemColors.HotTrackColor, FailureTint = window, QuietEdge = highlight,
+        };
     }
 
-    private static void Set(
-        ResourceDictionary r, Color surface, Color text, Color secondary, Color active, Color waiting, Color border)
+    public static void Apply(ResourceDictionary resources, IslandTheme mode) => Publish(
+        resources,
+        SystemParameters.HighContrast ? HighContrast()
+            : mode == IslandTheme.Light || (mode == IslandTheme.System && SystemUsesLight()) ? Light : Dark);
+
+    internal static void Publish(ResourceDictionary r, Palette p)
     {
-        r["Island.Surface"] = Frozen(surface);
-        r["Island.Text"] = Frozen(text);
-        r["Island.Secondary"] = Frozen(secondary);
-        r["Island.Active"] = Frozen(active);
-        r["Island.Waiting"] = Frozen(waiting);
-        r["Island.Border"] = Frozen(border);
+        r["Island.Surface"] = Frozen(p.Surface);
+        r["Island.Tile"] = Frozen(p.Tile);
+        r["Island.TileEdge"] = Frozen(p.TileEdge);
+        r["Island.TileHover"] = Frozen(p.TileHover);
+        r["Island.Fill"] = Frozen(p.Fill);
+        r["Island.FillHover"] = Frozen(p.FillHover);
+        r["Island.FillPressed"] = Frozen(p.FillPressed);
+        r["Island.Edge"] = Frozen(p.Edge);
+        r["Island.EdgeHover"] = Frozen(p.EdgeHover);
+        r["Island.Border"] = Frozen(p.Border);
+        r["Island.Text"] = Frozen(p.Text);
+        r["Island.Secondary"] = Frozen(p.Secondary);
+        r["Island.Active"] = Frozen(p.Active);
+        r["Island.ActiveHover"] = Frozen(p.ActiveHover);
+        r["Island.ActivePressed"] = Frozen(p.ActivePressed);
+        r["Island.ActiveTint"] = Frozen(p.ActiveTint);
+        r["Island.OnActive"] = Frozen(p.OnActive);
+        r["Island.Waiting"] = Frozen(p.Waiting);
+        r["Island.WaitingTint"] = Frozen(p.WaitingTint);
+        r["Island.Failure"] = Frozen(p.Failure);
+        r["Island.FailureTint"] = Frozen(p.FailureTint);
+        r["Island.QuietEdge"] = Frozen(p.QuietEdge);
+    }
+
+    internal static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private static bool SystemUsesLight() => Registry.GetValue(
@@ -41,11 +151,4 @@ internal static class Theme
         "AppsUseLightTheme", 0) is 1;
 
     private static Color Rgb(int value) => Color.FromRgb((byte)(value >> 16), (byte)(value >> 8), (byte)value);
-
-    private static SolidColorBrush Frozen(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
-    }
 }

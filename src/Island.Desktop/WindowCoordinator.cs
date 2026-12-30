@@ -117,9 +117,9 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 
     public void RefreshTasks()
     {
-        foreach (IslandHost host in _hosts.Values)
+        foreach (IslandHost host in _hosts.Values.ToArray())
         {
-            host.RefreshTasks();
+            Guard(host, host.RefreshTasks); // An open card may grow with its list.
         }
     }
 
@@ -154,11 +154,11 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             s, _hosts.TryGetValue(s.Id, out IslandHost? host) && host.IsShown,
             DisplayPolicy.Resolve(s, _settings).Privacy))];
 
-    public void ShowAlert(SurfaceId surface, TaskItem task, bool inline, Action rendered)
+    public void ShowAlert(SurfaceId surface, Alert alert, bool inline, Action rendered)
     {
         if (_hosts.TryGetValue(surface, out IslandHost? host))
         {
-            Guard(host, () => host.ShowAlert(task, inline, rendered));
+            Guard(host, () => host.ShowAlert(alert, inline, rendered));
         }
     }
 

@@ -2,8 +2,10 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using Island.Core.Alerts;
 using Island.Core.Displays;
 using Island.Core.Geometry;
+using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Tasks;
 using Island.Windows.Windowing;
@@ -27,21 +29,21 @@ internal sealed class IslandHost : IDisposable
     private TimeSpan _hoverClose;
     private readonly IslandFeeds _feeds;
     private IslandView _view;
-    private TaskItem? _alert;
+    private Alert? _alert;
     private bool _redacted;
     private bool _personalAvailable;
     private bool _requestedVisible;
     private bool _motion;
     private bool _hasRoom;
-    private bool _hasMedia;
-    private bool _controlsOpen;
+    private CardPage _page;
+    private int _cardHeight; // In DIPs. Only grows while a page is open, so it never shrinks away from the pointer.
+    private int _controlsHeight; // From last time, because some controls answer late.
     private bool _disposed;
     private (PixelRect Shape, int Dpi)? _clip; // Relative to the window.
 
     public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings, IslandFeeds feeds)
     {
         _feeds = feeds;
-        _hasMedia = feeds.Media.Current is not null;
         _surface = surface;
         _display = display;
         ApplyView(settings);
@@ -54,7 +56,8 @@ internal sealed class IslandHost : IDisposable
         _window.MouseEnter += OnMouseEnter;
         _window.MouseLeave += OnMouseLeave;
         _window.MouseLeftButtonUp += OnClick;
-        _window.ControlsRequested += OnControls;
+        _window.PageRequested += OnPage;
+        _window.SettingsRequested += OnSettings;
         _window.Tasks.SettingsRequested += OnSettings;
         _window.Tasks.PersonalRequested += OnPersonal;
         _window.Tasks.TestRequested += OnTest;
@@ -98,9 +101,10 @@ internal sealed class IslandHost : IDisposable
         bool moved = _surface != surface;
         _surface = surface;
         _display = display;
+        _cardHeight = 0;
         ApplyView(settings);
         ApplyVisibility();
-        if (moved && _controlsOpen)
+        if (moved && _page == CardPage.Controls)
         {
             _feeds.Controls.Open(OverlayWindow.GetMonitor(Handle)); // The old monitor handle no longer counts.
         }
@@ -112,62 +116,110 @@ internal sealed class IslandHost : IDisposable
 
     private bool OffersPersonal => _personalAvailable && !_redacted && Reason != PrivacyReason.None;
 
+    internal CardPage Page => _page;
+
+    private bool HasMedia => _feeds.Media.Current is not null;
+
+    /// <summary>Redraws everything the feeds decide. The card grows when the open list needs it.</summary>
     public void RefreshTasks()
+    {
+        Fill();
+        Grow();
+    }
+
+    public void RefreshControls()
+    {
+        KeepPage();
+        _window.SetControls(_feeds.Controls);
+        Grow();
+    }
+
+    public void RefreshMedia()
+    {
+        if (!KeepPage())
+        {
+            RefreshTasks(); // The small island returns to its task text when a song ends.
+        }
+    }
+
+    private void Fill()
     {
         TaskSnapshot tasks = _feeds.Tasks.Snapshot;
         _window.SetTasks(_feeds.Tasks, tasks, Reason, OffersPersonal);
         _window.SetMedia(_feeds.Media, tasks.Status, Privacy);
         _window.SetMicrophone(_feeds.Microphone, _feeds.Sensors.Current, Privacy);
-    }
-
-    public void RefreshControls()
-    {
-        if (_controlsOpen && !_feeds.Controls.IsEnabled)
-        {
-            CloseControls();
-            RefreshTasks();
-            Place();
-        }
-
         _window.SetControls(_feeds.Controls);
     }
 
-    private void OnControls()
+    /// <summary>Makes room for new content. It joins a motion that someone started, and is not animated by itself.</summary>
+    private void Grow()
     {
-        if (_controlsOpen)
+        if (Measure())
         {
-            CloseControls();
+            Place(_window.IsMoving, MotionContent.Growth);
         }
-        else if (_view == IslandView.Expanded)
+    }
+
+    /// <summary>Asks the open page how tall it is, once, before anything moves. Returns whether it needs more room.</summary>
+    private bool Measure()
+    {
+        if (_view != IslandView.Expanded
+            || PlacementPolicy.CalculateBounds(_surface.Work, _surface.Dpi, _display.Largest) is not { } largest)
         {
-            _controlsOpen = true;
-            _window.ShowControls(true);
+            return false;
+        }
+
+        int needed = (int)Math.Ceiling(_window.MeasureCard(largest.Width * 96.0 / _surface.Dpi));
+        if (_page == CardPage.Controls)
+        {
+            _controlsHeight = needed;
+        }
+
+        bool taller = needed > _cardHeight;
+        _cardHeight = Math.Max(_cardHeight, needed);
+        return taller;
+    }
+
+    private void OnPage(CardPage page)
+    {
+        if (_view == IslandView.Expanded && page != _page)
+        {
+            ShowPage(page);
+            Place(true, MotionContent.Page);
+        }
+    }
+
+    /// <summary>Falls back to the tasks when the song or the controls behind the open page are gone.</summary>
+    private bool KeepPage()
+    {
+        CardPage page = CardPages.Keep(_page, HasMedia, _feeds.Controls.IsEnabled);
+        if (page == _page)
+        {
+            return false;
+        }
+
+        ShowPage(page);
+        Place();
+        return true;
+    }
+
+    /// <summary>The controls hold on to devices, so they open with their page and let go when it is left.</summary>
+    private void ShowPage(CardPage page)
+    {
+        if (page == CardPage.Controls)
+        {
             _feeds.Controls.Open(OverlayWindow.GetMonitor(Handle));
         }
-
-        RefreshTasks();
-        Place(true);
-    }
-
-    /// <summary>Lets go of every device, because nothing is on screen to need it.</summary>
-    private void CloseControls()
-    {
-        if (_controlsOpen)
+        else if (_page == CardPage.Controls)
         {
-            _controlsOpen = false;
             _feeds.Controls.Close();
-            _window.ShowControls(false);
         }
-    }
 
-    public void RefreshMedia()
-    {
-        RefreshTasks(); // The small island returns to its task text when a song ends.
-        if (_hasMedia != _feeds.Media.Current is not null)
-        {
-            _hasMedia = !_hasMedia;
-            Place(); // The controls need their own row.
-        }
+        _page = page;
+        _cardHeight = page == CardPage.Controls ? _controlsHeight : 0;
+        _window.ShowPage(page);
+        Fill();
+        Measure();
     }
 
     /// <summary>Whether another display may show the details withheld here.</summary>
@@ -177,7 +229,6 @@ internal sealed class IslandHost : IDisposable
         {
             _personalAvailable = available;
             RefreshTasks();
-            Place(); // The offer needs its own row.
         }
     }
 
@@ -189,17 +240,22 @@ internal sealed class IslandHost : IDisposable
         if (_redacted != redacted)
         {
             _redacted = redacted;
+            _cardHeight = 0;
             RefreshPrivacy();
             Place(); // The open card is shorter without details.
         }
     }
 
     /// <summary>Shows one alert and runs the callback after its first rendered frame.</summary>
-    public void ShowAlert(TaskItem task, bool inline, Action rendered)
+    public void ShowAlert(Alert alert, bool inline, Action rendered)
     {
-        _alert = task;
-        _window.SetAlert(task, Privacy, inline);
-        if (!inline)
+        _alert = alert;
+        _window.SetAlert(alert, Privacy, inline);
+        if (inline)
+        {
+            Grow(); // Makes room below the open page.
+        }
+        else
         {
             SetView(IslandView.Banner);
         }
@@ -207,7 +263,7 @@ internal sealed class IslandHost : IDisposable
         // Loaded runs after Render, so the frame has been produced by then.
         _window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (!_disposed && _alert == task && _window.IsVisible)
+            if (!_disposed && _alert == alert && _window.IsVisible)
             {
                 rendered();
             }
@@ -221,6 +277,12 @@ internal sealed class IslandHost : IDisposable
         if (_view == IslandView.Banner)
         {
             SetView(IslandView.Compact);
+        }
+        else if (_view == IslandView.Expanded)
+        {
+            _cardHeight = 0;
+            Measure();
+            Place();
         }
     }
 
@@ -256,14 +318,19 @@ internal sealed class IslandHost : IDisposable
         }
 
         _disposed = true;
-        CloseControls();
+        if (_page == CardPage.Controls)
+        {
+            _feeds.Controls.Close();
+        }
+
         _hover.Stop();
         _hover.Tick -= OnHoverElapsed;
         _window.DpiChanged -= OnDpiChanged;
         _window.MouseEnter -= OnMouseEnter;
         _window.MouseLeave -= OnMouseLeave;
         _window.MouseLeftButtonUp -= OnClick;
-        _window.ControlsRequested -= OnControls;
+        _window.PageRequested -= OnPage;
+        _window.SettingsRequested -= OnSettings;
         _window.Tasks.SettingsRequested -= OnSettings;
         _window.Tasks.PersonalRequested -= OnPersonal;
         _window.Tasks.TestRequested -= OnTest;
@@ -284,7 +351,6 @@ internal sealed class IslandHost : IDisposable
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
         RefreshPrivacy();
-        _window.SetControls(_feeds.Controls);
     }
 
     private void RefreshPrivacy()
@@ -293,6 +359,7 @@ internal sealed class IslandHost : IDisposable
         if (_alert is not null)
         {
             _window.SetAlert(_alert, Privacy, _view == IslandView.Expanded);
+            Grow();
         }
     }
 
@@ -300,14 +367,17 @@ internal sealed class IslandHost : IDisposable
     {
         _hover.Stop();
         bool changed = _view != view;
-        if (view != IslandView.Expanded)
-        {
-            CloseControls();
-        }
-
         _view = view;
         _window.SetView(view);
-        RefreshTasks();
+        if (view != IslandView.Expanded)
+        {
+            ShowPage(CardPage.Tasks);
+        }
+        else if (changed)
+        {
+            ShowPage(CardPages.Opening(_feeds.Tasks.Snapshot.Status, HasMedia));
+        }
+
         if (changed || !_window.IsMoving)
         {
             Place(changed);
@@ -320,7 +390,7 @@ internal sealed class IslandHost : IDisposable
     internal bool IsMoving => _window.IsMoving;
 
     /// <summary>Only a change of view is animated. Everything else ends any motion and applies at once.</summary>
-    private void Place(bool animate = false)
+    private void Place(bool animate = false, MotionContent content = MotionContent.All)
     {
         _hasRoom = Bounds(_surface.Dpi) is not null;
 
@@ -360,7 +430,7 @@ internal sealed class IslandHost : IDisposable
         {
             bool grows = shape.Width * shape.Height > _window.ShapeBounds.Width * _window.ShapeBounds.Height;
             Clip(Union(clip.Shape, target), dpi); // Transparent pixels take no clicks meanwhile.
-            _window.StartMotion(shape, TimeSpan.FromMilliseconds(grows ? 240 : 180), () => Clip(target, dpi));
+            _window.StartMotion(shape, TimeSpan.FromMilliseconds(grows ? 240 : 180), () => Clip(target, dpi), content);
             return;
         }
 
@@ -372,7 +442,7 @@ internal sealed class IslandHost : IDisposable
 
     private PixelRect? Bounds(IslandView view, int dpi) => PlacementPolicy.CalculateBounds(_surface.Work, dpi, view switch
     {
-        IslandView.Expanded => _display.Expanded(Privacy, OffersPersonal, _hasMedia, _controlsOpen),
+        IslandView.Expanded => _display.Expanded(new Dip(_cardHeight)),
         IslandView.Banner => _display.Banner,
         _ => _display.Compact,
     });
@@ -383,7 +453,7 @@ internal sealed class IslandHost : IDisposable
     /// </summary>
     private PixelRect? Stage(int dpi) =>
         Bounds(IslandView.Compact, dpi) is { } compact && Bounds(IslandView.Banner, dpi) is { } banner
-        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Expanded(PrivacyLevel.Details, media: true, controls: true)) is { } card
+        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Largest) is { } card
             ? Union(Union(compact, banner), card) : null;
 
     private static PixelRect Union(PixelRect a, PixelRect b) => new(

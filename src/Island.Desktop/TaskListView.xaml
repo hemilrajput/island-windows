@@ -1,60 +1,85 @@
 <UserControl x:Class="Island.Desktop.TaskListView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Island.Desktop"
              x:ClassModifier="internal" Focusable="False">
-    <StackPanel>
-        <StackPanel x:Name="Empty" Visibility="Collapsed">
-            <TextBlock Text="No tasks yet" />
-            <Button x:Name="TestButton" Content="Send test event" HorizontalAlignment="Left"
-                    MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnTest" />
-            <Button x:Name="IntegrationsButton" Content="Set up integrations" HorizontalAlignment="Left"
-                    MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnIntegrations" />
+    <Grid>
+        <StackPanel x:Name="Empty" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,8">
+            <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource Island.ActiveTint}" BorderThickness="1" BorderBrush="{DynamicResource Island.QuietEdge}">
+                <ContentControl Style="{DynamicResource Island.Glyph}" Content="&#xE73E;" FontSize="18" Foreground="{DynamicResource Island.Active}" />
+            </Border>
+            <TextBlock Text="No tasks yet" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
+            <TextBlock Text="Builds, tests and agent sessions show up here." FontSize="12" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,2,0,0"
+                       Foreground="{DynamicResource Island.Secondary}" />
+            <WrapPanel HorizontalAlignment="Center" Margin="0,10,0,0">
+                <Button x:Name="TestButton" Style="{DynamicResource Island.Button}" Content="Send test event" FontSize="13" MinHeight="32" Margin="4" Click="OnTest" />
+                <Button x:Name="IntegrationsButton" Style="{DynamicResource Island.PrimaryButton}" Content="Set up integrations" FontSize="13" MinHeight="32" Margin="4" Click="OnIntegrations" />
+            </WrapPanel>
         </StackPanel>
-        <TextBlock x:Name="Filtered" Visibility="Collapsed" TextWrapping="Wrap"
+        <TextBlock x:Name="Filtered" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8" Foreground="{DynamicResource Island.Secondary}"
                    Text="No tasks from this screen. Others are under All screens." />
         <StackPanel x:Name="Restricted" Visibility="Collapsed">
-            <TextBlock x:Name="Counts" TextWrapping="Wrap" Margin="0,0,0,8" />
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Left" Width="22" Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                           Margin="0,2,0,0" AutomationProperties.Name="Private" />
-                <TextBlock x:Name="Reason" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            </DockPanel>
-            <Button x:Name="ChooseButton" HorizontalAlignment="Left" MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnChoose" />
-            <Button x:Name="PersonalButton" Content="Open Tasks on personal display" HorizontalAlignment="Left"
-                    MinHeight="32" Padding="12,2" Margin="0,8,0,0" Click="OnPersonal" />
+            <Border Style="{DynamicResource Island.Block}" MinHeight="64" Padding="11">
+                <DockPanel>
+                    <local:StatusMark DockPanel.Dock="Left" Width="40" Height="40" FontSize="18" Glyph="&#xE72E;" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Private" />
+                    <TextBlock x:Name="Reason" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+            </Border>
+            <WrapPanel Margin="0,12,0,-8">
+                <Button x:Name="ChooseButton" Style="{DynamicResource Island.PrimaryButton}" FontSize="13" MinHeight="32" Margin="0,0,8,8" Click="OnChoose" />
+                <Button x:Name="PersonalButton" Style="{DynamicResource Island.Button}" Content="Open Tasks on personal display" FontSize="13"
+                        MinHeight="32" Margin="0,0,0,8" Click="OnPersonal" />
+            </WrapPanel>
         </StackPanel>
-        <ItemsControl x:Name="List" Focusable="False">
+        <!-- Each row has its gaps above and below, and the list hides the outer ones. -->
+        <ItemsControl x:Name="List" Focusable="False" VerticalAlignment="Top" Margin="0,-6">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <StackPanel Margin="0,0,0,8">
-                    <TextBlock Text="{Binding Header}" Visibility="{Binding HeaderVisibility}" FontSize="12" FontWeight="SemiBold"
-                               Margin="0,4,0,6" AutomationProperties.HeadingLevel="Level2" />
-                    <DockPanel AutomationProperties.Name="{Binding Name}">
-                        <TextBlock DockPanel.Dock="Left" Width="20" FontWeight="Bold" Text="{Binding Symbol}" />
-                        <StackPanel>
-                            <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Detail}" FontSize="12" TextWrapping="Wrap" />
-                            <WrapPanel>
-                                <Button Tag="Open" Content="Open source" Visibility="{Binding OpenVisibility}"
-                                        AutomationProperties.Name="{Binding OpenName}" Style="{DynamicResource RowButton}" Click="OnAction" />
-                                <Button Tag="Read" Content="Mark read" Visibility="{Binding ReadVisibility}"
-                                        AutomationProperties.Name="{Binding ReadName}" Style="{DynamicResource RowButton}" Click="OnAction" />
-                                <Button Tag="Dismiss" Content="Dismiss" Visibility="{Binding DismissVisibility}"
-                                        AutomationProperties.Name="{Binding DismissName}" Style="{DynamicResource RowButton}" Click="OnAction" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </DockPanel>
+                    <StackPanel Margin="0,0,0,6">
+                        <TextBlock Text="{Binding Header}" Visibility="{Binding HeaderVisibility}" FontSize="12" FontWeight="SemiBold"
+                                   Margin="0,6,0,6" LineHeight="16" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Island.Secondary}" AutomationProperties.HeadingLevel="Level2" />
+                        <Border x:Name="Tile" Style="{DynamicResource Island.Block}" MinHeight="48" Padding="7,0,11,0">
+                            <DockPanel AutomationProperties.Name="{Binding Name}">
+                                <local:StatusMark x:Name="Mark" DockPanel.Dock="Left" Glyph="{Binding Glyph}" Tone="{Binding Tone}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="{Binding Symbol}" />
+                                <TextBlock x:Name="AgeText" DockPanel.Dock="Right" Text="{Binding Age}" FontSize="12" MinWidth="58" TextAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Island.Secondary}" />
+                                <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <Button Tag="Open" Content="&#xE8A7;" ToolTip="Open source" Visibility="{Binding OpenVisibility}" FontSize="14"
+                                            AutomationProperties.Name="{Binding OpenName}" Style="{DynamicResource Island.IconButton}" Click="OnAction" />
+                                    <Button Tag="Read" Content="&#xE8C3;" ToolTip="Mark read" Visibility="{Binding ReadVisibility}" FontSize="14"
+                                            AutomationProperties.Name="{Binding ReadName}" Style="{DynamicResource Island.IconButton}" Click="OnAction" />
+                                    <Button Tag="Dismiss" Content="&#xE711;" ToolTip="Dismiss" Visibility="{Binding DismissVisibility}" FontSize="12"
+                                            AutomationProperties.Name="{Binding DismissName}" Style="{DynamicResource Island.IconButton}" Click="OnAction" />
+                                </StackPanel>
+                                <!-- When one line is not enough, the project keeps the first and the state starts the second. -->
+                                <local:FirstFit VerticalAlignment="Center" Margin="0,4,0,5">
+                                    <StackPanel>
+                                        <TextBlock><Run Text="{Binding Project, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding State, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Text="{Binding Note}" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Project}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding LongNote}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}"
+                                                   AutomationProperties.Name="{Binding Name}" />
+                                    </StackPanel>
+                                </local:FirstFit>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
+                    <DataTemplate.Triggers>
+                        <Trigger Property="local:TaskListView.IsNarrow" Value="True">
+                            <Setter TargetName="AgeText" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Tile" Property="ToolTip" Value="{Binding Name}" />
+                            <Setter TargetName="Mark" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="Mark" Property="Margin" Value="0,7,12,0" />
+                            <Setter TargetName="Actions" Property="DockPanel.Dock" Value="Bottom" />
+                            <Setter TargetName="Actions" Property="Margin" Value="-8,-4,0,2" />
+                        </Trigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-    </StackPanel>
-    <UserControl.Resources>
-        <Style x:Key="RowButton" TargetType="Button">
-            <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Padding" Value="8,2" />
-            <Setter Property="Margin" Value="0,4,8,0" />
-            <Setter Property="FontSize" Value="12" />
-        </Style>
-    </UserControl.Resources>
+    </Grid>
 </UserControl>

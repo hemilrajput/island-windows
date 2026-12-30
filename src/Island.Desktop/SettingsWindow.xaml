@@ -3,181 +3,337 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Island.Desktop"
         x:ClassModifier="internal"
-        Title="Island Settings" Width="820" Height="620" MinWidth="480" MinHeight="360"
-        WindowStartupLocation="CenterScreen" FontSize="14">
+        Title="Island Settings" Width="880" Height="660" MinWidth="480" MinHeight="360"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        FontFamily="Segoe UI Variable, Segoe UI" FontSize="14"
+        Background="{DynamicResource Island.Surface}" Foreground="{DynamicResource Island.Text}">
     <Window.Resources>
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="12,6" />
-            <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Margin" Value="0,0,8,8" />
-        </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Width" Value="240" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,0,10" />
-        </Style>
-        <Style TargetType="Slider">
-            <Setter Property="Width" Value="240" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="IsSnapToTickEnabled" Value="True" />
-            <Setter Property="Margin" Value="0,0,0,10" />
-        </Style>
         <Style x:Key="Section" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,24,0,8" />
             <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
         </Style>
-        <Style x:Key="Command" TargetType="TextBox">
-            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
-            <Setter Property="Padding" Value="6,4" />
-            <Setter Property="Margin" Value="0,4,0,8" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-        </Style>
-        <Style TargetType="Label">
-            <Setter Property="Padding" Value="0,0,0,4" />
-        </Style>
     </Window.Resources>
-    <DockPanel Margin="16">
-        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,-8">
-            <Button x:Name="HideButton" Click="OnHide" />
-            <Button x:Name="UndoButton" Content="_Undo layout change" Visibility="Collapsed" Click="OnUndo" />
-            <Button Content="E_xit Island" Click="OnExit" />
-        </WrapPanel>
-        <Border x:Name="NoticeBox" DockPanel.Dock="Top" BorderThickness="1" Padding="12" Margin="0,0,0,12"
-                BorderBrush="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}">
+    <DockPanel x:Name="Page" SizeChanged="OnPageSize">
+        <Border DockPanel.Dock="Bottom" Padding="20,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Island.Border}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <WrapPanel>
+                    <Button x:Name="HideButton" Style="{DynamicResource Island.Button}" MinHeight="32" Margin="0,0,8,0" Click="OnHide" />
+                    <Button x:Name="UndoButton" Style="{DynamicResource Island.PrimaryButton}" Content="_Undo layout change" MinHeight="32" Visibility="Collapsed" Click="OnUndo" />
+                </WrapPanel>
+                <Button Grid.Column="1" Style="{DynamicResource Island.QuietButton}" Content="E_xit Island" MinHeight="32" VerticalAlignment="Top" Margin="8,0,-14,0" Click="OnExit" />
+            </Grid>
+        </Border>
+        <Border x:Name="NoticeBox" DockPanel.Dock="Top" CornerRadius="12" BorderThickness="1" Padding="15,9" Margin="20,16,20,0"
+                Background="{DynamicResource Island.WaitingTint}" BorderBrush="{DynamicResource Island.Waiting}">
             <DockPanel>
-                <Button x:Name="ShortcutButton" DockPanel.Dock="Right" Content="Change s_hortcut" Margin="8,0,0,0" Click="OnShowShortcuts" />
-                <Button x:Name="RetryButton" DockPanel.Dock="Right" Content="Re_try save" Margin="8,0,0,0" Click="OnRetry" />
-                <TextBlock x:Name="Notice" TextWrapping="Wrap" VerticalAlignment="Center"
-                           AutomationProperties.LiveSetting="Polite" />
+                <ContentControl DockPanel.Dock="Left" Style="{DynamicResource Island.Glyph}" Content="&#xE7BA;" Margin="0,0,12,0" Foreground="{DynamicResource Island.Waiting}" />
+                <local:SettingRow>
+                    <TextBlock x:Name="Notice" TextWrapping="Wrap" VerticalAlignment="Center"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <WrapPanel>
+                        <Button x:Name="ShortcutButton" Style="{DynamicResource Island.Button}" Content="Change s_hortcut" MinHeight="32" Click="OnShowShortcuts" />
+                        <Button x:Name="RetryButton" Style="{DynamicResource Island.Button}" Content="Re_try save" MinHeight="32" Margin="8,0,0,0" Click="OnRetry" />
+                    </WrapPanel>
+                </local:SettingRow>
             </DockPanel>
         </Border>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <TextBlock Text="Displays" Style="{StaticResource Section}" Margin="0,0,0,8" />
-                <TextBlock Text="Choose a display to adjust it" Margin="0,0,0,8" />
-                <WrapPanel>
-                    <Button Content="_Identify displays" Click="OnIdentify" />
-                    <Button Content="_Refresh displays" Click="OnRefresh" />
-                    <Button Content="Reset _layout" Click="OnResetLayout" />
-                </WrapPanel>
-                <Canvas x:Name="Diagram" Height="170" SizeChanged="OnDiagramSize" />
-                <StackPanel x:Name="DisplayPanel">
-                    <TextBlock x:Name="DisplayTitle" FontWeight="SemiBold" Margin="0,12,0,4" />
-                    <TextBlock x:Name="DisplayInfo" TextWrapping="Wrap" Margin="0,0,0,12" />
-
-                    <StackPanel x:Name="UnsavedPanel">
-                        <Label Content="_Name this display" Target="{Binding ElementName=NewLabel}" />
-                        <TextBox x:Name="NewLabel" MaxLength="40" Width="240" MinHeight="32" HorizontalAlignment="Left"
-                                 VerticalContentAlignment="Center" Margin="0,0,0,8" />
-                        <Button Content="_Save display" HorizontalAlignment="Left" Click="OnAdd" />
-                        <StackPanel x:Name="AssignPanel">
-                            <Label Content="Or use a saved _profile" Target="{Binding ElementName=SavedProfiles}" />
-                            <ComboBox x:Name="SavedProfiles" DisplayMemberPath="Label" />
-                            <Button Content="_Assign profile" HorizontalAlignment="Left" Click="OnAssign" />
+        <ListBox x:Name="Nav" DockPanel.Dock="Left" Width="208" Margin="12,16,0,0" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Island.Secondary}"
+                 ItemContainerStyle="{DynamicResource Island.NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="Sections" SelectionChanged="OnNav">
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE7F4;" Content="Displays" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xEA8F;" Content="Alerts" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE765;" Content="Shortcuts" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE943;" Content="Integrations" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8D6;" Content="Music" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE720;" Content="Microphone and camera" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE9E9;" Content="Quick controls" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE790;" Content="Appearance and startup" />
+        </ListBox>
+        <ScrollViewer x:Name="Scroll" Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False" ScrollChanged="OnScroll">
+            <!-- One long page. The list on the left only scrolls it. -->
+            <StackPanel x:Name="Sections" MaxWidth="760" Margin="20,-8,20,24">
+                <StackPanel>
+                    <TextBlock Text="Displays" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel Margin="15,11,15,15">
+                            <local:SettingRow>
+                                <TextBlock Text="Choose a display to adjust it" TextWrapping="Wrap" />
+                                <WrapPanel Margin="-10,0">
+                                    <Button Style="{DynamicResource Island.QuietButton}" Padding="10,0" Content="_Identify displays" MinHeight="32" Click="OnIdentify" />
+                                    <Button Style="{DynamicResource Island.QuietButton}" Padding="10,0" Content="_Refresh displays" MinHeight="32" Click="OnRefresh" />
+                                    <Button Style="{DynamicResource Island.QuietButton}" Padding="10,0" Content="Reset _layout" MinHeight="32" Click="OnResetLayout" />
+                                </WrapPanel>
+                            </local:SettingRow>
+                            <Canvas x:Name="Diagram" Height="150" Margin="0,12,0,0" SizeChanged="OnDiagramSize" />
                         </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="DisplayPanel" Margin="0,8,0,0">
+                        <Border Style="{DynamicResource Island.Block}">
+                            <StackPanel>
+                                <StackPanel Margin="16,12">
+                                    <TextBlock x:Name="DisplayTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="DisplayInfo" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="UnsavedPanel">
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <local:SettingRow>
+                                            <Label Content="_Name this display" Target="{Binding ElementName=NewLabel}" />
+                                            <WrapPanel Margin="0,-4">
+                                                <TextBox x:Name="NewLabel" MaxLength="40" Width="200" MinHeight="32"
+                                                         VerticalContentAlignment="Center" Margin="0,4,8,4" />
+                                                <Button Style="{DynamicResource Island.PrimaryButton}" Content="_Save display" MinHeight="32" Margin="0,4" Click="OnAdd" />
+                                            </WrapPanel>
+                                        </local:SettingRow>
+                                    </Border>
+                                    <StackPanel x:Name="AssignPanel">
+                                        <Border Style="{DynamicResource Island.Row}">
+                                            <local:SettingRow>
+                                                <Label Content="Or use a saved _profile" Target="{Binding ElementName=SavedProfiles}" />
+                                                <WrapPanel>
+                                                    <ComboBox x:Name="SavedProfiles" DisplayMemberPath="Label" MinWidth="200" MinHeight="32" Margin="0,0,8,0" />
+                                                    <Button Style="{DynamicResource Island.Button}" Content="_Assign profile" MinHeight="32" Click="OnAssign" />
+                                                </WrapPanel>
+                                            </local:SettingRow>
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel x:Name="ProfilePanel">
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <CheckBox x:Name="EnabledBox" Content="Show an island _here" MinHeight="32"
+                                                  VerticalContentAlignment="Center" Checked="OnProtection" Unchecked="OnProtection" />
+                                    </Border>
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <local:SettingRow>
+                                            <Label Content="Project _details" Target="{Binding ElementName=Privacy}" />
+                                            <ComboBox x:Name="Privacy" MinWidth="200" MinHeight="32" SelectionChanged="OnProtection">
+                                                <ComboBoxItem Content="Counts only" />
+                                                <ComboBoxItem Content="Show project names" />
+                                            </ComboBox>
+                                        </local:SettingRow>
+                                    </Border>
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <local:SettingRow>
+                                            <Label Content="During _fullscreen apps" Target="{Binding ElementName=Fullscreen}" />
+                                            <ComboBox x:Name="Fullscreen" MinWidth="200" MinHeight="32" SelectionChanged="OnProtection">
+                                                <ComboBoxItem Content="Hide the island" />
+                                                <ComboBoxItem Content="Keep the island visible" />
+                                            </ComboBox>
+                                        </local:SettingRow>
+                                    </Border>
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <local:SettingRow>
+                                            <Label Content="Position on the _top edge" Target="{Binding ElementName=Anchor}" />
+                                            <ComboBox x:Name="Anchor" MinWidth="200" MinHeight="32" SelectionChanged="OnLayout">
+                                                <ComboBoxItem Content="Left" />
+                                                <ComboBoxItem Content="Centre" />
+                                                <ComboBoxItem Content="Right" />
+                                            </ComboBox>
+                                        </local:SettingRow>
+                                    </Border>
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <local:SettingRow>
+                                            <Label x:Name="GapLabel" Target="{Binding ElementName=Gap}" />
+                                            <Slider x:Name="Gap" Width="200" MinHeight="32" IsSnapToTickEnabled="True" Minimum="8" Maximum="240" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
+                                        </local:SettingRow>
+                                    </Border>
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <local:SettingRow>
+                                            <Label x:Name="OffsetLabel" Target="{Binding ElementName=Offset}" />
+                                            <Slider x:Name="Offset" Width="200" MinHeight="32" IsSnapToTickEnabled="True" Minimum="-4096" Maximum="4096" TickFrequency="1" SmallChange="4" LargeChange="24" ValueChanged="OnLayout" />
+                                        </local:SettingRow>
+                                    </Border>
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <local:SettingRow>
+                                            <Label x:Name="WidthLabel" Target="{Binding ElementName=IslandWidth}" />
+                                            <Slider x:Name="IslandWidth" Width="200" MinHeight="32" IsSnapToTickEnabled="True" Minimum="120" Maximum="400" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
+                                        </local:SettingRow>
+                                    </Border>
+                                    <Border Style="{DynamicResource Island.Row}">
+                                        <local:SettingRow>
+                                            <TextBlock Text="Remove its name and settings" TextWrapping="Wrap" Foreground="{DynamicResource Island.Secondary}" />
+                                            <Button Style="{DynamicResource Island.QuietButton}" Content="For_get this display" MinHeight="32" Margin="-14,0" Click="OnForget" />
+                                        </local:SettingRow>
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
+                    <Border Style="{DynamicResource Island.Block}" Margin="0,8,0,0">
+                        <Border Style="{DynamicResource Island.FirstRow}">
+                            <local:SettingRow>
+                                <Label Content="Show islands _on" Target="{Binding ElementName=Mode}" />
+                                <ComboBox x:Name="Mode" MinWidth="200" MinHeight="32" SelectionChanged="OnGlobal">
+                                    <ComboBoxItem Content="All displays" />
+                                    <ComboBoxItem Content="Primary display only" />
+                                    <ComboBoxItem Content="Saved displays only" />
+                                </ComboBox>
+                            </local:SettingRow>
+                        </Border>
+                    </Border>
+                </StackPanel>
 
-                    <WrapPanel x:Name="ProfilePanel">
-                        <StackPanel Margin="0,0,24,0">
-                            <CheckBox x:Name="EnabledBox" Content="Show an island _here" MinHeight="32"
-                                      VerticalContentAlignment="Center" Checked="OnProtection" Unchecked="OnProtection" />
-                            <Label Content="Project _details" Target="{Binding ElementName=Privacy}" />
-                            <ComboBox x:Name="Privacy" SelectionChanged="OnProtection">
-                                <ComboBoxItem Content="Counts only" />
-                                <ComboBoxItem Content="Show project names" />
-                            </ComboBox>
-                            <Label Content="During _fullscreen apps" Target="{Binding ElementName=Fullscreen}" />
-                            <ComboBox x:Name="Fullscreen" SelectionChanged="OnProtection">
-                                <ComboBoxItem Content="Hide the island" />
-                                <ComboBoxItem Content="Keep the island visible" />
-                            </ComboBox>
-                            <Button Content="For_get this display" HorizontalAlignment="Left" Click="OnForget" />
-                        </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Alerts" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
                         <StackPanel>
-                            <Label Content="Position on the _top edge" Target="{Binding ElementName=Anchor}" />
-                            <ComboBox x:Name="Anchor" SelectionChanged="OnLayout">
-                                <ComboBoxItem Content="Left" />
-                                <ComboBoxItem Content="Centre" />
-                                <ComboBoxItem Content="Right" />
-                            </ComboBox>
-                            <Label x:Name="GapLabel" Target="{Binding ElementName=Gap}" />
-                            <Slider x:Name="Gap" Minimum="8" Maximum="240" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
-                            <Label x:Name="OffsetLabel" Target="{Binding ElementName=Offset}" />
-                            <Slider x:Name="Offset" Minimum="-4096" Maximum="4096" TickFrequency="1" SmallChange="4" LargeChange="24" ValueChanged="OnLayout" />
-                            <Label x:Name="WidthLabel" Target="{Binding ElementName=IslandWidth}" />
-                            <Slider x:Name="IslandWidth" Minimum="120" Maximum="400" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <local:SettingRow>
+                                    <Label Content="Show _alerts on" Target="{Binding ElementName=Routing}" />
+                                    <ComboBox x:Name="Routing" MinWidth="200" MinHeight="32" SelectionChanged="OnGlobal">
+                                        <ComboBoxItem Content="The task's display" />
+                                        <ComboBoxItem Content="The display I'm using" />
+                                        <ComboBoxItem Content="Primary display only" />
+                                    </ComboBox>
+                                </local:SettingRow>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <CheckBox x:Name="Sound" Content="Play a so_und" MinHeight="32" VerticalContentAlignment="Center" Checked="OnSound" Unchecked="OnSound" />
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <local:SettingRow>
+                                    <TextBlock Text="See how an alert looks" TextWrapping="Wrap" />
+                                    <Button Style="{DynamicResource Island.Button}" Content="Send test alert" MinHeight="32" Click="OnTest" />
+                                </local:SettingRow>
+                            </Border>
                         </StackPanel>
-                    </WrapPanel>
+                    </Border>
                 </StackPanel>
-                <StackPanel Margin="0,12,0,0">
-                    <Label Content="Show islands _on" Target="{Binding ElementName=Mode}" />
-                    <ComboBox x:Name="Mode" SelectionChanged="OnGlobal">
-                        <ComboBoxItem Content="All displays" />
-                        <ComboBoxItem Content="Primary display only" />
-                        <ComboBoxItem Content="Saved displays only" />
-                    </ComboBox>
+
+                <StackPanel>
+                    <TextBlock Text="Shortcuts" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <local:ShortcutBox x:Name="TasksShortcut" Title="Open Tasks" />
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <local:ShortcutBox x:Name="PresentationShortcut" Title="Hide or show all islands" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-                <TextBlock Text="Alerts" Style="{StaticResource Section}" Margin="0,16,0,8" />
-                <Label Content="Show _alerts on" Target="{Binding ElementName=Routing}" />
-                <ComboBox x:Name="Routing" SelectionChanged="OnGlobal">
-                    <ComboBoxItem Content="The task's display" />
-                    <ComboBoxItem Content="The display I'm using" />
-                    <ComboBoxItem Content="Primary display only" />
-                </ComboBox>
-                <CheckBox x:Name="Sound" Content="Play a so_und" MinHeight="32" VerticalContentAlignment="Center" Checked="OnSound" Unchecked="OnSound" />
-                <Button Content="Send test alert" HorizontalAlignment="Left" Click="OnTest" />
-                <TextBlock Text="Shortcuts" Style="{StaticResource Section}" Margin="0,16,0,8" />
-                <local:ShortcutBox x:Name="TasksShortcut" Title="Open Tasks" />
-                <local:ShortcutBox x:Name="PresentationShortcut" Title="Hide or show all islands" />
-                <StackPanel x:Name="IntegrationsPanel" Margin="0,16,0,0">
-                    <TextBlock Text="Integrations" Style="{StaticResource Section}" Margin="0,0,0,4" />
-                    <CheckBox x:Name="BuildCli" Content="Receive _build and test results from the island command" MinHeight="32"
-                              VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
-                    <TextBlock x:Name="BuildStatus" TextWrapping="Wrap" />
-                    <TextBlock TextWrapping="Wrap" Text="Setup: turn this on, then run your command through Island's script. For example:" />
-                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" x:Name="BuildCommand" AutomationProperties.Name="Example build command"
-                             Text=".\scripts\island-run.ps1 -Project web -Activity build npm run build" />
-                    <CheckBox x:Name="ClaudeCode" Content="Receive status from _Claude Code" MinHeight="32"
-                              VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
-                    <TextBlock x:Name="ClaudeStatus" TextWrapping="Wrap" />
-                    <TextBlock TextWrapping="Wrap" Text="Setup: turn this on, run this command, then start a new Claude Code session:" />
-                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" x:Name="ConnectCommand" AutomationProperties.Name="Connect command"
-                             Text="island claude --connect" />
-                    <TextBlock TextWrapping="Wrap" Text="To remove Island from Claude Code's settings:" />
-                    <TextBox IsReadOnly="True" Style="{StaticResource Command}" x:Name="DisconnectCommand" AutomationProperties.Name="Disconnect command"
-                             Text="island claude --disconnect" />
-                    <CheckBox Content="Codex (not available: not tested with this version)" MinHeight="32" IsEnabled="False"
-                              VerticalContentAlignment="Center" />
-                    <Button x:Name="TestConnection" Content="Test _connection" HorizontalAlignment="Left" Click="OnConnectionTest" />
-                    <TextBlock x:Name="ConnectionResult" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+                <StackPanel x:Name="IntegrationsPanel">
+                    <TextBlock Text="Integrations" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <StackPanel>
+                                    <CheckBox x:Name="BuildCli" Content="Receive _build and test results from the island command" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
+                                    <TextBlock x:Name="BuildStatus" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Text="Setup: turn this on, then run your command through Island's script. For example:" />
+                                    <TextBox IsReadOnly="True" Style="{DynamicResource Island.Command}" x:Name="BuildCommand" AutomationProperties.Name="Example build command"
+                                             TextWrapping="Wrap" Margin="0,8,0,4" Text=".\scripts\island-run.ps1 -Project web -Activity build npm run build" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <CheckBox x:Name="ClaudeCode" Content="Receive status from _Claude Code" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
+                                    <TextBlock x:Name="ClaudeStatus" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Text="Setup: turn this on, run this command, then start a new Claude Code session:" />
+                                    <TextBox IsReadOnly="True" Style="{DynamicResource Island.Command}" x:Name="ConnectCommand" AutomationProperties.Name="Connect command"
+                                             TextWrapping="Wrap" Margin="0,8,0,12" Text="island claude --connect" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Text="To remove Island from Claude Code's settings:" />
+                                    <TextBox IsReadOnly="True" Style="{DynamicResource Island.Command}" x:Name="DisconnectCommand" AutomationProperties.Name="Disconnect command"
+                                             TextWrapping="Wrap" Margin="0,8,0,4" Text="island claude --disconnect" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <CheckBox Content="Codex (not available: not tested with this version)" MinHeight="32" IsEnabled="False"
+                                          VerticalContentAlignment="Center" />
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <local:SettingRow>
+                                        <TextBlock Text="Check that Island can receive results" TextWrapping="Wrap" />
+                                        <Button x:Name="TestConnection" Style="{DynamicResource Island.Button}" Content="Test _connection" MinHeight="32" Click="OnConnectionTest" />
+                                    </local:SettingRow>
+                                    <TextBlock x:Name="ConnectionResult" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-                <TextBlock Text="Music" Style="{StaticResource Section}" Margin="0,16,0,8" />
-                <CheckBox x:Name="NowPlaying" Content="Show what's playing, with controls" MinHeight="32"
-                          VerticalContentAlignment="Center" Checked="OnNowPlaying" Unchecked="OnNowPlaying" />
-                <TextBlock TextWrapping="Wrap" Text="Song titles and artwork appear only on displays set to Show project names. Others show just the controls." />
-                <TextBlock Text="Microphone and camera" Style="{StaticResource Section}" Margin="0,16,0,8" />
-                <CheckBox x:Name="MicrophoneBox" Content="Show a mute button, and use the shortcut" MinHeight="32"
-                          VerticalContentAlignment="Center" Checked="OnMicrophone" Unchecked="OnMicrophone" />
-                <local:ShortcutBox x:Name="MicrophoneShortcut" Title="Mute or unmute microphone" />
-                <TextBlock TextWrapping="Wrap" Text="Mutes every connected microphone in Windows, for all apps. Turning this off or exiting Island never unmutes you. A mute switch on a headset is separate and isn't shown." />
-                <CheckBox x:Name="SensorBox" Content="Show when an app is using the microphone or camera" MinHeight="32"
-                          VerticalContentAlignment="Center" Checked="OnMicrophone" Unchecked="OnMicrophone" />
-                <TextBlock Text="Quick controls" Style="{StaticResource Section}" Margin="0,16,0,8" />
-                <CheckBox x:Name="QuickControlsBox" Content="Add a controls page to the card" MinHeight="32"
-                          VerticalContentAlignment="Center" Checked="OnQuickControls" Unchecked="OnQuickControls" />
-                <TextBlock TextWrapping="Wrap" Text="Volume, brightness, Wi-Fi, Bluetooth and power plan. Controls your PC or display doesn't support are left out." />
-                <TextBlock Text="Appearance and startup" Style="{StaticResource Section}" Margin="0,16,0,8" />
-                <CheckBox x:Name="Startup" Content="Start Island when I sign in to _Windows" MinHeight="32"
-                          VerticalContentAlignment="Center" Checked="OnStartup" Unchecked="OnStartup" />
-                <Label Content="_Theme" Target="{Binding ElementName=ThemeChoice}" />
-                <ComboBox x:Name="ThemeChoice" SelectionChanged="OnGlobal">
-                    <ComboBoxItem Content="Follow Windows" />
-                    <ComboBoxItem Content="Dark" />
-                    <ComboBoxItem Content="Light" />
-                </ComboBox>
+
+                <StackPanel>
+                    <TextBlock Text="Music" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <Border Style="{DynamicResource Island.FirstRow}">
+                            <StackPanel>
+                                <CheckBox x:Name="NowPlaying" Content="Show what's playing, with controls" MinHeight="32"
+                                          VerticalContentAlignment="Center" Checked="OnNowPlaying" Unchecked="OnNowPlaying" />
+                                <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Song titles and artwork appear only on displays set to Show project names. Others show just the controls." />
+                            </StackPanel>
+                        </Border>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Microphone and camera" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <CheckBox x:Name="MicrophoneBox" Content="Show a mute button, and use the shortcut" MinHeight="32"
+                                          VerticalContentAlignment="Center" Checked="OnMicrophone" Unchecked="OnMicrophone" />
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <local:ShortcutBox x:Name="MicrophoneShortcut" Title="Mute or unmute microphone" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,8,0,4" Text="Mutes every connected microphone in Windows, for all apps. Turning this off or exiting Island never unmutes you. A mute switch on a headset is separate and isn't shown." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <CheckBox x:Name="SensorBox" Content="Show when an app is using the microphone or camera" MinHeight="32"
+                                          VerticalContentAlignment="Center" Checked="OnMicrophone" Unchecked="OnMicrophone" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Quick controls" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <Border Style="{DynamicResource Island.FirstRow}">
+                            <StackPanel>
+                                <CheckBox x:Name="QuickControlsBox" Content="Add a controls page to the card" MinHeight="32"
+                                          VerticalContentAlignment="Center" Checked="OnQuickControls" Unchecked="OnQuickControls" />
+                                <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Volume, brightness, Wi-Fi, Bluetooth and power plan. Controls your PC or display doesn't support are left out." />
+                            </StackPanel>
+                        </Border>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Text="Appearance and startup" Style="{StaticResource Section}" />
+                    <Border Style="{DynamicResource Island.Block}">
+                        <StackPanel>
+                            <Border Style="{DynamicResource Island.FirstRow}">
+                                <CheckBox x:Name="Startup" Content="Start Island when I sign in to _Windows" MinHeight="32"
+                                          VerticalContentAlignment="Center" Checked="OnStartup" Unchecked="OnStartup" />
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <local:SettingRow>
+                                    <Label Content="_Theme" Target="{Binding ElementName=ThemeChoice}" />
+                                    <ComboBox x:Name="ThemeChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnGlobal">
+                                        <ComboBoxItem Content="Follow Windows" />
+                                        <ComboBoxItem Content="Dark" />
+                                        <ComboBoxItem Content="Light" />
+                                    </ComboBox>
+                                </local:SettingRow>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

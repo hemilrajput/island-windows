@@ -10,9 +10,9 @@ A compact panel should be readable at a glance and quiet while nothing changes. 
 |---|---|---|
 | Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. |
 | Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
-| Expanded card | 380 × 320 preferred, 380 × 176 with counts only | Filterable list of current and recent tasks with explicit actions. Scroll inside. With counts only it says why, opens Settings for that display and, if one is available, offers the tasks on a personal display (40 more DIPs). |
+| Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Tasks, Music or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
 | Task window | 560 × 440 preferred | Normal focusable WPF window for keyboard access and small-screen fallback. |
-| Settings | 820 × 620 preferred | Resizable conventional window, constrained to the chosen work area. |
+| Settings | 880 × 660 preferred | Resizable conventional window, constrained to the chosen work area. |
 | Tray menu | Native menu | Tasks, Settings, Identify displays, Hide all / Show islands, Refresh displays, Exit. |
 
 Use [MULTI_MONITOR.md](MULTI_MONITOR.md) to convert lengths and clamp. The compact panel and banner share one host on that monitor. A temporary notice must not create another permanent topmost window.
@@ -62,9 +62,16 @@ For transparent corners or animated regions, limit the actual window region to t
 
 Project aliases are user-configured and still treated as private. No logs, prompts, commands, URLs or absolute paths on a banner. With presentation hide active, show nothing.
 
+## Pages of the card
+
+- Tabs at the top left switch pages. A page without content has no tab, and a single page has a plain heading. The microphone and settings buttons stay at the top right.
+- The card opens on Tasks. It opens on Music only while a player is open and no task is active, waiting or unread. When the song or the controls behind the open page go away, the card returns to Tasks.
+- The page decides the height. An open card may grow, and never shrinks away from the pointer until it closes, changes page or loses permission to show details.
+- An alert appears below the page, so nothing moves under the pointer.
+
 ## Expanded task list
 
-1. Header contains status summary, unread count and settings action.
+1. Chips show how many tasks are waiting, running and unread. Three rows show at once and the rest scroll.
 2. Group rows under **Needs review** (live requests and unread failures), **Running** and **Recent**. A task that went quiet is recent, because its real state is unknown. Keep keyboard focus on the same task when new items arrive.
 3. Each row displays the status icon, an approved project alias, activity label and relative time. Optional progress requires measured progress from a producer.
 4. The Tasks window can show only tasks from its own display, decided by the verified source window. Others are **Unassigned** and never dropped. Offer **Open source** only for an internally verified live window. Otherwise say “Review in original tool”. **Mark read** and **Dismiss** only update the local inbox.
@@ -72,9 +79,9 @@ Project aliases are user-configured and still treated as private. No logs, promp
 
 ## Now playing
 
-Off until turned on in Settings. The card then starts with artwork, title, artist, previous, play/pause, next and a seek bar. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
+Off until turned on in Settings. The Music page has the artwork, title, artist, previous, play/pause, next and a seek bar. The whole card takes soft colours from the cover, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
 
-On a display that shows counts only, the card says **Media playing** with the three buttons. It has no title, artist, artwork or time, and the small island does not change. The row goes away when the player closes.
+On a display that shows counts only, the page says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. The page goes away when the player closes.
 
 ## Microphone and camera
 
@@ -86,7 +93,7 @@ Both parts are off until turned on in Settings.
 
 ## Quick controls
 
-Off until turned on in Settings. A button in the card's header swaps the task list for the Controls page, and back. A card always opens on tasks. The page shows nothing personal, so it is the same on every display.
+Off until turned on in Settings, which adds the Controls page. It shows nothing personal, so it is the same on every display.
 
 - **Volume** of the device Windows plays through, with a button that turns the sound off. Moving the slider turns it on again, as in Windows.
 - **Brightness** of the display the card is on.
@@ -97,7 +104,7 @@ Island connects to these when the page opens and lets go when it closes. A contr
 
 ## Settings experience
 
-Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Quick controls, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
+One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Quick controls, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
 
 - **Displays** shows the arrangement scaled from virtual desktop coordinates. Translate by the minimum X and Y for the diagram only. Preserve aspect ratio, primary indicator and negative offsets. Show each display’s resolution and scaling.
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.
@@ -108,15 +115,23 @@ Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microp
 
 ## Visual tokens and motion
 
-| Element | Starting value |
+`Theme.cs` holds every colour and `Styles.xaml` every shared look. Nothing else sets a colour, except the music card's, which come from the cover.
+
+| Element | Dark | Light |
+|---|---|---|
+| Surface / main text | `#0B0D10` / `#F4F6F8` | `#F2F4F7` / `#12161B` |
+| Raised block | `#171A1F` | `#FFFFFF` |
+| Secondary text | `#B3BBC5` | `#4A535E` |
+| Accent: activity, success, switches | `#76DCC4` | `#08735C` |
+| Waiting / failure | `#FFC978` / `#FF9E92` | `#8A5A00` / `#B3261E` |
+
+High contrast uses only the colours chosen in Windows. Text keeps at least 4.5:1 and symbols at least 3:1. Every state has its own symbol and word as well.
+
+| Element | Value |
 |---|---|
-| Surface / main text | `#101820` / `#F5F8FA` |
-| Secondary text | `#C2CDD6` |
-| Activity / success | `#76DCC4` with activity or check icon |
-| Waiting / failure | `#FFD185` / `#FF9E92` with distinct text and icons |
 | Typography | Segoe UI Variable or Segoe UI. Body 14 DIPs, metadata 12 DIPs, headings 16 DIPs. |
-| Spacing | 4 DIP base, 12 DIP inner gap, at least 32 DIP action targets. |
+| Spacing | 4 DIP base, 16 DIP card margin, 8 DIPs between blocks, 32 DIP targets. Tabs and header buttons are 30 to 34 DIPs. |
 | Motion | Expand 240 ms, collapse 180 ms. Ease out. The window keeps one size with room for every view. Only the drawn shape and the clickable region change. Turn back from the current shape when interrupted. Private rows disappear at once, not at the end. Stop animations at rest. Respect Windows animation preferences and `motion`. |
-| Corners | Half the height for compact state, 18 DIPs for expanded state. |
+| Corners | Half the height for compact state, 18 DIPs for expanded state, 12 for blocks and 8 for controls. |
 
 Support dark, light and Windows high contrast. Provide UI Automation names, keyboard focus indicators, text alternatives for colour and icons, and a single announcement for each alert. Test large text, right-to-left labels, long project aliases and mixed 60/165 Hz displays. No required background blur, acrylic or desktop capture.

@@ -35,10 +35,10 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-28 Quick controls | Volume, brightness, power plan and Windows page buttons implemented. Wi-Fi and Bluetooth switches were never pressed for real. Choosing an output device is not built: the Sound button opens Windows' page. |
 | I-29 Microphone | Mute button, shortcut and in-use sign implemented. The in-use sign has not been checked with a real app. |
 | I-30 Shortcuts and position | Shortcuts can be changed in Settings. Recording one by keyboard was not tried by hand. Hover delay, roundness and side position have no controls yet. |
-| I-31 Looks | Parts only. The top-edge shape is placed and stored but not drawn, and the wallpaper reader is not connected to anything. |
-| I-32 Shelf | Parts only. The list and its rules are tested. The app has no page for it and accepts no drops yet. |
-| I-33 Clipboard history | Parts only. History, pins, expiry, encrypted saving and the reader are tested, but nothing in the app starts them yet. |
-| I-34 Timer, reminders and calendar | Parts only. Timer, repeats, snooze, encrypted saving and the .ics reader are tested, but nothing in the app uses them yet. No real calendar link has been tried. |
+| I-31 Looks | Redesigned card, Tasks window and Settings, with music colours from the cover. The rest is parts only: the top-edge shape is placed and stored but not drawn, and the wallpaper reader is not connected to anything. |
+| I-32 Shelf | Parts only. The list and its rules are tested. The app has no page or switch for it and accepts no drops yet. |
+| I-33 Clipboard history | Parts only. History, pins, expiry, encrypted saving and the reader are tested, but the app has no page or switch for them yet. |
+| I-34 Timer, reminders and calendar | Parts only. Timer, repeats, snooze, encrypted saving and the .ics reader are tested. The app runs them and routes their alerts, but has no page or switch for them yet. No real calendar link has been tried. |
 | Others in M7-M11 | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
@@ -46,7 +46,7 @@ M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks
 ## Evidence
 
 - Debug and Release builds: no warnings or errors.
-- `Island.Core.Tests`: 373 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 95 passed. None skipped.
+- `Island.Core.Tests`: 398 passed, including G01-G12 and R01-R16. `Island.Windows.Tests`: 102 passed. None skipped.
 - Real executable, scripted run: both islands at the exact expected rectangles, PerMonitorV2 active, foreground window unchanged, second launch exited and opened Settings, close request exited with code 0.
 - Real executable, M2 scripted run with simulated input: a topmost borderless window on display 2 hid only that island, which returned afterwards. A borderless window behind a maximised one hid nothing. Presentation hide closed the task window and survived a restart. Island never became the foreground window at startup.
 - A real shortcut conflict (Ctrl+Alt+Shift+I) was reported in Settings.
@@ -98,6 +98,9 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Island's own code on this PC's hardware, outside the app: volume, sound on and off, power plan, and brightness on both the laptop and the monitor. Changes made in Windows were followed too. Everything was put back to its earlier value.
 - That run found that laptop brightness could be read only once per process. Fixed, with a regression test.
 - Package: install, upgrade, rollback and uninstall in a temporary folder. Uninstall removed only Island's own shortcut, sign-in entry and hooks, and kept the settings.
+- The redesigned card, Tasks window and Settings were inspected as pictures drawn by the app's own windows with made-up content: dark, light and the high contrast palette, at full and narrow width, and Settings at double text size. Tests check that each page is exactly as tall as its content.
+- Still weak in those pictures: at double text size, section headings and small descriptions in Settings keep their size. At 280 DIPs wide, long song titles are cut early.
+- A window that was created while the islands were hidden, for example by docking while locked, leaves two drawing objects behind when it closes. This is older than the redesign and closing it differently did not help. Windows allows 10,000 per program.
 - Known problem: clicking the island through an accessibility tool makes Island the active window. A click with a real mouse has not been checked.
 
 ## Files, clipboard and time (M7)
@@ -145,7 +148,8 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 
 - H01-H16 as written. The scripted run covers parts of H01 (at 125% / 100%, not 150%) and of H15.
 - F02 buffer-too-small and zero-DPI faults. F01 and F12 are only partly covered by unit tests.
-- Lock, sleep, docking, rotation and performance measurements.
+- Lock, sleep, docking and rotation.
+- The redesign in the running app, with a real high contrast theme, with Windows' own text scaling and at two scalings at once.
 
 ## Assumptions and limits
 

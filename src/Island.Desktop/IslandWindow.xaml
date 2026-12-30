@@ -7,82 +7,91 @@
         Background="Transparent" ShowActivated="False" ShowInTaskbar="False" Focusable="False"
         WindowStartupLocation="Manual" UseLayoutRounding="True"
         FontFamily="Segoe UI Variable, Segoe UI" FontSize="14" Foreground="{DynamicResource Island.Text}">
-    <Window.Resources>
-        <Style x:Key="Island.IconButton" TargetType="Button">
-            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="Foreground" Value="{DynamicResource Island.Text}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid Background="Transparent">
-                            <Ellipse x:Name="Hover" Fill="{DynamicResource Island.Secondary}" Opacity="0" />
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Hover" Property="Opacity" Value="0.2" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Hover" Property="Opacity" Value="0.35" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.4" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Window.Resources>
     <Border x:Name="Shape" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{DynamicResource Island.Surface}" BorderBrush="{DynamicResource Island.Border}"
             BorderThickness="1" CornerRadius="18">
         <Grid x:Name="Body" HorizontalAlignment="Center" VerticalAlignment="Top">
-            <DockPanel x:Name="Compact" Margin="12,0">
-                <!-- Shape as well as colour distinguishes waiting (!) from active and idle. -->
-                <Grid Width="14" Margin="0,0,6,0" DockPanel.Dock="Left">
-                    <Ellipse x:Name="Dot" Width="8" Height="8" />
-                    <TextBlock x:Name="Note" Text="&#xE8D6;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
-                               Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Foreground="{DynamicResource Island.Active}" />
-                    <TextBlock x:Name="Attention" Text="!" FontWeight="Bold" HorizontalAlignment="Center"
-                               VerticalAlignment="Center" Foreground="{DynamicResource Island.Waiting}" />
+            <DockPanel x:Name="Compact" Margin="11,0,9,0">
+                <!-- Shape as well as colour: a triangle waits, a full dot runs, a ring is idle. -->
+                <Grid Width="16" Margin="0,0,6,0" DockPanel.Dock="Left">
+                    <Ellipse x:Name="Dot" Width="8" Height="8" StrokeThickness="1.5" />
+                    <ContentControl x:Name="Note" Content="&#xE8D6;" Style="{DynamicResource Island.Glyph}" FontSize="14"
+                                    Visibility="Collapsed" Foreground="{DynamicResource Island.Active}" />
+                    <ContentControl x:Name="Attention" Content="&#xE7BA;" Style="{DynamicResource Island.Glyph}" FontSize="14"
+                                    AutomationProperties.Name="!" Foreground="{DynamicResource Island.Waiting}" />
                 </Grid>
-                <Button x:Name="MutedButton" DockPanel.Dock="Right" Style="{DynamicResource Island.IconButton}" Width="24" Height="24" FontSize="14"
-                        Margin="6,0,-4,0" Content="&#xF781;" Foreground="{DynamicResource Island.Waiting}" Visibility="Collapsed"
+                <Button x:Name="MutedButton" DockPanel.Dock="Right" Style="{DynamicResource Island.IconButton}" Width="28" Height="28" FontSize="14"
+                        Margin="4,0,-4,0" Content="&#xF781;" Foreground="{DynamicResource Island.Waiting}" Visibility="Collapsed"
                         AutomationProperties.Name="Microphone muted. Unmute" Click="OnMicrophone" />
-                <TextBlock x:Name="SensorIcons" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
-                           Margin="6,0,0,0" Visibility="Collapsed" VerticalAlignment="Center" Foreground="{DynamicResource Island.Active}" />
-                <TextBlock x:Name="Unread" DockPanel.Dock="Right" FontSize="12" Margin="8,0,0,0"
-                           Foreground="{DynamicResource Island.Secondary}" VerticalAlignment="Center" />
-                <TextBlock x:Name="Summary" FontSize="12" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SensorIcons" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                           Margin="6,0,2,0" Visibility="Collapsed" VerticalAlignment="Center" Foreground="{DynamicResource Island.Active}" />
+                <Border x:Name="UnreadBadge" DockPanel.Dock="Right" MinWidth="20" Height="20" CornerRadius="10" Margin="8,0,0,0" Padding="6,0" VerticalAlignment="Center"
+                        BorderThickness="1" BorderBrush="{DynamicResource Island.TileEdge}" Background="{DynamicResource Island.Fill}">
+                    <TextBlock x:Name="Unread" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1" />
+                </Border>
+                <local:FirstFit>
+                    <TextBlock x:Name="Summary" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" />
+                    <TextBlock x:Name="ShortSummary" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1"
+                               TextTrimming="CharacterEllipsis" />
+                </local:FirstFit>
             </DockPanel>
-            <DockPanel x:Name="Banner" Visibility="Collapsed" Margin="16,0">
-                <TextBlock x:Name="BannerSymbol" DockPanel.Dock="Left" Width="20" FontWeight="Bold" VerticalAlignment="Center" />
-                <TextBlock x:Name="BannerText" VerticalAlignment="Center" TextWrapping="Wrap"
+            <DockPanel x:Name="Banner" Visibility="Collapsed" Margin="15,0">
+                <local:StatusMark x:Name="BannerSymbol" DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="BannerText" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis" MaxHeight="44" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
-            <DockPanel x:Name="Card" Visibility="Collapsed" Margin="16">
-                <local:NowPlayingView x:Name="Media" DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="Collapsed" />
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <Button x:Name="ControlsButton" DockPanel.Dock="Right" Style="{DynamicResource Island.IconButton}" Width="28" Height="28"
-                            Margin="4,-4,-4,-4" Visibility="Collapsed" Content="&#xE9E9;" AutomationProperties.Name="Show controls" Click="OnControls" />
-                    <Button x:Name="MicrophoneButton" DockPanel.Dock="Right" Style="{DynamicResource Island.IconButton}" Width="28" Height="28"
-                            Margin="8,-4,-4,-4" Visibility="Collapsed" Click="OnMicrophone" />
-                    <TextBlock x:Name="CardUnread" DockPanel.Dock="Right" FontSize="12" VerticalAlignment="Center"
-                               Foreground="{DynamicResource Island.Secondary}" />
-                    <TextBlock x:Name="Heading" DockPanel.Dock="Left" Text="Tasks" FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock x:Name="SensorNote" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource Island.Active}" AutomationProperties.LiveSetting="Polite" />
+            <DockPanel x:Name="Card" Visibility="Collapsed" Margin="15,11,15,15">
+                <DockPanel x:Name="Header" DockPanel.Dock="Top" Height="34" Margin="0,0,0,12">
+                    <!-- The accessible names of the tabs are set in code, because the open one reads differently. -->
+                    <Border x:Name="Tabs" DockPanel.Dock="Left" Style="{DynamicResource Island.Strip}" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <local:GlyphButton x:Name="TasksButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE9D5;" Content="Tasks" Click="OnTab" />
+                            <local:GlyphButton x:Name="MusicButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE8D6;" Content="Music" Visibility="Collapsed" Click="OnTab" />
+                            <local:GlyphButton x:Name="ControlsButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE9E9;" Content="Controls" Visibility="Collapsed" Click="OnTab" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="Heading" DockPanel.Dock="Left" Text="Tasks" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                               AutomationProperties.HeadingLevel="Level1" />
+                    <Border DockPanel.Dock="Right" Style="{DynamicResource Island.Strip}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="MicrophoneButton" Style="{DynamicResource Island.StripButton}" Visibility="Collapsed" Click="OnMicrophone" />
+                            <Button x:Name="SettingsButton" Style="{DynamicResource Island.StripButton}" Content="&#xE713;" AutomationProperties.Name="Settings" ToolTip="Settings" Click="OnSettings" />
+                        </StackPanel>
+                    </Border>
+                    <!-- The whole note, or a symbol that holds it as a tooltip. Never half a note. -->
+                    <local:FirstFit>
+                        <TextBlock x:Name="SensorNote" FontSize="12" Margin="8,0" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource Island.Active}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="SensorSign" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource Island.Active}" />
+                    </local:FirstFit>
                 </DockPanel>
-                <TextBlock DockPanel.Dock="Top" x:Name="Inline" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
-                           Foreground="{DynamicResource Island.Waiting}" AutomationProperties.LiveSetting="Polite" />
-                <Grid>
-                    <ScrollViewer x:Name="TasksPage" VerticalScrollBarVisibility="Auto" Focusable="False">
-                        <local:TaskListView x:Name="Tasks" />
+                <!-- Below the page, so the page does not move under the pointer when an alert arrives. -->
+                <Border x:Name="InlineBox" DockPanel.Dock="Bottom" Height="36" Margin="0,8,0,0" Padding="12,0" CornerRadius="12" BorderThickness="1" Visibility="Collapsed"
+                        Background="{DynamicResource Island.WaitingTint}" BorderBrush="{DynamicResource Island.TileEdge}">
+                    <DockPanel>
+                        <ContentControl Style="{DynamicResource Island.Glyph}" DockPanel.Dock="Left" Content="&#xEA8F;" FontSize="14" Margin="0,0,10,0"
+                                        Foreground="{DynamicResource Island.Waiting}" />
+                        <TextBlock x:Name="Inline" Visibility="Collapsed" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Island.Waiting}" AutomationProperties.LiveSetting="Polite" />
+                    </DockPanel>
+                </Border>
+                <Grid x:Name="Pages">
+                    <DockPanel x:Name="TasksPage">
+                        <local:StatusChips x:Name="Chips" DockPanel.Dock="Top" Margin="0,0,0,12" />
+                        <!-- The scroll bar uses the card's own margin. -->
+                        <ScrollViewer x:Name="TasksScroll" Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False"
+                                      Margin="0,0,-14,0" Padding="0,0,14,0">
+                            <local:TaskListView x:Name="Tasks" />
+                        </ScrollViewer>
+                    </DockPanel>
+                    <!-- Scrolls only on a screen too short for the page. -->
+                    <ScrollViewer x:Name="OtherPages" Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False"
+                                  Margin="0,0,-14,0" Padding="0,0,14,0" Visibility="Collapsed">
+                        <Grid>
+                            <local:NowPlayingView x:Name="Media" Visibility="Collapsed" />
+                            <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
+                        </Grid>
                     </ScrollViewer>
-                    <local:ControlsView x:Name="Controls" Visibility="Collapsed" />
                 </Grid>
             </DockPanel>
         </Grid>

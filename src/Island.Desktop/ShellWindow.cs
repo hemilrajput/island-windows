@@ -11,13 +11,14 @@ namespace Island.Desktop;
 internal sealed class ShellWindow : IDisposable
 {
     private const int WmClose = 0x10, WmSettingChange = 0x1A, WmDisplayChange = 0x7E;
-    private const int WmPowerBroadcast = 0x218, WmDeviceChange = 0x219;
+    private const int WmTimeChange = 0x1E, WmPowerBroadcast = 0x218, WmDeviceChange = 0x219;
     private const int PbtResumeSuspend = 7, PbtResumeAutomatic = 0x12;
 
     private readonly HwndSource _source;
     private readonly TrayIcon _tray;
     private readonly SessionNotifications _session;
     private readonly HotKeys _hotKeys;
+    private ClipboardListener? _clipboard;
 
     public ShellWindow(string tip)
     {
@@ -39,6 +40,12 @@ internal sealed class ShellWindow : IDisposable
 
     public event Action<bool>? LockChanged;
 
+    /// <summary>The clock or time zone was changed, or time passed while nothing ran.</summary>
+    public event Action? ClockChanged;
+
+    /// <summary>Something was copied. Only raised while <see cref="WatchClipboard"/> is on.</summary>
+    public event Action? Copied;
+
     public event Action<nint>? MenuRequested;
 
     public event Action? CloseRequested;
@@ -53,8 +60,21 @@ internal sealed class ShellWindow : IDisposable
 
     public bool IsHotKeyFree(Chord chord) => _hotKeys.IsFree(chord);
 
+    /// <summary>False when Windows refused.</summary>
+    public bool WatchClipboard(bool on)
+    {
+        if (on != _clipboard is not null)
+        {
+            _clipboard?.Dispose();
+            _clipboard = on ? ClipboardListener.TryStart(_source.Handle) : null;
+        }
+
+        return on == _clipboard is not null;
+    }
+
     public void Dispose()
     {
+        _clipboard?.Dispose();
         _source.RemoveHook(OnMessage);
         _hotKeys.Dispose();
         _session.Dispose();
@@ -72,6 +92,17 @@ internal sealed class ShellWindow : IDisposable
             case WmDisplayChange or WmDeviceChange:
             case WmPowerBroadcast when wParam is PbtResumeSuspend or PbtResumeAutomatic:
                 DisplaysChanged?.Invoke(true);
+                if (message == WmPowerBroadcast)
+                {
+                    ClockChanged?.Invoke();
+                }
+
+                break;
+            case WmTimeChange:
+                ClockChanged?.Invoke();
+                break;
+            case ClipboardListener.Message:
+                Copied?.Invoke();
                 break;
             case SessionNotifications.Message when wParam is SessionNotifications.Lock:
                 LockChanged?.Invoke(true);
