@@ -392,7 +392,9 @@ public class CardPageTests
             Calendar = new CalendarHub(Clock, dispatcher, new ProtectedFile(Path.Combine(_folder, "calendar")), new Server());
             Pc = new PcHub(new PcSources(() => Computer, () => new Sampler(this)), dispatcher);
             Windows = new WindowCoordinator(IslandFeeds.Create(
-                Tasks, Media, sensors: sensors, controls: Controls, time: Time, shelf: Shelf, clips: Clips, calendar: Calendar, pc: Pc));
+                Tasks, Media, sensors: sensors, controls: Controls, time: Time, shelf: Shelf, clips: Clips, calendar: Calendar, pc: Pc,
+                recording: Recording = new RecordingHub(new RecordingTests.Recorder(), Path.Combine(_folder, "videos"), RecordingClock, dispatcher)));
+            Recording.Changed += Windows.RefreshRecording;
             Pc.Changed += Windows.Refresh;
             Time.Changed += Windows.Refresh;
             Shelf.Changed += Windows.Refresh;
@@ -441,6 +443,11 @@ public class CardPageTests
         public Watcher Sensors { get; } = new();
 
         public ManualClock Clock { get; } = new();
+
+        /// <summary>Records nothing. Its files hold three bytes.</summary>
+        public RecordingHub Recording { get; }
+
+        public RecordingTests.Clock RecordingClock { get; } = new();
 
         public TimeHub Time { get; }
 
@@ -557,6 +564,7 @@ public class CardPageTests
 
         public void Dispose()
         {
+            Recording.Dispose(); // First, because it finishes its file.
             Windows.Dispose();
             Controls.Dispose();
             Time.Dispose();

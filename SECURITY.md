@@ -51,6 +51,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | File shelf | Paths only, in memory, cleared on exit. Island never opens, copies, moves or deletes the files. Paths and names are details. |
 | Timer and reminders | Reminder text and times in one file, encrypted for this Windows account. The timer is memory only. Reminder text is a detail. |
 | Screenshots | Off unless the user turns them on. The still pictures of the displays are in memory only until an area or colour is chosen. The chosen area is saved to the Island folder in Pictures and copied to the clipboard. Backup software may upload that folder. Islands are left out of the picture. The Tasks window is not. |
+| Recordings | Off with the same switch. One display as a video without sound, saved to the Island folder in Videos, where backup software may upload it. Everything on that display is in it, except the islands. It never starts by itself, and every island shows it with a way to stop it. |
 | Wallpaper | Only with the frosted surface: a 640 pixel wide copy in memory. The path is used to open the file and is never saved, shown or logged. |
 | Calendar | The .ics link in one file, encrypted for this Windows account. Events stay in memory. See below. |
 | Clipboard history | Off unless the user turns it on. See below. |

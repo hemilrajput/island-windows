@@ -1,3 +1,4 @@
+using Island.Core.Capture;
 using Island.Core.Displays;
 using Island.Core.Alerts;
 using Island.Core.Media;
@@ -19,6 +20,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     private IslandHost? _expanded;
     private bool _locked;
     private bool _reliable;
+    private bool _excluded;
 
     public int HostCount => _hosts.Count;
 
@@ -37,8 +39,11 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     /// <summary>Someone wants a music website on this display.</summary>
     public event Action<Surface, PlayerKind>? PlayerRequested;
 
-    /// <summary>Someone wants a screenshot and asked on this display.</summary>
-    public event Action<SurfaceId>? CaptureRequested;
+    /// <summary>Someone wants a screenshot or a colour and asked on this display.</summary>
+    public event Action<SurfaceId, CaptureKind>? CaptureRequested;
+
+    /// <summary>Someone wants to record this display, or to stop the recording of any.</summary>
+    public event Action<Surface>? RecordingRequested;
 
     public event Action? TestRequested;
 
@@ -181,6 +186,23 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         }
     }
 
+    /// <summary>While a recording runs, islands stay on the screen and out of the file.</summary>
+    public void RefreshRecording()
+    {
+        RecordingStatus status = feeds.Recording?.Status ?? RecordingStatus.None;
+        foreach (IslandHost host in _hosts.Values.ToArray())
+        {
+            if (_excluded != status.IsActive)
+            {
+                _ = OverlayWindow.ExcludeFromCapture(host.Handle, status.IsActive);
+            }
+
+            Guard(host, () => host.RefreshRecording(status));
+        }
+
+        _excluded = status.IsActive;
+    }
+
     public void RefreshControls()
     {
         foreach (IslandHost host in _hosts.Values.ToArray())
@@ -283,15 +305,17 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
             host.PersonalRequested += h => PersonalRequested?.Invoke(h.SurfaceId);
             host.ReminderRequested += surface => ReminderRequested?.Invoke(surface);
             host.PlayerRequested += (surface, kind) => PlayerRequested?.Invoke(surface, kind);
-            host.CaptureRequested += h =>
+            host.RecordingRequested += surface => RecordingRequested?.Invoke(surface);
+            host.CaptureRequested += (h, kind) =>
             {
                 CollapseAll();
-                CaptureRequested?.Invoke(h.SurfaceId);
+                CaptureRequested?.Invoke(h.SurfaceId, kind);
             };
             host.TestRequested += () => TestRequested?.Invoke();
             host.IntegrationsRequested += () => IntegrationsRequested?.Invoke();
             host.CollapseRequested += Collapse;
             _hosts.Add(surface.Id, host);
+            _ = OverlayWindow.ExcludeFromCapture(host.Handle, _excluded);
         }
         catch (Exception error) when (IsNative(error))
         {

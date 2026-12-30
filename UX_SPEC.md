@@ -159,9 +159,9 @@ Off until turned on in Settings. Hold files over an island and the card opens on
 
 Off until turned on in Settings. Text, links, pictures and files as cards in one row, newest first, with pinned items in front. A copied colour such as `#0078D4` shows as that colour. The wheel or the arrows move the row sideways. A click copies an item again and pastes nothing. Pin and remove appear under the pointer or with keyboard focus. With screenshots on, a button here starts one, and the card closes first so it is not in the picture. The page exists only on a display that allows details. Elsewhere it is taken out of the window, so assistive technology cannot find it either.
 
-## Screenshots and colours
+## Screenshots, colours and recordings
 
-Off until turned on in Settings. Each has its own shortcut, and pressing it again closes what it opened.
+Off until turned on in Settings. Each has its own shortcut and a tile on the Controls page. Pressing the shortcut again closes what it opened, or ends the recording.
 
 - Every display is covered by a still picture of itself, so nothing moves while choosing. This takes the keyboard, because the user just pressed a shortcut.
 - **Screenshot.** Drag to mark an area. A click takes the whole display. The size shows beside the area.
@@ -170,9 +170,16 @@ Off until turned on in Settings. Each has its own shortcut, and pressing it agai
 - Switching to another app, locking and a display change close it without saving.
 - The outcome shows as a normal banner on that display, without a file name.
 
+**Recording.** One display at a time, without sound, for up to two hours. The shortcut and the tray menu take the display with the pointer, the tile its own display.
+
+- Every island in every style shows a red square and how long it has run, and an open card shows a bar with **Stop** on every page. Any of them ends the recording, whichever display it is on. So do the shortcut, the tile and the tray menu.
+- The islands stay on the screen and are left out of the file. The Tasks window and the music window are not.
+- Windows draws its own yellow border around the display. Island leaves it on. It is the only sign while the islands are hidden.
+- It ends by itself when its display goes away, changes size or starts or stops mirroring, at session lock, when the setting is turned off, when Island exits, after two hours and with less than 1 GB of free space. What was recorded is kept.
+
 ## Settings experience
 
-One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Screenshots, Quick controls, Time, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
+One long page of rows, each with its text on the left and its control on the right, or below when there is no room. A list at the left jumps to a section and is hidden in a narrow window. Sections in this order: Displays, Alerts, Shortcuts, Integrations, Music, Microphone and camera, Capture, Quick controls, Time, Files, Clipboard history, Appearance and startup. **Hide all islands**, **Exit** and any pending layout undo stay visible at the bottom.
 
 - **Displays** shows the arrangement scaled from virtual desktop coordinates. Translate by the minimum X and Y for the diagram only. Preserve aspect ratio, primary indicator and negative offsets. Show each display’s resolution and scaling.
 - **Identify displays** shows temporary numbered badges for three seconds. The numbers represent this session only. In presentation mode, use labels only inside settings.

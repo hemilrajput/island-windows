@@ -48,6 +48,7 @@ internal partial class SettingsWindow : Window
         MicrophoneShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Microphone, chord);
         ScreenshotShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Screenshot, chord);
         ColorShortcut.Choose = chord => ChooseShortcut(ShortcutAction.ColorPicker, chord);
+        RecordShortcut.Choose = chord => ChooseShortcut(ShortcutAction.Record, chord);
         _undoTimer.Tick += (_, _) => EndUndo();
         Closed += (_, _) => _undoTimer.Stop();
     }
@@ -431,6 +432,7 @@ internal partial class SettingsWindow : Window
         ShortcutAction.Presentation => PresentationShortcut,
         ShortcutAction.Screenshot => ScreenshotShortcut,
         ShortcutAction.ColorPicker => ColorShortcut,
+        ShortcutAction.Record => RecordShortcut,
         _ => MicrophoneShortcut,
     };
 

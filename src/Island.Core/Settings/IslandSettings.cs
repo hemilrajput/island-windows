@@ -62,7 +62,7 @@ public sealed record IslandSettings
 
     public bool Calendar { get; init; }
 
-    /// <summary>The screenshot and colour shortcuts.</summary>
+    /// <summary>Screenshots, recordings and the colour picker.</summary>
     public bool Capture { get; init; }
 
     public bool PresentationHidden { get; init; }
@@ -90,7 +90,7 @@ public sealed record IslandSettings
     public bool Uses(ShortcutAction action) => action switch
     {
         ShortcutAction.Microphone => Microphone,
-        ShortcutAction.Screenshot or ShortcutAction.ColorPicker => Capture,
+        ShortcutAction.Screenshot or ShortcutAction.ColorPicker or ShortcutAction.Record => Capture,
         _ => true,
     };
 
@@ -102,7 +102,7 @@ public sealed record IslandSettings
 }
 
 /// <summary>Values are the native registration IDs.</summary>
-public enum ShortcutAction { Tasks = 1, Presentation = 2, Microphone = 3, Screenshot = 4, ColorPicker = 5 }
+public enum ShortcutAction { Tasks = 1, Presentation = 2, Microphone = 3, Screenshot = 4, ColorPicker = 5, Record = 6 }
 
 /// <summary>Null disables a binding.</summary>
 public sealed record ShortcutSettings
@@ -113,6 +113,7 @@ public sealed record ShortcutSettings
         ShortcutAction.Presentation => Presentation,
         ShortcutAction.Screenshot => Screenshot,
         ShortcutAction.ColorPicker => ColorPicker,
+        ShortcutAction.Record => Record,
         _ => Microphone,
     };
 
@@ -129,6 +130,7 @@ public sealed record ShortcutSettings
             ShortcutAction.Presentation => this with { Presentation = chord },
             ShortcutAction.Screenshot => this with { Screenshot = chord },
             ShortcutAction.ColorPicker => this with { ColorPicker = chord },
+            ShortcutAction.Record => this with { Record = chord },
             _ => this with { Microphone = chord },
         };
 
@@ -140,10 +142,13 @@ public sealed record ShortcutSettings
     /// <summary>Works only while the microphone control is on.</summary>
     public Chord? Microphone { get; init; } = new(ChordModifiers.Ctrl | ChordModifiers.Alt, 'M');
 
-    /// <summary>These two work only while screenshots are on.</summary>
+    /// <summary>These three work only while screenshots are on.</summary>
     public Chord? Screenshot { get; init; } = new(ChordModifiers.Ctrl | ChordModifiers.Alt | ChordModifiers.Shift, 'S');
 
     public Chord? ColorPicker { get; init; } = new(ChordModifiers.Ctrl | ChordModifiers.Alt | ChordModifiers.Shift, 'C');
+
+    /// <summary>Starts a recording, and stops it.</summary>
+    public Chord? Record { get; init; } = new(ChordModifiers.Ctrl | ChordModifiers.Alt | ChordModifiers.Shift, 'R');
 }
 
 public sealed record IntegrationSettings(bool BuildCli = false, bool Codex = false, bool ClaudeCode = false);

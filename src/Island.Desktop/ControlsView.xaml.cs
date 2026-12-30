@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using Island.Core.Capture;
 using Island.Core.Controls;
 
 namespace Island.Desktop;
@@ -14,6 +15,24 @@ internal partial class ControlsView : UserControl
     private bool _wide = true;
 
     public ControlsView() => InitializeComponent();
+
+    public event Action<CaptureKind>? CaptureRequested;
+
+    public event Action? RecordingRequested;
+
+    public void SetCapture(bool offered)
+    {
+        ScreenshotTile.Visibility = RecordTile.Visibility = ColorTile.Visibility = Show(offered);
+        SetRecording(false);
+    }
+
+    public void SetRecording(bool active)
+    {
+        RecordTile.IsOn = active;
+        RecordTile.Label = active ? "Stop" : "Record";
+        RecordTile.State = active ? "Recording" : "This display";
+        RecordTile.Content = active ? "Stop recording" : "Record this display";
+    }
 
     public void Update(ControlsHub hub)
     {
@@ -109,6 +128,12 @@ internal partial class ControlsView : UserControl
     private void OnBluetooth(object sender, RoutedEventArgs e) => _hub?.ToggleRadio(RadioKind.Bluetooth);
 
     private void OnPlan(object sender, RoutedEventArgs e) => _hub?.NextPlan();
+
+    private void OnScreenshot(object sender, RoutedEventArgs e) => CaptureRequested?.Invoke(CaptureKind.Picture);
+
+    private void OnColor(object sender, RoutedEventArgs e) => CaptureRequested?.Invoke(CaptureKind.Color);
+
+    private void OnRecord(object sender, RoutedEventArgs e) => RecordingRequested?.Invoke();
 
     private void OnSoundPage(object sender, RoutedEventArgs e) => _hub?.OpenPage(WindowsPage.Sound);
 

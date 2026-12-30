@@ -23,7 +23,7 @@ namespace Island.Desktop;
 /// <summary>Composition root. Owns startup order, shared state and shutdown.</summary>
 public partial class App : Application
 {
-    private const int MenuTasks = 1, MenuSettings = 2, MenuIdentify = 3, MenuHide = 4, MenuRefresh = 5, MenuExit = 6;
+    private const int MenuTasks = 1, MenuSettings = 2, MenuIdentify = 3, MenuHide = 4, MenuRefresh = 5, MenuExit = 6, MenuRecord = 7;
 
     private SingleInstance? _instance;
     private ShellWindow? _shell;
@@ -53,6 +53,7 @@ public partial class App : Application
     private WallpaperHub? _wallpaper;
     private PcHub? _pc;
     private CaptureHub? _capture;
+    private RecordingHub? _recording;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<Alert> _held = [];
@@ -107,8 +108,14 @@ public partial class App : Application
         _calendar = new CalendarHub(TimeProvider.System, Dispatcher, Protected("calendar.bin"));
         _wallpaper = new WallpaperHub();
         _pc = new PcHub(new PcSources(() => new PcWatcher(), () => new PcSampler()), Dispatcher);
+        _recording = new RecordingHub(
+            new WindowsRecorder(), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Island"),
+            TimeProvider.System, Dispatcher);
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording));
+        _recording.Changed += _windows.RefreshRecording;
+        _recording.Finished += (surface, complete) => OnAlert(new NoticeAlert(
+            complete ? "Recording saved" : "Recording not saved", complete, surface, TimeProvider.System.GetUtcNow()));
         _wallpaper.Changed += _windows.RefreshBackdrop;
         _capture = new CaptureHub(
             ScreenReader.Read, ClipData.TryWrite,
@@ -147,13 +154,14 @@ public partial class App : Application
         _windows.ReminderRequested += OpenReminder;
         _windows.PlayerRequested += OpenPlayer;
         _windows.TestRequested += SendTest;
-        _windows.CaptureRequested += surface =>
+        _windows.CaptureRequested += (surface, kind) =>
         {
             if (_settings.Current.Capture)
             {
-                _capture.Toggle(CaptureKind.Picture, _topology, surface);
+                _capture.Toggle(kind, _topology, surface);
             }
         };
+        _windows.RecordingRequested += ToggleRecording;
         _windows.IntegrationsRequested += () =>
         {
             _windows.CollapseAll();
@@ -272,6 +280,7 @@ public partial class App : Application
         _displays?.Dispose();
         _badges?.Dispose();
         _capture?.Dispose();
+        _recording?.Dispose(); // Waits until the file is complete.
         _windows?.Dispose();
         _taskWindow?.Close();
         _reminderWindow?.Close();
@@ -321,6 +330,7 @@ public partial class App : Application
         if (!settings.Capture)
         {
             _capture!.Close();
+            _recording!.Stop();
         }
 
         BindShortcuts(settings);
@@ -360,6 +370,8 @@ public partial class App : Application
         IslandSettings settings = _settings!.Current;
         _topology = DisplayPolicy.MatchProfiles(_displays!.Current, settings);
         _windows!.Apply(_topology, settings);
+        _recording!.Keep(_topology);
+        _playerWindow?.SetBlack(settings.Surface == IslandSurface.Black);
         UpdateOccupied();
         UpdateTaskWindow();
         UpdateSettingsWindow();
@@ -540,6 +552,7 @@ public partial class App : Application
         if (locked)
         {
             _capture!.Close();
+            _recording!.Stop();
             _taskWindow?.Close();
             _reminderWindow?.Close();
             _playerWindow?.Conceal(); // Music goes on, as it does in any player.
@@ -567,10 +580,36 @@ public partial class App : Application
         {
             _microphone!.Toggle();
         }
+        else if (action == ShortcutAction.Record)
+        {
+            RecordPointed();
+        }
         else if (_settings!.Current.Capture)
         {
             CaptureKind kind = action == ShortcutAction.Screenshot ? CaptureKind.Picture : CaptureKind.Color;
             _capture!.Toggle(kind, _topology, FindSurface(DesktopObserver.GetPointerMonitor()));
+        }
+    }
+
+    /// <summary>Stopping always works. Starting needs the setting.</summary>
+    private void ToggleRecording(Surface surface)
+    {
+        if (_recording!.Status.IsActive || (_settings!.Current.Capture && !_displays!.IsPending))
+        {
+            _recording.Toggle(surface);
+        }
+    }
+
+    private void RecordPointed()
+    {
+        SurfaceId? pointed = FindSurface(DesktopObserver.GetPointerMonitor());
+        if ((_topology.Screens.FirstOrDefault(s => s.Id == pointed) ?? _topology.Screens.FirstOrDefault(s => s.Primary)) is { } surface)
+        {
+            ToggleRecording(surface);
+        }
+        else
+        {
+            _recording!.Stop();
         }
     }
 
@@ -581,9 +620,13 @@ public partial class App : Application
 
     private void ShowMenu(nint position)
     {
+        bool recording = _recording!.Status.IsActive;
+        TrayMenuItem[] record = recording || _settings!.Current.Capture
+            ? [new TrayMenuItem(MenuRecord, recording ? "Stop recording" : "Record this display")] : [];
         int choice = _shell!.ShowMenu(
             [
                 new TrayMenuItem(MenuTasks, "Tasks"),
+                .. record,
                 new TrayMenuItem(MenuSettings, "Settings"),
                 new TrayMenuItem(MenuIdentify, "Identify displays"),
                 new TrayMenuItem(MenuHide, _settings!.Current.PresentationHidden ? "Show islands" : "Hide all"),
@@ -596,6 +639,9 @@ public partial class App : Application
         {
             case MenuTasks:
                 OpenTasks(null);
+                break;
+            case MenuRecord:
+                RecordPointed();
                 break;
             case MenuSettings:
                 ShowSettings();
@@ -694,6 +740,7 @@ public partial class App : Application
         if (_playerWindow is null)
         {
             _playerWindow = new PlayerWindow(() => new PlayerBrowser(PlayerFolder));
+            _playerWindow.SetBlack(_settings.Current.Surface == IslandSurface.Black);
             _playerWindow.SiteRequested += chosen =>
             {
                 if (_playerScreen is { } on)

@@ -231,7 +231,7 @@ public class HomeTests
         Assert.Null(cards[1].Swatch);
 
         int asked = 0;
-        desk.Windows.CaptureRequested += _ => asked++;
+        desk.Windows.CaptureRequested += (_, _) => asked++;
         Assert.False(desk.Open.Clips.CaptureButton.IsVisible); // Screenshots are off.
         desk.Open.Clips.SetCapture(true);
         Click(desk.Open.Clips.CaptureButton);

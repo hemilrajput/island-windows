@@ -29,6 +29,9 @@
             <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xE7F5;" Label="Sound output" State="Open settings" Content="Sound output…" Margin="4" Click="OnSoundPage" />
             <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xE708;" Label="Night light" State="Open settings" Content="Night light…" Margin="4" Click="OnNightLightPage" />
             <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xF138;" Label="Focus" State="Open settings" Content="Focus…" Margin="4" Click="OnFocusPage" />
+            <local:GlyphButton x:Name="ScreenshotTile" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE7A8;" Label="Screenshot" State="Choose an area" Content="Take a screenshot" Margin="4" Visibility="Collapsed" Click="OnScreenshot" />
+            <local:GlyphButton x:Name="RecordTile" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE714;" Margin="4" Visibility="Collapsed" Click="OnRecord" />
+            <local:GlyphButton x:Name="ColorTile" Style="{DynamicResource Island.ControlTile}" Glyph="&#xEF3C;" Label="Colour" State="Pick and copy" Content="Pick a colour" Margin="4" Visibility="Collapsed" Click="OnColor" />
         </UniformGrid>
     </DockPanel>
 </UserControl>

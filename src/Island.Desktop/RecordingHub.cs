@@ -25,6 +25,7 @@ internal sealed class RecordingHub : IDisposable
     private readonly DispatcherTimer _tick;
     private CancellationTokenSource? _stop;
     private long _since;
+    private bool _mirrored;
 
     public RecordingHub(IRecorder recorder, string folder, TimeProvider time, Dispatcher dispatcher, Func<string, long>? freeSpace = null)
     {
@@ -52,6 +53,7 @@ internal sealed class RecordingHub : IDisposable
         }
         else
         {
+            _mirrored = surface.IsClone;
             Work = RunAsync(surface);
         }
     }
@@ -59,7 +61,7 @@ internal sealed class RecordingHub : IDisposable
     /// <summary>Ends the recording and keeps what there is.</summary>
     public void Stop()
     {
-        if (Status.State is RecordingState.Starting or RecordingState.Recording)
+        if (Status.CanStop)
         {
             _tick.Stop();
             Show(RecordingState.Saving);
@@ -70,7 +72,7 @@ internal sealed class RecordingHub : IDisposable
     /// <summary>Ends it when its display is gone or shows something else.</summary>
     public void Keep(Topology topology)
     {
-        if (Status.Surface is { } surface && topology.Screens.All(s => s.Id != surface || s.IsClone))
+        if (Status.Surface is { } surface && topology.Screens.All(s => s.Id != surface || s.IsClone != _mirrored))
         {
             Stop();
         }

@@ -53,7 +53,7 @@
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE943;" Content="Integrations" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE8D6;" Content="Music" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE720;" Content="Microphone and camera" />
-            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE722;" Content="Screenshots" />
+            <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE722;" Content="Capture" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE80F;" Content="Home" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE9E9;" Content="Quick controls" />
             <ListBoxItem Style="{DynamicResource Island.NavItem}" Tag="&#xE916;" Content="Time" />
@@ -326,14 +326,14 @@
                 </StackPanel>
 
                 <StackPanel>
-                    <TextBlock Text="Screenshots" Style="{StaticResource Section}" />
+                    <TextBlock Text="Capture" Style="{StaticResource Section}" />
                     <Border Style="{DynamicResource Island.Block}">
                         <StackPanel>
                             <Border Style="{DynamicResource Island.FirstRow}">
                                 <StackPanel>
-                                    <CheckBox x:Name="CaptureBox" Content="Take screenshots and pick colours with shortcuts" MinHeight="32"
+                                    <CheckBox x:Name="CaptureBox" Content="Take screenshots, record a display and pick colours" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnCapture" Unchecked="OnCapture" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Island reads the screen only when you press a shortcut. Screenshots go to the Island folder in Pictures and to the clipboard. Islands are left out of them." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Island reads the screen only when you ask it to, with a shortcut or on the Controls page. Screenshots go to the Island folder in Pictures and to the clipboard. Islands are left out of them." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
@@ -341,6 +341,12 @@
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
                                 <local:ShortcutBox x:Name="ColorShortcut" Title="Pick a colour" />
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <local:ShortcutBox x:Name="RecordShortcut" Title="Start or stop recording" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,8,0,4" Text="Records the display with the pointer, without sound, for up to two hours. Videos go to the Island folder in Videos. Windows draws a yellow border around that display, and every island shows a Stop button." />
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </Border>

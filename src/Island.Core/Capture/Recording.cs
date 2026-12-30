@@ -20,6 +20,12 @@ public sealed record RecordingStatus(RecordingState State, SurfaceId? Surface, T
         _ => $"Recording {Clock(Elapsed)}",
     };
 
+    /// <summary>For places without room for words.</summary>
+    public string Digits => State == RecordingState.Recording ? Clock(Elapsed) : "…";
+
+    /// <summary>There is still something to stop.</summary>
+    public bool CanStop => State is RecordingState.Starting or RecordingState.Recording;
+
     private static string Clock(TimeSpan time) => time.TotalHours >= 1
         ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
 }

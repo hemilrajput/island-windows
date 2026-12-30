@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Island.Core.Alerts;
+using Island.Core.Capture;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Media;
@@ -23,6 +24,7 @@ internal sealed class IslandHost : IDisposable
     private readonly IslandWindow _window = new();
     private readonly HwndSource _source;
     private readonly DispatcherTimer _hover;
+    private RecordingState _recording;
     private Surface _surface;
     private EffectiveDisplay _display;
     private TimeSpan _hoverOpen;
@@ -63,6 +65,7 @@ internal sealed class IslandHost : IDisposable
         _window.SettingsRequested += OnSettings;
         _window.BoardRequested += OnBoard;
         _window.CaptureRequested += OnCapture;
+        _window.RecordingRequested += OnRecording;
         _window.FilesOver += OnFilesOver;
         _window.FilesDropped += OnFilesDropped;
         _window.Time.ReminderRequested += OnReminder;
@@ -90,7 +93,10 @@ internal sealed class IslandHost : IDisposable
 
     public event Action<IslandHost>? BoardRequested;
 
-    public event Action<IslandHost>? CaptureRequested;
+    public event Action<IslandHost, CaptureKind>? CaptureRequested;
+
+    /// <summary>Someone wants to record this display, or to stop the recording of any.</summary>
+    public event Action<Surface>? RecordingRequested;
 
     public event Action<IslandHost>? PersonalRequested;
 
@@ -175,6 +181,19 @@ internal sealed class IslandHost : IDisposable
         {
             Refresh();
         }
+    }
+
+    /// <summary>The digits change every second, so they do not redraw everything else.</summary>
+    public void RefreshRecording(RecordingStatus status)
+    {
+        if (_recording == status.State)
+        {
+            _window.SetRecording(status);
+            return;
+        }
+
+        _recording = status.State;
+        Refresh();
     }
 
     private void Fill() => _window.Update(_feeds, Reason, OffersPersonal);
@@ -363,6 +382,7 @@ internal sealed class IslandHost : IDisposable
         _window.SettingsRequested -= OnSettings;
         _window.BoardRequested -= OnBoard;
         _window.CaptureRequested -= OnCapture;
+        _window.RecordingRequested -= OnRecording;
         _window.FilesOver -= OnFilesOver;
         _window.FilesDropped -= OnFilesDropped;
         _window.Time.ReminderRequested -= OnReminder;
@@ -376,6 +396,7 @@ internal sealed class IslandHost : IDisposable
         SettingsRequested = null;
         BoardRequested = null;
         CaptureRequested = null;
+        RecordingRequested = null;
         PersonalRequested = null;
         ReminderRequested = null;
         PlayerRequested = null;
@@ -654,7 +675,9 @@ internal sealed class IslandHost : IDisposable
 
     private void OnBoard() => BoardRequested?.Invoke(this);
 
-    private void OnCapture() => CaptureRequested?.Invoke(this);
+    private void OnCapture(CaptureKind kind) => CaptureRequested?.Invoke(this, kind);
+
+    private void OnRecording() => RecordingRequested?.Invoke(_surface);
 
     private void OnSettings() => SettingsRequested?.Invoke(this);
 

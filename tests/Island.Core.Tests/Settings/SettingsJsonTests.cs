@@ -162,7 +162,10 @@ public class SettingsJsonTests
         Assert.Null(clash.Screenshot);
         Assert.Equal("Ctrl+Alt+Shift+C", clash.ColorPicker!.ToString());
         Assert.DoesNotContain("screenshot", untouched);
-        foreach (ShortcutSettings shortcuts in new[] { clash, new(), new ShortcutSettings().With(ShortcutAction.ColorPicker, null) })
+        Assert.Equal("Ctrl+Alt+Shift+R", clash.Record!.ToString());
+        Assert.Null(Valid("""{"schemaVersion":1,"shortcuts":{"record":null}}""").Shortcuts.Record);
+        Assert.True((IslandSettings.Default with { Capture = true }).Uses(ShortcutAction.Record) && !IslandSettings.Default.Uses(ShortcutAction.Record));
+        foreach (ShortcutSettings shortcuts in new[] { clash, new(), new ShortcutSettings().With(ShortcutAction.ColorPicker, null).With(ShortcutAction.Record, clash.Screenshot) })
         {
             IslandSettings settings = IslandSettings.Default with { Capture = shortcuts != clash, Shortcuts = shortcuts };
             IslandSettings read = SettingsJson.Read(SettingsJson.Write(settings)).Settings!;

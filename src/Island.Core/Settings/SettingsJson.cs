@@ -205,6 +205,7 @@ public static class SettingsJson
     private static readonly (string Key, ShortcutAction Action)[] FeatureShortcuts =
     [
         ("microphone", ShortcutAction.Microphone), ("screenshot", ShortcutAction.Screenshot), ("colorPicker", ShortcutAction.ColorPicker),
+        ("record", ShortcutAction.Record),
     ];
 
     private static ShortcutSettings ReadShortcuts(ObjectReader o)
@@ -217,6 +218,7 @@ public static class SettingsJson
             Microphone = o.Chord("microphone", defaults.Microphone),
             Screenshot = o.Chord("screenshot", defaults.Screenshot),
             ColorPicker = o.Chord("colorPicker", defaults.ColorPicker),
+            Record = o.Chord("record", defaults.Record),
         };
         o.RejectUnknown();
         foreach ((_, ShortcutAction action) in FeatureShortcuts)

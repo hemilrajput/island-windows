@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Island.Core.Alerts;
 using Island.Core.Audio;
+using Island.Core.Capture;
 using Island.Core.Geometry;
 using Island.Core.Pc;
 using Island.Core.Presentation;
@@ -61,16 +62,22 @@ internal partial class IslandWindow : Window
         _minute = new Ticker(Compact, () => _glancing is null ? null : TimeText.UntilNextMinute(_glancing.Now), ShowClock);
         Home.PageRequested += page => PageRequested?.Invoke(page);
         Home.SettingsRequested += () => SettingsRequested?.Invoke();
-        Clips.CaptureRequested += () => CaptureRequested?.Invoke();
+        Clips.CaptureRequested += () => CaptureRequested?.Invoke(CaptureKind.Picture);
+        Controls.CaptureRequested += kind => CaptureRequested?.Invoke(kind);
+        Controls.RecordingRequested += () => RecordingRequested?.Invoke();
     }
 
-    public event Action? CaptureRequested;
+    public event Action<CaptureKind>? CaptureRequested;
+
+    /// <summary>Someone wants to start a recording, or to stop it.</summary>
+    public event Action? RecordingRequested;
 
     /// <summary>What Settings say about moving things and about screenshots.</summary>
     public void SetOptions(bool motion, bool capture, bool black = false)
     {
         Media.AllowsMotion = motion;
         Clips.SetCapture(capture);
+        Controls.SetCapture(capture);
         if (_black != black)
         {
             _black = black;
@@ -205,7 +212,27 @@ internal partial class IslandWindow : Window
         {
             SetCounts(feeds.Tasks.Snapshot); // Names the window last, because the strip has no other signs.
         }
+
+        RecordingStatus recording = feeds.Recording?.Status ?? RecordingStatus.None;
+        SetRecording(recording);
+        if (recording.IsActive)
+        {
+            IsBusy = true;
+            AutomationProperties.SetName(this, $"{AutomationProperties.GetName(this)} Recording the screen."); // Without the digits.
+        }
     }
+
+    /// <summary>Not personal, so every display shows it, whatever its style.</summary>
+    public void SetRecording(RecordingStatus status)
+    {
+        RecordingSign.Visibility = StripRecording.Visibility = RecordingBox.Visibility = Show(status.IsActive);
+        RecordingSign.IsEnabled = StripRecording.IsEnabled = StopButton.IsEnabled = status.CanStop;
+        RecordingDigits.Text = status.Digits;
+        RecordingText.Text = status.Text;
+        Controls.SetRecording(status.IsActive);
+    }
+
+    private void OnRecording(object sender, RoutedEventArgs e) => RecordingRequested?.Invoke();
 
     private void SetCounts(TaskSnapshot snapshot)
     {
