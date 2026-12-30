@@ -173,6 +173,8 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - One line of numbers in a corner over any full-screen app. Off by default. Settings: `gameStrip`, `shortcuts.gameStrip`. An ordinary window that passes clicks through. Nothing is loaded into a game.
 - Tests: only over a covered display, lock, Hide all, a pending display change, mirrored displays, the shortcut, working without Home, no measuring while hidden, the same width for all numbers, clicks reaching the window below, and the speed of the busiest adapter instead of a sum.
 - One reading takes 1.4 ms on this PC, 7.8 ms before the list of network adapters was kept for 30 s. That is 0.016% of the whole machine at one reading every two seconds. The cost of drawing over a game was not measured.
+- Real app, Release build of `55e863a`, two displays at 125% and 100%, with an empty borderless window as the stand-in for a game: the strip appeared 12 DIPs from the top right corner at 125% and the island made room. The pointer did not see it, the shortcut's message hid and showed it, and it went away with the window. On the other display the stand-in lay behind another window, and nothing appeared, as intended. The active window never changed.
+- Not run: a real game, exclusive full screen, the strip in the running app at 100% or 150%, the shortcut pressed on a keyboard, high contrast.
 
 ## Agent timelines
 
