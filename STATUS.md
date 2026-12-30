@@ -73,6 +73,8 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 | Private working set, first run above | under 120 MiB | median 47 MiB, peak 55 MiB |
 | Warm launch, five times | 2 s | median 0.84 s, slowest 0.98 s. An earlier set had one at 2.06 s |
 | Alert, send to pixels changed, 100 events | under 250 ms p95 | 96 counted: median 36 ms, p95 56 ms, slowest 1150 ms. None on the wrong display. Two had no detected pixel change and two found the island busy |
+| Hover, first visible change after the 220 ms delay, 50 entries (5494832) | under 100 ms p95 | median 46 ms, p95 63 ms, slowest 84 ms, none missed |
+| Shortcut to Tasks window visible and composed, 100 times (5494832) | - | median 38 ms, p95 40 ms, slowest 49 ms |
 | One hook process, separate from Island | - | median 67 ms |
 
 ## Issue #2, part 1
@@ -96,6 +98,7 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - The island opens in 240 ms and closes in 180 ms. The window keeps one size; only its region and drawn shape change. Follows the Windows animation setting and `motion`.
 - Frame timing without a recorder, 20 changes per run on each display (120 and 96 DPI, 60 Hz): median 17 ms between frames.
 - Screen recordings on both displays: resizing the window showed the old picture in the wrong place for a frame, which is why it no longer resizes. In five of the last six recordings the shape never moved the wrong way, with one off-centre frame in two of them. In the sixth the island was missing from the picture partway through, probably covered by another window. An earlier laptop recording also had few frames and was not explained.
+- The script now watches just below the resting island, so it times the first visible change. Before that it watched a spot the card reached partway through its motion, which gave a hover p95 of 158 ms.
 - Alerts with motion, 8 events: all on the expected display, median 124 ms, slowest 159 ms. The script watches a point near the banner's edge, which the growing shape reaches later. The 100-event result above is from before motion.
 - Not run: reduced motion switched in Windows by hand, hover by hand, 165 Hz.
 

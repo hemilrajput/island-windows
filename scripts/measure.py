@@ -2,6 +2,7 @@
 
   python measure.py alerts   <Island.Desktop.exe> [events=100]  launches, then alert delivery (about 8 minutes)
   python measure.py hands-off <Island.Desktop.exe>  hover and Tasks window; moves the pointer and takes focus
+  python measure.py displays <Island.Desktop.exe> [changes=20]  switches two screens between Duplicate and Extend
   python measure.py idle     <Island.Desktop.exe> [runs=1]  per run: 2 minute warm-up, then 600 one-second samples
 
 Exit Island first. Alerts need Claude Code enabled in Island's settings. Only made-up events are sent, and Island
@@ -22,6 +23,9 @@ k.WriteFile.argtypes = k.ReadFile.argtypes = [W.HANDLE, C.c_void_p, W.DWORD, C.P
 k.CloseHandle.argtypes = [W.HANDLE]
 g.GetDeviceCaps.argtypes = [W.HDC, C.c_int]
 PROC = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+MONITOR = C.WINFUNCTYPE(W.BOOL, W.HMONITOR, W.HDC, C.c_void_p, W.LPARAM)
+u.EnumDisplayMonitors.argtypes = [W.HDC, C.c_void_p, MONITOR, W.LPARAM]; u.GetMonitorInfoW.argtypes = [W.HMONITOR, C.c_void_p]
+u.SetDisplayConfig.argtypes = [W.UINT, C.c_void_p, W.UINT, C.c_void_p, W.UINT]
 clock = time.perf_counter
 k.timeBeginPeriod = C.windll.winmm.timeBeginPeriod; k.timeBeginPeriod(1)
 
@@ -120,13 +124,14 @@ def shell(p): return [w[0] for w in windows(p.pid) if w[1] == 'Island.Shell'][0]
 def close(p): u.PostMessageW(shell(p), 0x10, 0, 0); return p.wait(10)
 
 
-def point(h, r, dx, dy):  # Outside the compact shape but inside the larger one.
+def point(h, r, dx, dy):  # DIPs from the middle of the island's top edge.
     dpi = u.GetDpiForWindow(h); return (r[0] + r[2]) // 2 + px(dx, dpi), r[1] + px(dy, dpi)
 
 
-def wait_change(rest, dx, dy, limit):
-    """First island that leaves its resting bounds, and when a pixel inside its larger shape changed."""
-    dc = u.GetDC(None); spot = {h: point(h, r, dx, dy) for h, r in rest.items()}
+def wait_change(rest, limit):
+    """First island that leaves its resting bounds, and when a pixel just below its resting shape changed.
+    The shape grows from there, so this is the first visible change and not the end of the motion."""
+    dc = u.GetDC(None); spot = {h: ((r[0] + r[2]) // 2, r[3] + px(3, u.GetDpiForWindow(h))) for h, r in rest.items()}
     base = {h: g.GetPixel(dc, *q) for h, q in spot.items()}; t = clock(); moved = {}
     try:
         while clock() - t < limit:
@@ -189,7 +194,7 @@ def alerts(exe, count):
         u.SetWindowPos(source, None, r[0], r[1] + px(500, u.GetDpiForWindow(target)), 220, 60, 0x14); pump()
         if not settle(p, rest): rows.append((i, order.index(target), None, None, None, None, 'island busy or hidden')); continue
         time.sleep(.3); pump(); result = {}
-        w = threading.Thread(target=lambda: result.update(r=wait_change(rest, 130, 28, 2))); w.start(); time.sleep(.05)
+        w = threading.Thread(target=lambda: result.update(r=wait_change(rest, 2))); w.start(); time.sleep(.05)
         t = clock(); ok = send(name, 'finished', uuid.uuid4().hex); replied = clock(); w.join(); _, moved, seen, shown = result['r']
         since = lambda x, start: None if x is None else round((x - start) * 1000, 1)
         note = 'refused' if not ok else 'nothing shown' if shown is None else 'no pixel change' if seen is None \
@@ -218,7 +223,7 @@ def hands_off(exe, _):
         settle(p, rest, 3)
         if moved_by_user(): print('Stopped early because the mouse was used.'); break
         h = order[i % len(order)]; expected = point(h, rest[h], 0, 18); u.SetCursorPos(*expected)
-        t, _, seen, _ = wait_change({h: rest[h]}, 0, 120, delay / 1000 + 1)
+        t, _, seen, _ = wait_change({h: rest[h]}, delay / 1000 + 1)
         if moved_by_user(): print('Stopped early because the mouse was used.'); break
         if seen: times.append((seen - t) * 1000 - delay)
         else: missed += 1
@@ -235,6 +240,50 @@ def hands_off(exe, _):
         u.PostMessageW(found[0], 0x10, 0, 0)
         while any(w[1] == 'Island Tasks' and w[2] for w in windows(p.pid)): time.sleep(.01)
     summary('Shortcut to Tasks window visible and composed', times); print('Tasks missed', 100 - len(times)); print('pid', p.pid)
+
+
+def monitors():
+    found = []
+    def visit(m, _dc, _r, _l):
+        i = (C.c_ulong * 10)(40); check(u.GetMonitorInfoW(m, i), 'monitor info')
+        found.append((tuple(C.c_long(v).value for v in i[1:5]), tuple(C.c_long(v).value for v in i[5:9]))); return True
+    u.EnumDisplayMonitors(None, None, MONITOR(visit), 0)
+    return sorted(found)
+
+
+def placed(pid, screens):
+    """One island per monitor, centred at the default gap. Needs the default position settings."""
+    shown = list(islands(pid).items())
+    def fits(area, h, r):
+        dpi = u.GetDpiForWindow(h); return abs(r[0] + r[2] - area[0] - area[2]) <= 4 and r[1] == area[1] + px(8, dpi) and r[3] - r[1] == px(36, dpi)
+    return len(shown) == len(screens) and all(any(fits(work, h, r) for h, r in shown) for _, work in screens)
+
+
+def displays(exe, changes):
+    home = monitors()
+    if len(home) != 2: raise SystemExit('Needs two extended displays.')
+    if settings().get('profiles'): raise SystemExit('Needs default positions: no saved displays.')
+    p, _, _ = launch(exe); time.sleep(3); check(placed(p.pid, home), 'starting layout'); before = resources(p); rows = []
+    try:
+        for i in range(changes):
+            clone = i % 2 == 0; t = clock()
+            check(u.SetDisplayConfig(0, None, 0, None, 0x80 | (2 if clone else 4)) == 0, 'display switch')
+            seen, changed, right = monitors(), clock(), None
+            while clock() - t < 12 and (right is None or clock() - right < 1.5):  # It must also stay correct.
+                now = monitors()
+                if now != seen: seen, changed, right = now, clock(), None
+                if not placed(p.pid, now): right = None
+                elif right is None: right = clock()
+                time.sleep(.005)
+            ok = right is not None and (len(seen) == 1 if clone else seen == home)
+            rows.append((i, 'duplicate' if clone else 'extend', round((changed - t) * 1000), round((right - changed) * 1000) if ok else None))
+    finally:
+        if monitors() != home: u.SetDisplayConfig(0, None, 0, None, 0x84); time.sleep(5)
+    good = [r for r in rows if r[3] is not None]
+    print(f'Display changes {changes}, settled correctly {len(good)}, screens restored {monitors() == home}')
+    summary('Switch until Windows stops changing the layout', [r[2] for r in rows])
+    summary('Last layout change to correct islands', [r[3] for r in good])
+    print('Resources before', before, 'after', resources(p), 'pid', p.pid); save('displays', ['change', 'mode', 'windows_ms', 'island_ms'], rows)
 
 
 def idle(exe, runs):
@@ -258,7 +307,7 @@ def idle(exe, runs):
 
 
 if __name__ == '__main__':
-    commands = {'alerts': (alerts, 100), 'hands-off': (hands_off, 0), 'idle': (idle, 1)}
+    commands = {'alerts': (alerts, 100), 'hands-off': (hands_off, 0), 'displays': (displays, 20), 'idle': (idle, 1)}
     if len(sys.argv) not in (3, 4) or sys.argv[1] not in commands: raise SystemExit(__doc__)
     command, default = commands[sys.argv[1]]; describe()
     command(os.path.abspath(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) == 4 else default)
