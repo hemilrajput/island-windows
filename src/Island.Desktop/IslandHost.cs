@@ -45,9 +45,9 @@ internal sealed class IslandHost : IDisposable
         _feeds = feeds;
         _surface = surface;
         _display = display;
-        ApplyView(settings);
         _hover = new DispatcherTimer(DispatcherPriority.Input, _window.Dispatcher);
         _hover.Tick += OnHoverElapsed;
+        ApplyView(settings);
         Handle = new WindowInteropHelper(_window).EnsureHandle();
         _source = HwndSource.FromHwnd(Handle);
         _source.AddHook(OnMessage);
@@ -58,6 +58,7 @@ internal sealed class IslandHost : IDisposable
         _window.CardRequested += OnCard;
         _window.PageRequested += OnPage;
         _window.SettingsRequested += OnSettings;
+        _window.BoardRequested += OnBoard;
         _window.Tasks.SettingsRequested += OnSettings;
         _window.Tasks.PersonalRequested += OnPersonal;
         _window.Tasks.TestRequested += OnTest;
@@ -77,6 +78,8 @@ internal sealed class IslandHost : IDisposable
     public event Action<IslandHost, bool>? ExpandRequested;
 
     public event Action<IslandHost>? SettingsRequested;
+
+    public event Action<IslandHost>? BoardRequested;
 
     public event Action<IslandHost>? PersonalRequested;
 
@@ -132,6 +135,11 @@ internal sealed class IslandHost : IDisposable
 
     public void RefreshControls()
     {
+        if (_window.IsStrip)
+        {
+            return;
+        }
+
         KeepPage();
         _window.SetControls(_feeds.Controls);
         Grow();
@@ -139,7 +147,7 @@ internal sealed class IslandHost : IDisposable
 
     public void RefreshMedia()
     {
-        if (!KeepPage())
+        if (!_window.IsStrip && !KeepPage())
         {
             RefreshTasks(); // The small island returns to its task text when a song ends.
         }
@@ -149,6 +157,11 @@ internal sealed class IslandHost : IDisposable
     {
         TaskSnapshot tasks = _feeds.Tasks.Snapshot;
         _window.SetTasks(_feeds.Tasks, tasks, Reason, OffersPersonal);
+        if (_window.IsStrip)
+        {
+            return; // This surface never presents private rows, artwork or controls.
+        }
+
         _window.SetMedia(_feeds.Media, tasks.Status, Privacy);
         _window.SetMicrophone(_feeds.Microphone, _feeds.Sensors.Current, Privacy);
         _window.SetControls(_feeds.Controls);
@@ -254,11 +267,12 @@ internal sealed class IslandHost : IDisposable
     {
         _alert = alert;
         _window.SetAlert(alert, Privacy, inline);
-        if (inline)
+        // Strip notices replace only the counters. Keep the Tasks button and native region fixed.
+        if (inline && !_window.IsStrip)
         {
             Grow(); // Makes room below the open page.
         }
-        else
+        else if (!_window.IsStrip)
         {
             SetView(IslandView.Banner);
         }
@@ -295,11 +309,11 @@ internal sealed class IslandHost : IDisposable
         ApplyVisibility();
     }
 
-    /// <summary>Returns false when the surface is too small for a card.</summary>
+    /// <summary>Returns false when a deliberate open should use the shared task window.</summary>
     public bool TrySetExpanded(bool expanded)
     {
         _hover.Stop();
-        if (expanded && !PlacementPolicy.FitsExpandedCard(_surface.Work, _surface.Dpi))
+        if (expanded && (_window.IsStrip || !PlacementPolicy.FitsExpandedCard(_surface.Work, _surface.Dpi)))
         {
             return false;
         }
@@ -335,12 +349,14 @@ internal sealed class IslandHost : IDisposable
         _window.CardRequested -= OnCard;
         _window.PageRequested -= OnPage;
         _window.SettingsRequested -= OnSettings;
+        _window.BoardRequested -= OnBoard;
         _window.Tasks.SettingsRequested -= OnSettings;
         _window.Tasks.PersonalRequested -= OnPersonal;
         _window.Tasks.TestRequested -= OnTest;
         _window.Tasks.IntegrationsRequested -= OnIntegrations;
         ExpandRequested = null;
         SettingsRequested = null;
+        BoardRequested = null;
         PersonalRequested = null;
         TestRequested = null;
         IntegrationsRequested = null;
@@ -351,6 +367,21 @@ internal sealed class IslandHost : IDisposable
 
     private void ApplyView(IslandSettings settings)
     {
+        bool strip = settings.Shape == IslandShape.TaskStrip;
+        if (_window.IsStrip != strip)
+        {
+            _hover.Stop();
+            _window.SetAlert(null, PrivacyLevel.Generic, false);
+            _window.SetStrip(strip);
+            _view = !strip && _alert is not null ? IslandView.Banner : IslandView.Compact;
+            _window.SetView(_view);
+            if (strip)
+            {
+                _window.SetMedia(_feeds.Media, _feeds.Tasks.Snapshot.Status, PrivacyLevel.Generic);
+                _window.SetMicrophone(_feeds.Microphone, _feeds.Sensors.Current, PrivacyLevel.Generic);
+            }
+        }
+
         _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
@@ -457,7 +488,7 @@ internal sealed class IslandHost : IDisposable
     /// The window has room for every view, and only its region and drawn shape change between them.
     /// Resizing it would show the old picture in the wrong place for one frame.
     /// </summary>
-    private PixelRect? Stage(int dpi) =>
+    private PixelRect? Stage(int dpi) => _window.IsStrip ? Bounds(IslandView.Compact, dpi) :
         Bounds(IslandView.Compact, dpi) is { } compact && Bounds(IslandView.Banner, dpi) is { } banner
         && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Largest) is { } card
             ? Union(Union(compact, banner), card) : null;
@@ -518,7 +549,7 @@ internal sealed class IslandHost : IDisposable
     private void StartHover(TimeSpan delay, bool needed)
     {
         _hover.Stop();
-        if (needed)
+        if (!_window.IsStrip && needed)
         {
             _hover.Interval = delay;
             _hover.Start();
@@ -537,6 +568,8 @@ internal sealed class IslandHost : IDisposable
             ExpandRequested?.Invoke(this, false);
         }
     }
+
+    private void OnBoard() => BoardRequested?.Invoke(this);
 
     private void OnSettings() => SettingsRequested?.Invoke(this);
 
@@ -558,7 +591,14 @@ internal sealed class IslandHost : IDisposable
         }
     }
 
-    private void OnClick(object sender, MouseButtonEventArgs e) => ExpandRequested?.Invoke(this, true);
+    private void OnClick(object sender, MouseButtonEventArgs e)
+    {
+        // The strip has a real Tasks button. Its counters and notices are passive.
+        if (!_window.IsStrip)
+        {
+            ExpandRequested?.Invoke(this, true);
+        }
+    }
 
     private static nint OnMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {

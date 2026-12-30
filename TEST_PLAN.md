@@ -2,6 +2,14 @@
 
 **Status** These are test specifications. No Windows implementation has been tested. Mark a case passed only after recording the build and evidence.
 
+## Issue #2 · Notch and fixed strip
+
+1. On a personal screen choose Attached notch, Top centre and Dark. Enable Music with a sample track. Check the album thumbnail, centre tabs, transport controls and timeline. Narrow the work area below 420 DIPs. Playback should stack under the title. On a second untrusted display the title, image and colour tint must be absent, including from UI Automation.
+2. Switch to Fixed task strip while a card is open. Check the old card closes and its controls release. Leave the pointer over each counter and Tasks. No card should open. Click Tasks with no jobs, then try the tray command and shortcut. Count one board. Escape closes only the focused board.
+3. Use one running job plus two unread successes. Check Active 1, Review 0 and Tasks 2. Add a failure and a waiting job. Confirm Review 2. Verify a notice on one display leaves the button at the same coordinates and does not take focus.
+4. Open a protected board at 380 × 320. Check the display number, a single unread chip, the reason and the display settings action. Cover the personal screen with a fullscreen app, unplug it, then try Duplicate, lock and Hide all. Verify the personal route disappears and no private row crosses screens.
+5. Repeat with the secondary display at negative X and 150% scaling. Restore floating mode and compare saved positions. Run the idle and alert measurements in each style. Use actual Windows captures and fabricated content for the review.
+
 ## 1. Executable test data for the geometry policy
 
 Copy the following JSON array into a test resource when implementing `IPlacementPolicy`. Rectangles in these fixtures are `[left, top, right, bottom)` in physical pixels. The requested width, height, horizontal offset and top gap are in DIPs. Use the minimum margin of eight DIPs, nearest rounding with exact halves away from zero, and mathematical floor for centring. A null expected rectangle means NoRoom. Use the [placement rules](MULTI_MONITOR.md).

@@ -102,6 +102,7 @@ internal partial class SettingsWindow : Window
             HideButton.Content = settings.PresentationHidden ? "S_how islands" : "_Hide all islands";
             Mode.SelectedIndex = (int)settings.DisplayMode;
             ThemeChoice.SelectedIndex = (int)settings.Theme;
+            ShapeChoice.SelectedIndex = (int)settings.Shape;
             Routing.SelectedIndex = (int)settings.Routing;
             Sound.IsChecked = settings.SoundEnabled;
             Startup.IsChecked = settings.LaunchAtSignIn;
@@ -191,7 +192,9 @@ internal partial class SettingsWindow : Window
 
         EffectiveDisplay display = DisplayPolicy.Resolve(screen, settings);
         EnabledBox.IsChecked = profile.Enabled;
-        Privacy.SelectedIndex = (int)(profile.Overrides.Privacy ?? PrivacyLevel.Generic);
+        Privacy.IsEnabled = screen.IdentityConfirmed;
+        Privacy.SelectedIndex = (int)display.Privacy;
+        Gap.IsEnabled = !display.Compact.Attached;
         Fullscreen.SelectedIndex = (int)display.Fullscreen;
         Anchor.SelectedIndex = (int)display.Compact.Anchor;
         Gap.Value = display.Compact.TopGap.Value;
@@ -286,8 +289,9 @@ internal partial class SettingsWindow : Window
         {
             var mode = (DisplayMode)Mode.SelectedIndex;
             var theme = (IslandTheme)ThemeChoice.SelectedIndex;
+            var shape = (IslandShape)ShapeChoice.SelectedIndex;
             var routing = (RoutingMode)Routing.SelectedIndex;
-            _service.Update(s => s with { DisplayMode = mode, Theme = theme, Routing = routing }, prompt: true);
+            _service.Update(s => s with { DisplayMode = mode, Theme = theme, Shape = shape, Routing = routing }, prompt: true);
         }
     }
 
@@ -403,7 +407,7 @@ internal partial class SettingsWindow : Window
         if (!_loading && SelectedProfile is { } profile)
         {
             bool enabled = EnabledBox.IsChecked == true;
-            var privacy = (PrivacyLevel)Privacy.SelectedIndex;
+            PrivacyLevel? privacy = Privacy.IsEnabled ? (PrivacyLevel)Privacy.SelectedIndex : profile.Overrides.Privacy;
             var fullscreen = (FullscreenMode)Fullscreen.SelectedIndex;
             _service.Update(
                 s => SettingsEditor.UpdateProfile(s, profile.Id, p => p with

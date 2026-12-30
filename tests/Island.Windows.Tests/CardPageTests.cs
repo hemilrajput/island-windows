@@ -113,6 +113,27 @@ public class CardPageTests
     });
 
     /// <summary>Colours tell what is playing as well as a title does.</summary>
+    [Theory]
+    [InlineData(1920, 2)]
+    [InlineData(360, 1)]
+    public void Attached_notch_shares_the_cover_only_on_a_trusted_surface(int width, int transportColumn) => Run(() =>
+    {
+        using var desk = new Desk(width, styled: true, shape: IslandShape.Attached);
+        desk.Play(Cover());
+        Assert.NotNull(desk.Open.MiniCover.Background);
+        Assert.Null(desk.Closed.MiniCover.Background);
+        desk.Expand(true);
+        Assert.Equal(transportColumn, Grid.GetColumn(desk.Open.Media.Transport));
+        Assert.False(desk.Open.IsTinted);
+        Assert.Equal(HorizontalAlignment.Center, desk.Open.Header.HorizontalAlignment);
+        Fits(desk.Details);
+        Fits(desk.Counts);
+        desk.Windows.SetRedacted(true);
+        Assert.Null(desk.Open.MiniCover.Background);
+        Assert.Null(desk.Open.Media.Cover.Background);
+        Assert.DoesNotContain("secret", desk.Open.Summary.Text);
+    });
+
     [Fact]
     public void Only_an_open_music_page_with_details_takes_the_covers_colours() => Run(() =>
     {
@@ -307,7 +328,7 @@ public class CardPageTests
     /// <summary>Two displays, one that shows details and one that only counts, with made-up feeds.</summary>
     private sealed class Desk : IDisposable
     {
-        public Desk(int width = 1920, bool styled = false)
+        public Desk(int width = 1920, bool styled = false, IslandShape shape = IslandShape.Floating)
         {
             Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
             Tasks = new TaskHub(TimeProvider.System, dispatcher);
@@ -331,7 +352,7 @@ public class CardPageTests
             var id = new ProfileId(Guid.NewGuid());
             IslandSettings settings = SettingsEditor.UpdateProfile(
                 SettingsEditor.AddProfile(IslandSettings.Default, identity, id, "Laptop"), id,
-                p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } }) with { Motion = MotionMode.Off };
+                p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } }) with { Motion = MotionMode.Off, Shape = shape };
             Surface other = saved with { Id = new SurfaceId(Guid.NewGuid()), Primary = false, Identity = null };
             Windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, other]), settings), settings);
             Details = Windows.Hosts.Single(h => h.SurfaceId == saved.Id);

@@ -79,7 +79,7 @@ This example represents two displays after the laptop has been confirmed by the 
 | `capture` | Boolean. Default false. Turns on the `shortcuts.screenshot` and `shortcuts.colorPicker` bindings. Written only when true, like `nowPlaying`. |
 | `motion` | `system` or `off`. System follows Windows reduced-motion settings. |
 | `theme` | `system`, `dark` or `light`. High contrast overrides the chosen palette. |
-| `shape` | `floating` or `attached`. Default floating. Attached touches its edge of the work area, so `topGapDip` does not apply. Written only when not the default, like `nowPlaying`. |
+| `shape` | `floating` (default), `attached` or `taskStrip`. Attached touches the work area edge and ignores `topGapDip`. The fixed task strip uses 6 DIP corners and starts at top right with offset −160 when position and offset are inherited from the standard centred defaults. No profile is rewritten on style change. The default omits this key. Older builds reject `taskStrip`, so switch back to floating before a downgrade. |
 | `surface` | `solid` or `frosted`. Default solid. Frosted draws soft colours from the wallpaper behind the island. High contrast always uses solid. Written only when not the default, like `nowPlaying`. |
 | `cornerRadiusDip` | Integer 0-18. Default 18, which makes the small island a pill. Written only when not the default, like `nowPlaying`. |
 | `hoverOpenMs` / `hoverCloseMs` | Integer milliseconds in 100-1500 / 100-2000. |

@@ -2,6 +2,18 @@
 
 **30 December 2026.**
 
+## Issue #2 · Notch, task strip and shared board
+
+Reviewed code commit `73f80dbb3ec54dd925c4613f006035c3abb90e87`, based on `a6a25ff`. The checks below ran on the matching source tree in Linux x64 with .NET SDK 10.0.405. The Windows results elsewhere in this file are from earlier builds.
+
+- Restored with `dotnet restore Island.slnx -p:EnableWindowsTargeting=true --disable-parallel -m:1`.
+- `dotnet build Island.slnx -p:EnableWindowsTargeting=true -c Release --no-restore -m:1` compiled all six projects with zero warnings and errors.
+- `dotnet test tests/Island.Core.Tests/Island.Core.Tests.csproj --configuration Release --no-build` passed all 430 tests. Coverage includes independent review and unread counts, strip geometry at 100% and 150%, explicit placement overrides and the settings round trip.
+- Windows tests compiled only. The new cases cover an attached music card, redaction, a stationary Tasks button, the counts-only board and loss of a personal route during fullscreen use.
+- Still to verify on Windows with fabricated content: live before/after captures, display transitions, focus, Narrator, high contrast, 200% text, resource use and alert latency. No new hardware or performance measurements are claimed. Follow the Issue #2 section of [TEST_PLAN.md](TEST_PLAN.md).
+
+The fixed strip is opt-in. Floating remains the existing default and Attached notch is selectable in Appearance and startup. Leave #2 open for Windows evidence and the choice of default.
+
 ## Environment
 
 Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended displays: 1920 x 1080 at 125% (primary) and 1920 x 1080 at 100% on its right.

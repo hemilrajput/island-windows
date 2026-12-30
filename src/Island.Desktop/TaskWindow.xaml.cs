@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Island.Core.Displays;
@@ -14,6 +15,8 @@ internal partial class TaskWindow : Window
 {
     private static readonly Dip PreferredWidth = new(560);
     private static readonly Dip PreferredHeight = new(440);
+    private static readonly Dip ProtectedWidth = new(480);
+    private static readonly Dip ProtectedHeight = new(308);
 
     private readonly TaskHub _tasks;
 
@@ -31,6 +34,7 @@ internal partial class TaskWindow : Window
         InitializeComponent();
         LocationChanged += (_, _) => Moved?.Invoke();
         SizeChanged += (_, _) => Moved?.Invoke();
+        Tasks.SettingsRequested += () => SettingsRequested?.Invoke();
         Tasks.PersonalRequested += () => PersonalRequested?.Invoke();
         Tasks.TestRequested += () => TestRequested?.Invoke();
         Tasks.IntegrationsRequested += () => IntegrationsRequested?.Invoke();
@@ -56,15 +60,15 @@ internal partial class TaskWindow : Window
     public void Explain(string text) => Tasks.Explain(text);
 
     /// <summary>Screen is the full bounds of the display this window is on, if known.</summary>
-    public void Refresh(PrivacyReason reason, bool offersPersonal = false, PixelRect? screen = null)
+    public void Refresh(PrivacyReason reason, bool offersPersonal = false, PixelRect? screen = null, int displayNumber = 0)
     {
         reason = _held is null || reason != PrivacyReason.None ? reason : PrivacyReason.Unverified;
         _detailed = reason == PrivacyReason.None;
         TaskSnapshot snapshot = _tasks.Snapshot;
-        int unread = snapshot.Status.Unread;
-        Summary.Text = snapshot.Status.GenericText + (unread > 0 ? $" · {unread} unread" : string.Empty);
+        Summary.Text = displayNumber > 0 ? $"Tasks · Display {displayNumber}" : "Tasks";
+        SettingsButton.Visibility = _detailed ? Visibility.Visible : Visibility.Collapsed;
+        StatusLine.Visibility = _detailed && snapshot.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         Chips.Update(snapshot.Status, _detailed ? snapshot.Items.Count : 0);
-        Chips.Visibility = _detailed && snapshot.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ReadAllButton.Visibility = _detailed ? Visibility.Visible : Visibility.Collapsed;
         Filter.Visibility = _detailed && snapshot.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ThisScreen.IsEnabled = screen is not null;
@@ -74,15 +78,33 @@ internal partial class TaskWindow : Window
     }
 
     /// <summary>Shows and activates the window, centred in the chosen work area.</summary>
-    public void Open(Surface screen)
+    public void Open(Surface screen, bool allowDetails)
     {
-        long width = Math.Min(PreferredWidth.ToPixels(screen.Dpi), screen.Work.Width);
-        long height = Math.Min(PreferredHeight.ToPixels(screen.Dpi), screen.Work.Height);
+        // This hint affects only sizing. Refresh authorises content from the real bounds after the move.
+        if (WindowState != WindowState.Normal)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Dip w = allowDetails ? PreferredWidth : ProtectedWidth;
+        Dip h = allowDetails ? PreferredHeight : ProtectedHeight;
+        long width = Math.Min(w.ToPixels(screen.Dpi), screen.Work.Width);
+        long height = Math.Min(h.ToPixels(screen.Dpi), screen.Work.Height);
         int left = (int)(screen.Work.Left + (screen.Work.Width - width) / 2);
         int top = (int)(screen.Work.Top + (screen.Work.Height - height) / 2);
         MoveTo(new PixelRect(left, top, (int)(left + width), (int)(top + height)));
         Show();
         Activate();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.Escape && IsKeyboardFocusWithin)
+        {
+            e.Handled = true;
+            Close();
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -162,8 +184,13 @@ internal partial class TaskWindow : Window
         Moved?.Invoke(); // Details return only if the final position allows them.
     }
 
-    private void OnReadAll(object sender, RoutedEventArgs e) =>
-        _tasks.MarkRead(Tasks.UnreadKeys); // Only what the filter shows.
+    private void OnReadAll(object sender, RoutedEventArgs e)
+    {
+        if (_detailed)
+        {
+            _tasks.MarkRead(Tasks.UnreadKeys); // Only what the filter shows.
+        }
+    }
 
     private void OnFilter(object sender, RoutedEventArgs e) => Moved?.Invoke();
 

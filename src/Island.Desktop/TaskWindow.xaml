@@ -6,7 +6,7 @@
         Title="Island Tasks" WindowStartupLocation="Manual" UseLayoutRounding="True"
         FontFamily="Segoe UI Variable, Segoe UI" FontSize="14"
         Background="{DynamicResource Island.Surface}" Foreground="{DynamicResource Island.Text}"
-        FocusManager.FocusedElement="{Binding ElementName=SettingsButton}">
+        FocusManager.FocusedElement="{Binding ElementName=CloseButton}">
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Padding="20,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Island.Border}">
             <Grid>
@@ -15,25 +15,25 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="ReadAllButton" Content="Mark all _read" Style="{DynamicResource Island.Button}" MinHeight="32" HorizontalAlignment="Left" Click="OnReadAll" />
-                <Button x:Name="SettingsButton" Grid.Column="1" Content="_Settings" Style="{DynamicResource Island.Button}" MinHeight="32" Margin="8,0,0,0" Click="OnSettings" />
-                <Button Grid.Column="2" Content="_Close" Style="{DynamicResource Island.Button}" MinHeight="32" Margin="8,0,0,0" IsCancel="True" Click="OnClose" />
+                <Button x:Name="ReadAllButton" Content="Mark all _read" Padding="8,0" Style="{DynamicResource Island.Button}" MinHeight="32" HorizontalAlignment="Left" Click="OnReadAll" />
+                <Button x:Name="SettingsButton" Padding="8,0" Grid.Column="1" Content="_Settings" Style="{DynamicResource Island.Button}" MinHeight="32" Margin="8,0,0,0" Click="OnSettings" />
+                <Button x:Name="CloseButton" Padding="8,0" Grid.Column="2" Content="_Close" Style="{DynamicResource Island.Button}" MinHeight="32" Margin="8,0,0,0" IsCancel="True" Click="OnClose" />
             </Grid>
         </Border>
         <ScrollViewer Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel Margin="20,16,20,20">
                 <TextBlock x:Name="Summary" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"
                            AutomationProperties.LiveSetting="Polite" />
-                <DockPanel MinHeight="32" Margin="0,0,0,12">
-                    <StackPanel x:Name="Filter" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Visibility="Collapsed">
+                <WrapPanel x:Name="StatusLine" Margin="0,0,0,12">
+                    <local:StatusChips x:Name="Chips" VerticalAlignment="Center" Margin="0,0,14,0" />
+                    <StackPanel x:Name="Filter" Orientation="Horizontal" VerticalAlignment="Top" Visibility="Collapsed">
                         <RadioButton x:Name="AllScreens" Content="_All screens" IsChecked="True" MinHeight="32"
                                      VerticalContentAlignment="Center" Margin="0,0,4,0" Checked="OnFilter" />
                         <RadioButton x:Name="ThisScreen" Content="_This screen" MinHeight="32"
                                      VerticalContentAlignment="Center" Checked="OnFilter" />
                     </StackPanel>
-                    <local:StatusChips x:Name="Chips" VerticalAlignment="Center" />
-                </DockPanel>
-                <local:TaskListView x:Name="Tasks" MinHeight="200" />
+                </WrapPanel>
+                <local:TaskListView x:Name="Tasks" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

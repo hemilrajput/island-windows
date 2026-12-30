@@ -176,6 +176,40 @@
         </Style.Triggers>
     </Style>
 
+    <!-- On an attached notch the controls share one continuous surface. Selection never moves a tab. -->
+    <Style x:Key="Island.NotchTools" TargetType="Border" BasedOn="{StaticResource Island.Strip}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="2,3" />
+    </Style>
+
+    <Style x:Key="Island.NotchTab" TargetType="local:GlyphButton">
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
+        <Setter Property="Foreground" Value="{DynamicResource Island.Secondary}" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:GlyphButton">
+                    <Grid Background="Transparent">
+                        <TextBlock Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,3" />
+                        <Border x:Name="Selection" Width="16" Height="2" CornerRadius="1" VerticalAlignment="Bottom"
+                                Background="{DynamicResource Island.Active}" Visibility="Hidden" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsOn" Value="True">
+                            <Setter TargetName="Selection" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource Island.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Island.Active}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Switches and links on the Controls page. On is a filled accent, and the second line always says the state. -->
     <Style x:Key="Island.ControlTile" TargetType="local:GlyphButton">
         <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
