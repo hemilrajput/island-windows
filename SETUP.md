@@ -127,25 +127,27 @@ Initially the template displays a standard WPF window and placeholder tests. Rep
 
 UI tests must use an STA thread with a live dispatcher. An unattended test environment may skip interactive cases with an explicit reason. It must not record those cases as passed.
 
-### Build and try a private package
+### Build the setup
 
 ```powershell
+winget install JRSoftware.InnoSetup   # Once. Version 7 is needed.
 .\scripts\package.ps1
 ```
 
-The app has one NuGet dependency, `Microsoft.Web.WebView2`, for the music players. Restore downloads it. The engine itself comes with Windows 11.
+This writes `artifacts\Island-Setup-<version>.exe` and its SHA-256. The version comes from `Directory.Build.props`; raise it for every setup that you pass on. The setup contains .NET, so the other PC needs only Windows 11 x64. The app has one NuGet dependency, `Microsoft.Web.WebView2`, for the music players. The engine itself comes with Windows 11.
 
-This writes `artifacts\Island-<version>-win-x64.zip` and its SHA-256. The version comes from `Directory.Build.props`. The package is unsigned and meant for a private pilot only. The other PC needs the .NET 10 Desktop Runtime, unless the package was built with `-SelfContained`.
+The setup is not signed and meant for a private pilot only. Windows can warn about it, and Smart App Control can refuse it.
 
-Extract the zip and exit Island before each of these commands. None needs administrator rights:
-
-| Task | Command |
+| Task | How |
 |---|---|
-| Install or upgrade | `.\install.ps1` from the extracted folder |
-| Go back one version | `& "$env:LOCALAPPDATA\Programs\Island\install.ps1" -Rollback` |
-| Uninstall, keeping settings | `& "$env:LOCALAPPDATA\Programs\Island\uninstall.ps1"` |
+| Install or upgrade | Run the setup. It closes Island first and keeps the settings. |
+| Go back one version | Run the older setup. |
+| Uninstall | Windows Settings → Apps → Installed apps → Island. It asks whether to delete the settings too. |
+| Install without questions | `Island-Setup-<version>.exe /VERYSILENT` |
 
-Installing does not start Island, turn on sign-in startup or connect Claude Code. Uninstalling removes every Island hook from Claude Code's settings, including one added by a development copy.
+Island is installed for the current user in `%LOCALAPPDATA%\Programs\Island`, without administrator rights. Installing does not turn on sign-in startup or connect Claude Code. Uninstalling takes the hooks that start this copy out of every Claude Code settings folder. Hooks of a development copy stay.
+
+`python assets\icon.py` draws the icon and the setup's pictures again. It needs Pillow.
 
 ## 7. First manual demonstration
 

@@ -8,15 +8,26 @@ internal static class ConnectCommand
 {
     public static int Run(string[] args)
     {
-        if (args is not ([] or ["--connect"] or ["--disconnect"]))
+        if (args is not ([] or ["--connect"] or ["--disconnect"] or ["--uninstall"]))
         {
-            Console.Error.WriteLine("island: use island claude, with --connect or --disconnect");
+            Console.Error.WriteLine("island: use island claude, with --connect, --disconnect or --uninstall");
             return 2;
         }
 
-        string folder = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } custom
-            ? custom
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string? custom = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+        if (args is ["--uninstall"])
+        {
+            IReadOnlyList<string> failed = ClaudeSettings.Find(home, custom).Remove(Environment.ProcessPath!);
+            foreach (string file in failed)
+            {
+                Console.Error.WriteLine($"island: could not take its hooks out of {file}.");
+            }
+
+            return failed.Count == 0 ? 0 : 1;
+        }
+
+        string folder = custom is { Length: > 0 } ? custom : Path.Combine(home, ".claude");
         string path = Path.Combine(folder, "settings.json");
         try
         {

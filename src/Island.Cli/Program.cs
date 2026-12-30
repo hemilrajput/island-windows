@@ -23,6 +23,7 @@ const string Help = """
     island claude                 Show what connecting Claude Code would change.
     island claude --connect       Add Island's hooks to your Claude Code settings.
     island claude --disconnect    Remove only the hooks that Island added.
+    island claude --uninstall     Remove the hooks that start this copy, in every Claude settings folder.
     """;
 
 if (args is ["hook", ..])

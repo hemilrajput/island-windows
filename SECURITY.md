@@ -98,7 +98,7 @@ YouTube Music and Spotify run in Microsoft Edge WebView2, the engine that is par
 - The window opens `https` addresses only. Signing in can lead through other companies' pages, so any host is allowed and the top bar names it. Links that ask for a new window go to the user's browser, only after a click.
 - The user signs in on the website itself. Island never sees a password. Cookies stay in Island's folder, apart from those of any browser. Other programs the same user runs could read them, as with any browser.
 - Websites the user adds follow the same rules in a second window, so opening one does not stop the music. Only displays with details show their buttons or open them. Both windows share one folder of cookies. Before a site is opened, Island never contacts it, not even for its icon.
-- **Clear now** in Settings stops both windows and deletes that folder. So does uninstalling with `-RemoveSettings`.
+- **Clear now** in Settings stops both windows and deletes that folder. So does uninstalling, when you let it delete your settings.
 - The websites and the engine follow their own privacy terms. The engine checks addresses with SmartScreen and can send Microsoft diagnostic data. Its crash reports are switched off.
 
 ### Ad blocker decision
@@ -114,7 +114,7 @@ Off by default. For users who switch it on, Island gives the engine uBlock Origi
 
 ## Sign-in startup decision
 
-Island can start at sign-in through one `Run` value for the current user. It is off by default, is written only after the user turns it on in Settings, needs no administrator rights and is removed by the uninstall script. There is no service or scheduled task.
+Island can start at sign-in through one `Run` value for the current user. It is off by default, is written only after the user turns it on in Settings, needs no administrator rights and is removed when Island is uninstalled. There is no service or scheduled task.
 
 ## Release review
 

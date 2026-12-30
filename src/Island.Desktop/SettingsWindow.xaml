@@ -599,8 +599,11 @@
                     <Border Style="{DynamicResource Island.Block}">
                         <StackPanel>
                             <Border Style="{DynamicResource Island.FirstRow}">
-                                <CheckBox x:Name="Startup" Content="Start Island when I sign in to _Windows" MinHeight="32"
-                                          VerticalContentAlignment="Center" Checked="OnStartup" Unchecked="OnStartup" />
+                                <DockPanel>
+                                    <TextBlock x:Name="Version" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource Island.Secondary}" />
+                                    <CheckBox x:Name="Startup" Content="Start Island when I sign in to _Windows" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnStartup" Unchecked="OnStartup" />
+                                </DockPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
                                 <StackPanel>

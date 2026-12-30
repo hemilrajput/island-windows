@@ -7,6 +7,9 @@
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\island.ico</ApplicationIcon>
+    <!-- Windows shows it in Task Manager and in the list of icons near the clock. -->
+    <AssemblyTitle>Island</AssemblyTitle>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

@@ -41,6 +41,7 @@ internal partial class SettingsWindow : Window
         _service = service;
         _loading = true;
         InitializeComponent();
+        Version.Text = $"Island {typeof(App).Assembly.GetName().Version!.ToString(3)}";
         Follow(0);
         _loading = false;
         string command = System.IO.Path.Combine(AppContext.BaseDirectory, "island.exe");

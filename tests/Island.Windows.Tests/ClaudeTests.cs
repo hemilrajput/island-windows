@@ -54,6 +54,26 @@ public sealed class ClaudeTests : IDisposable
     }
 
     [Fact]
+    public void Uninstalling_takes_out_only_what_starts_this_copy_in_every_folder()
+    {
+        const string Mine = @"C:\Example\Programs\Island\island.exe", Other = @"D:\Example\build\island.exe";
+        string first = Folder(".claude", Existing), second = Folder(".claude-work", "{}"), other = Folder(".claude-home", "{}");
+        Folder(".claude-odd", "{ /* mine */ }"); // Nothing of Island in it.
+        Assert.Empty(new ClaudeSettings([Path.GetDirectoryName(first)!, Path.GetDirectoryName(second)!]).Connect(Mine));
+        Assert.Empty(new ClaudeSettings([Path.GetDirectoryName(other)!]).Connect(Other));
+        string kept = File.ReadAllText(other);
+
+        ClaudeSettings all = ClaudeSettings.Find(_home, null);
+        Assert.Empty(all.Remove(Mine.ToUpperInvariant()));
+        Assert.Equal((false, false), (HookConfiguration.IsConnected(File.ReadAllText(first)), HookConfiguration.IsConnected(File.ReadAllText(second))));
+        Assert.Contains("other.exe", File.ReadAllText(first));
+        Assert.Equal(kept, File.ReadAllText(other));
+
+        string odd = Folder(".claude-odd", "{ /* mine */ \"command\": \"island.exe\" }");
+        Assert.Equal([odd], all.Remove(Mine)); // It cannot be read, and may start a program that is about to go.
+    }
+
+    [Fact]
     public void File_with_comments_is_left_alone()
     {
         const string Commented = "{ /* mine */ \"model\": \"x\" }";

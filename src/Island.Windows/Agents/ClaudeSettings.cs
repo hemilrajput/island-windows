@@ -54,6 +54,15 @@ public sealed class ClaudeSettings(IReadOnlyList<string> folders)
     public IReadOnlyList<string> Disconnect() =>
         Change(text => HookConfiguration.IsConnected(text) ? HookConfiguration.Disconnect(text) : text);
 
+    /// <summary>
+    /// For the uninstaller: takes out only what starts <paramref name="executable"/>, so another copy of Island keeps its
+    /// entries. A file that names Island but cannot be read counts as failed, because its hooks would soon start nothing.
+    /// </summary>
+    public IReadOnlyList<string> Remove(string executable) => Change(text =>
+        text?.Contains(Path.GetFileName(executable), StringComparison.OrdinalIgnoreCase) != true ? text
+        : HookConfiguration.IsConnected(text, executable) ? HookConfiguration.Disconnect(text, executable)
+        : HookConfiguration.Disconnect(text) is null ? null : text);
+
     /// <summary>Writes a new file in one step, unless someone else changed the old one meanwhile.</summary>
     public static void Replace(string path, string? expected, string next)
     {

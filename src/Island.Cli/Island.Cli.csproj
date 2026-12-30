@@ -5,6 +5,8 @@
     <PlatformTarget>x64</PlatformTarget>
     <OutputType>Exe</OutputType>
     <AssemblyName>island</AssemblyName>
+    <ApplicationIcon>..\..\assets\island.ico</ApplicationIcon>
+    <AssemblyTitle>Island status reporter</AssemblyTitle>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

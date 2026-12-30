@@ -17,11 +17,14 @@ public sealed unsafe partial class TrayIcon : IDisposable
     private const int NinSelect = 0x400, NinKeySelect = 0x401, WmContextMenu = 0x7B;
     private const uint MfSeparator = 0x800;
     private const uint TpmReturnCommand = 0x100, TpmNoNotify = 0x80, TpmRightButton = 2;
-    private const uint IconId = 1;
+    private const uint IconId = 1, ImageIcon = 1;
+    private const nint ApplicationIcon = 32512;
+    private const int SmallIconWidth = 49, SmallIconHeight = 50;
 
     private readonly nint _owner;
     private readonly string _tip;
     private bool _added;
+    private nint _icon;
 
     public TrayIcon(nint owner, string tip)
     {
@@ -39,7 +42,9 @@ public sealed unsafe partial class TrayIcon : IDisposable
         IconData data = Create();
         data.Flags = NifMessage | NifIcon | NifTip | NifShowTip;
         data.Callback = CallbackMessage;
-        data.Icon = LoadIcon(0, 32512); // Shared IDI_APPLICATION; must not be destroyed.
+        // The compiler gives a program's own icon the number of Windows' standard one. Test hosts have none.
+        _icon = LoadImage(GetModuleHandle(0), ApplicationIcon, ImageIcon, GetSystemMetrics(SmallIconWidth), GetSystemMetrics(SmallIconHeight), 0);
+        data.Icon = _icon != 0 ? _icon : LoadIcon(0, ApplicationIcon); // The shared one must not be destroyed.
         _tip.AsSpan(0, Math.Min(_tip.Length, 127)).CopyTo(new Span<char>(data.Tip, 128));
         _added = ShellNotifyIcon(NimAdd, &data);
         if (_added)
@@ -97,6 +102,12 @@ public sealed unsafe partial class TrayIcon : IDisposable
             _ = ShellNotifyIcon(NimDelete, &data);
             _added = false;
         }
+
+        if (_icon != 0)
+        {
+            _ = DestroyIcon(_icon);
+            _icon = 0;
+        }
     }
 
     private IconData Create() => new() { Size = (uint)sizeof(IconData), Window = _owner, Id = IconId };
@@ -127,6 +138,19 @@ public sealed unsafe partial class TrayIcon : IDisposable
 
     [LibraryImport("user32.dll", EntryPoint = "LoadIconW")]
     private static partial nint LoadIcon(nint instance, nint name);
+
+    [LibraryImport("user32.dll", EntryPoint = "LoadImageW")]
+    private static partial nint LoadImage(nint instance, nint name, uint type, int width, int height, uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DestroyIcon(nint icon);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW")]
+    private static partial nint GetModuleHandle(nint name);
 
     [LibraryImport("user32.dll")]
     private static partial nint CreatePopupMenu();

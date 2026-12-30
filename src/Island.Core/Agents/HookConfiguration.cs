@@ -70,12 +70,14 @@ public static class HookConfiguration
         return root.ToJsonString(Format);
     }
 
-    public static string? Disconnect(string? json) =>
-        Parse(json) is { } root && Remove(root) ? root.ToJsonString(Format) : null;
+    /// <summary>With <paramref name="executable"/>, only the entries that start that copy of Island.</summary>
+    public static string? Disconnect(string? json, string? executable = null) =>
+        Parse(json) is { } root && Remove(root, executable) ? root.ToJsonString(Format) : null;
 
-    public static bool IsConnected(string? json) =>
+    public static bool IsConnected(string? json, string? executable = null) =>
         Parse(json)?["hooks"] is JsonObject hooks
-        && hooks.Any(e => (e.Value as JsonArray)?.Any(g => ((g as JsonObject)?["hooks"] as JsonArray)?.Any(IsOurs) == true) == true);
+        && hooks.Any(e => (e.Value as JsonArray)?.Any(
+            g => ((g as JsonObject)?["hooks"] as JsonArray)?.Any(h => IsOurs(h, executable)) == true) == true);
 
     private static JsonObject? Parse(string? json)
     {
@@ -91,7 +93,7 @@ public static class HookConfiguration
         }
     }
 
-    private static bool Remove(JsonObject root)
+    private static bool Remove(JsonObject root, string? executable = null)
     {
         if (root["hooks"] is null)
         {
@@ -118,7 +120,7 @@ public static class HookConfiguration
                     continue;
                 }
 
-                JsonNode?[] ours = [.. handlers.Where(IsOurs)];
+                JsonNode?[] ours = [.. handlers.Where(h => IsOurs(h, executable))];
                 foreach (JsonNode? handler in ours)
                 {
                     handlers.Remove(handler);
@@ -145,9 +147,10 @@ public static class HookConfiguration
         return true;
     }
 
-    private static bool IsOurs(JsonNode? handler) =>
+    private static bool IsOurs(JsonNode? handler, string? executable) =>
         handler is JsonObject o && o["command"] is JsonValue c && c.TryGetValue(out string? command)
         && Path.GetFileName(command.Replace('\\', '/')).Equals("island.exe", StringComparison.OrdinalIgnoreCase)
+        && (executable is null || command.Replace('\\', '/').Equals(executable.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
         && o["args"] is JsonArray args && args.Count == Arguments.Length
         && args.Select(a => a is JsonValue v && v.TryGetValue(out string? s) ? s : null).SequenceEqual(Arguments);
 }

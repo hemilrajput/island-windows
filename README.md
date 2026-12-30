@@ -1,10 +1,12 @@
 # Island for Windows
 
+<img src="assets/island.png" width="96" alt="Island's icon: a dark pill on the sea at dusk">
+
 **Project brief 0.1 · 30 December 2026 · Implementation specification**
 
 Island is a small panel on each Windows display. It shows which task needs attention while you work in another window. The first prototype should prove that panels stay on the correct screens when you change scaling, disconnect a monitor or switch between Extend and Duplicate.
 
-This folder contains the project documentation, design decisions, test data and build instructions. Implementation progress is recorded in [STATUS.md](STATUS.md). “Island” is a working name. The product design is independent of NotchPixel.
+This folder contains the project documentation, design decisions, test data and build instructions. Implementation progress is recorded in [STATUS.md](STATUS.md). [SETUP.md](SETUP.md) says how to build the setup file and install it. “Island” is a working name. The product design is independent of NotchPixel.
 
 ## The first experience
 
