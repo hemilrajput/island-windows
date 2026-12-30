@@ -46,6 +46,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Microphone and camera use | Memory only, while the sign is on. Island reads Windows' own usage records and the mute state. It never opens either device, records, or reads device names. App names are details. |
 | Quick controls | Read while the Controls page is open, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |
 | Battery, network and PC load | Memory only, while Home is on. Battery level, the kind of network and how busy the PC is. Network, program and device names are never kept. |
+| Lyrics | Off unless the user turns them on. The title, artist and rounded length of a song go to lrclib.net over https, and only while the Music page is open on a display that may name the song. No account, cookies, app name or redirects. As with any website, it sees the address of the PC and can link the songs to it. At most 30 answers stay in memory until Island exits. |
 | Music players | Off unless the user turns them on. Cookies and other data of the two websites, in Island's `player` folder until the user clears it. See below. |
 | Sound level | While a song plays and its wave can be seen, Windows' own loudness value for the output is read. No sound is recorded or kept. |
 | File shelf | Paths only, in memory, cleared on exit. Island never opens, copies, moves or deletes the files. Paths and names are details. |
@@ -88,7 +89,7 @@ An .ics link gives anyone who has it the whole calendar, so it is treated like a
 
 YouTube Music and Spotify run in Microsoft Edge WebView2, the engine that is part of Windows 11. It gets its own window, because websites are code from someone else.
 
-- Off by default. Only a click on the Music page opens a website. Only this feature and the calendar link use the network.
+- Off by default. Only a click on the Music page opens a website. Only this feature, lyrics and the calendar link use the network.
 - Island does not read, change or script the pages. It sees the address, whether there is sound, and what any player tells Windows: title, artist, artwork and position.
 - Pages cannot use the microphone, camera, location, notifications, clipboard or files, cannot download and cannot open other apps. Passwords and form entries are never saved. Developer tools are off.
 - The window opens `https` addresses only. Signing in can lead through other companies' pages, so any host is allowed and the top bar names it. Links that ask for a new window go to the user's browser, only after a click.

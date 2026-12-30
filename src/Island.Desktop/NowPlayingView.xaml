@@ -42,6 +42,17 @@
             </StackPanel>
         </Grid>
     </Border>
+    <!-- Always the same height, so nothing below moves from line to line. -->
+    <Grid x:Name="LyricsPart" Height="82" Margin="2,14,2,0" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="18" />
+            <RowDefinition />
+            <RowDefinition Height="18" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="LineBefore" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+        <TextBlock x:Name="LineNow" Grid.Row="1" FontSize="15" LineHeight="20" LineStackingStrategy="BlockLineHeight" FontWeight="SemiBold" MaxHeight="40" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="LineAfter" Grid.Row="2" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+    </Grid>
     <StackPanel x:Name="Players" Visibility="Collapsed">
         <StackPanel x:Name="Invitation" Margin="2,4,0,12">
             <TextBlock Text="Play music" FontSize="17" FontWeight="SemiBold" />

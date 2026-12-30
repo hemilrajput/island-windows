@@ -121,6 +121,7 @@ internal partial class SettingsWindow : Window
             Startup.IsChecked = settings.LaunchAtSignIn;
             NowPlaying.IsChecked = settings.NowPlaying;
             MusicPlayerBox.IsChecked = settings.MusicPlayer;
+            LyricsBox.IsChecked = settings.Lyrics;
             MicrophoneBox.IsChecked = settings.Microphone;
             SensorBox.IsChecked = settings.SensorUse;
             QuickControlsBox.IsChecked = settings.QuickControls;
@@ -363,6 +364,15 @@ internal partial class SettingsWindow : Window
         {
             bool enabled = NowPlaying.IsChecked == true;
             _service.Update(s => s with { NowPlaying = enabled });
+        }
+    }
+
+    private void OnLyrics(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = LyricsBox.IsChecked == true;
+            _service.Update(s => s with { Lyrics = enabled });
         }
     }
 

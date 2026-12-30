@@ -163,7 +163,7 @@ internal partial class IslandWindow : Window
         _content = IsStrip ? new CardContent() : feeds.Offers(reason);
         AllowDrop = feeds.Shelf.IsEnabled && !IsStrip;
         SetTasks(feeds.Tasks, feeds.Tasks.Snapshot, reason, offersPersonal);
-        SetMedia(feeds.Media, privacy, feeds.OffersPlayers(reason));
+        SetMedia(feeds.Media, privacy, feeds.OffersPlayers(reason), IsOpen(CardPage.Music) ? feeds.Lyrics : null);
         SetControls(feeds.Controls);
         ShowTabs();
         if (IsOpen(CardPage.Home))
@@ -401,9 +401,9 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private void SetMedia(MediaHub hub, PrivacyLevel privacy, bool players)
+    private void SetMedia(MediaHub hub, PrivacyLevel privacy, bool players, LyricsHub? lyrics)
     {
-        Media.Update(hub, privacy, players);
+        Media.Update(hub, privacy, players, lyrics);
         _cover = privacy == PrivacyLevel.Details ? hub.Artwork : null; // Its colours would reveal what is playing.
         ShowLook();
     }

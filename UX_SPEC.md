@@ -111,6 +111,15 @@ Off until turned on in Settings. The Music page has the artwork, a sound wave, t
 
 On a display that shows counts only, the page says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. The page goes away when the player closes, unless the players below are on.
 
+### Lyrics
+
+Off until turned on in Settings, and only on displays that may name the song.
+
+- Three lines under the song: the one before, the one being sung and the one after. The part keeps its height, so nothing below it moves. The current line wraps once, then ends in "…".
+- "♪" stands for a pause, and for the time before the first line.
+- Without lyrics for a song, or without a position to follow, nothing appears. There is no message, because the user did not ask for anything.
+- Lines change exactly when they are due. Nothing runs while the page is closed or the song is paused.
+
 ### Players
 
 Off until turned on in Settings. The Music page then has one button each for YouTube Music and Spotify, below the song or in its place when nothing plays. They are side by side at 420 DIPs or wider, and otherwise below each other.

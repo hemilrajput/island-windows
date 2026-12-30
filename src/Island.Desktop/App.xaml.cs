@@ -54,6 +54,7 @@ public partial class App : Application
     private PcHub? _pc;
     private CaptureHub? _capture;
     private RecordingHub? _recording;
+    private LyricsHub? _lyrics;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<Alert> _held = [];
@@ -108,11 +109,13 @@ public partial class App : Application
         _calendar = new CalendarHub(TimeProvider.System, Dispatcher, Protected("calendar.bin"));
         _wallpaper = new WallpaperHub();
         _pc = new PcHub(new PcSources(() => new PcWatcher(), () => new PcSampler()), Dispatcher);
+        _lyrics = new LyricsHub(TimeProvider.System);
         _recording = new RecordingHub(
             new WindowsRecorder(), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Island"),
             TimeProvider.System, Dispatcher);
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics));
+        _lyrics.Changed += _windows.Refresh;
         _recording.Changed += _windows.RefreshRecording;
         _recording.Finished += (surface, complete) => OnAlert(new NoticeAlert(
             complete ? "Recording saved" : "Recording not saved", complete, surface, TimeProvider.System.GetUtcNow()));
@@ -264,6 +267,7 @@ public partial class App : Application
         _demo?.Dispose();
 #endif
         _windowsMedia?.Dispose();
+        _lyrics?.Dispose();
         _microphone?.Dispose();
         _sensors?.Dispose();
         _pc?.Dispose();
@@ -311,6 +315,7 @@ public partial class App : Application
             ClearAlerts();
         }
 
+        _lyrics!.Apply(settings.Lyrics && settings.NowPlaying);
         _media!.OfferPlayers(settings.MusicPlayer);
         if (!settings.MusicPlayer)
         {

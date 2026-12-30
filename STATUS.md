@@ -53,7 +53,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-34 Timer, reminders and calendar | Implemented, with a page, a window for new reminders and a Settings section. No real calendar link has been tried, and the reminder window has not been opened in the running app. |
 | I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been checked on a real screen, by mouse or by shortcut. Recording is implemented with a sign on every island, tiles, a shortcut and a tray entry. No real display has been recorded yet. |
 | I-36 Widgets | Part built: the Home page and the resting island with clock, battery, network and PC load. Device batteries, world clock, weather, to-do, notes and desktop widgets are not built. |
-| I-38 Lyrics and web drawer | Part built: YouTube Music and Spotify in a window of Island's own. Lyrics and other sites are not built. |
+| I-38 Lyrics and web drawer | Part built: YouTube Music and Spotify in a window of Island's own, and synced lyrics. Other sites are not built. |
 | Others in M7-M11 | Not started. |
 
 M1, M2 and I-15 tickets stay unticked in the roadmap until their hardware checks are recorded.
@@ -157,6 +157,13 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - The real window with the real websites, off the screen and silent: first content after 1.1 s and 0.4 s, `http` and local files refused, the active window unchanged, stored data deleted 0.6 s after closing.
 - Real app, Release build of `f412cf0`, attached and black: the Music page and its YouTube Music button were pressed through assistive technology. The window opened centred under the island at 125% and showed the website, and its Close button hid it. The active window never changed, so taking the keyboard after a real click is unproven. The engine used 448 MB of private memory in 7 processes, Island itself 104 MB.
 - Not run: signing in to either service (Google can refuse sign-in inside other apps), audible sound, song changes over hours, media keys, a page that crashes, 150% scaling, Narrator, lock and mirroring with the window open.
+
+## Lyrics
+
+- The Music page shows the words from lrclib.net as they are sung. Settings: `lyrics`.
+- Tests use a made-up service: what the request contains and that it has no headers, no request from a closed page or a counts-only display, following, pausing and seeking, songs without lyrics, failures and trying again, hostile and oversized text. Pictures were reviewed at 460 and 280 DIPs.
+- The real service answered Island's own code with synced lines for one well-known song.
+- Not run: following real music by ear, a whole song, videos whose titles do not match a song, Narrator.
 
 ## Recording in the app
 

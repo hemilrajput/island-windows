@@ -285,6 +285,13 @@
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
                                 <StackPanel>
+                                    <CheckBox x:Name="LyricsBox" Content="Show synced lyrics" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnLyrics" Unchecked="OnLyrics" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="While the Music page is open, Island sends the song's title, artist and length to lrclib.net, a free lyrics website, and nothing else. Only displays set to Show project names show lyrics." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
                                     <CheckBox x:Name="MusicPlayerBox" Content="Play YouTube Music and Spotify in Island" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnMusicPlayer" Unchecked="OnMusicPlayer" />
                                     <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Opens their websites in a window under the island, without your browser. Music goes on after you close the window. You stay signed in on this PC until you clear it." />

@@ -13,7 +13,9 @@ namespace Island.Desktop;
 internal partial class NowPlayingView : UserControl
 {
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly Ticker _lines;
     private MediaHub? _hub;
+    private LyricSheet? _sheet;
     private bool _updating;
     private bool _dragging;
     private bool _wide, _details, _hasPosition;
@@ -21,6 +23,7 @@ internal partial class NowPlayingView : UserControl
     public NowPlayingView()
     {
         InitializeComponent();
+        _lines = new Ticker(LyricsPart, () => _hub?.Current is { Playing: true } song ? _sheet?.UntilNext(song.PositionAt(_hub.Now)) : null, ShowLine);
         foreach (PlayerSite site in PlayerSite.All)
         {
             var button = new GlyphButton
@@ -41,7 +44,7 @@ internal partial class NowPlayingView : UserControl
 
     internal bool IsTicking => _tick.IsEnabled;
 
-    public void Update(MediaHub hub, PrivacyLevel privacy, bool players = false)
+    public void Update(MediaHub hub, PrivacyLevel privacy, bool players = false, LyricsHub? lyrics = null)
     {
         _hub = hub;
         NowPlaying? media = hub.Current;
@@ -71,8 +74,31 @@ internal partial class NowPlayingView : UserControl
         Toggle.Content = media?.Playing == true ? "\uE769" : "\uE768";
         AutomationProperties.SetName(Toggle, media?.Playing == true ? "Pause" : "Play");
         Seek.IsEnabled = media?.CanSeek == true;
+        _sheet = _hasPosition ? lyrics?.For(media!) : null; // Without a position nobody knows which line it is.
+        LyricsPart.Visibility = Show(_sheet is not null);
         ShowPosition();
         RunTimer();
+        ShowLine();
+        _lines.Restart();
+    }
+
+    internal bool FollowsLines => _lines.IsRunning;
+
+    private void ShowLine()
+    {
+        if (_sheet is not { } sheet || _hub?.Current is not { } song)
+        {
+            LineBefore.Text = LineNow.Text = LineAfter.Text = string.Empty;
+            return;
+        }
+
+        int now = sheet.IndexAt(song.PositionAt(_hub.Now));
+        LineBefore.Text = Line(now - 1);
+        LineNow.Text = now < 0 ? "♪" : Line(now);
+        LineAfter.Text = Line(now + 1);
+
+        string Line(int index) => index < 0 || index >= sheet.Lines.Count ? string.Empty
+            : sheet.Lines[index].Text is { Length: > 0 } text ? text : "♪";
     }
 
     /// <summary>Whether the wave may follow the sound.</summary>

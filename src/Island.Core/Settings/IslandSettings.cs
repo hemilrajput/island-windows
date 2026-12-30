@@ -44,6 +44,9 @@ public sealed record IslandSettings
 
     public bool NowPlaying { get; init; }
 
+    /// <summary>Asks a website for the words of the song on the Music page.</summary>
+    public bool Lyrics { get; init; }
+
     /// <summary>The window with YouTube Music and Spotify.</summary>
     public bool MusicPlayer { get; init; }
 
