@@ -24,7 +24,7 @@ internal partial class HomeView : UserControl
     private readonly Ticker _clock, _digits;
     private IslandFeeds? _feeds;
     private IReadOnlyList<PlayerSite> _sites = [];
-    private bool _details, _narrow;
+    private bool _details;
 
     public HomeView()
     {
@@ -60,6 +60,7 @@ internal partial class HomeView : UserControl
 
         (_feeds, _details) = (feeds, reason == PrivacyReason.None);
         ShowClock();
+        TasksTile.Visibility = Show(IsWidget); // A card lists the tasks above.
         ShowTasks(feeds.Tasks.Snapshot);
         CardContent offers = feeds.Offers(reason);
         NextTile.Visibility = Show(feeds.Time.IsEnabled || (_details && feeds.Calendar.IsEnabled));
@@ -71,7 +72,7 @@ internal partial class HomeView : UserControl
         ShowShelf(offers.Shelf, feeds.Shelf.Shelf.Items.Count);
         ShowWeather();
         ShowSites(_details ? feeds.Sites?.Sites ?? [] : []);
-        PrivacyRow.Visibility = Show(!_details);
+        PrivacyRow.Visibility = Show(IsWidget && !_details);
         PrivacyButton.Content = reason == PrivacyReason.Unsaved ? "Set up" : "Settings";
         AutomationProperties.SetName(PrivacyButton, PrivacyText.Action(reason));
         PrivacyRow.ToolTip = PrivacyText.Message(reason);
@@ -102,19 +103,13 @@ internal partial class HomeView : UserControl
         _digits.Restart();
     }
 
-    private (Dial Dial, TextBlock Label, TextBlock Text)[] Numbers =>
-    [
-        (ProcessorDial, ProcessorLabel, ProcessorText), (MemoryDial, MemoryLabel, MemoryText),
-        (GraphicsDial, GraphicsLabel, GraphicsText), (LastDial, LastLabel, LastText),
-    ];
+    private (Dial Dial, TextBlock Text)[] Numbers =>
+        [(ProcessorDial, ProcessorText), (MemoryDial, MemoryText), (GraphicsDial, GraphicsText), (LastDial, LastText)];
 
     /// <summary>A narrow card has two tiles in a row.</summary>
     public void SetNarrow(bool narrow)
     {
-        _narrow = narrow;
-        ShowTimer();
         WeatherDays.Visibility = Show(!narrow);
-        ShowSites(_sites);
         DateText.Visibility = Show(!narrow);
         Tiles.Columns = narrow ? 2 : 4;
         Tiles.Tallest = narrow ? 78 : double.PositiveInfinity;
@@ -123,10 +118,9 @@ internal partial class HomeView : UserControl
             tile.IsLow = narrow;
         }
 
-        foreach ((Dial dial, TextBlock label, TextBlock text) in Numbers)
+        foreach ((Dial dial, TextBlock text) in Numbers)
         {
-            dial.Width = dial.Height = narrow ? 28 : 44; // Its symbol stands for the name where that has no room.
-            label.Visibility = Show(!narrow);
+            dial.Width = dial.Height = narrow ? 28 : 44; // Its symbol stands for the name.
             text.FontSize = narrow ? 12 : 14;
         }
     }
@@ -188,7 +182,7 @@ internal partial class HomeView : UserControl
         }
 
         NextTile.State = text;
-        NextTile.Label = when.Length > 0 ? when : "Next";
+        NextTile.Label = when;
         NextTile.IsOn = due;
         AutomationProperties.SetName(NextTile, $"Next: {text}{(when.Length > 0 ? $", {when}" : string.Empty)}. Show time");
 
@@ -204,8 +198,7 @@ internal partial class HomeView : UserControl
         }
 
         TimerTile.IsOn = time.IsTimerOver;
-        TimerTile.State = time.IsTimerOver ? "Time’s up" : time.Timer is { } timer ? timer.TextAt(time.Now) : "Focus";
-        TimerTile.Label = time.Timer is null && !time.IsTimerOver ? "25 min" : "Timer";
+        TimerTile.State = time.IsTimerOver ? "Time’s up" : time.Timer is { } timer ? timer.TextAt(time.Now) : "25 min";
         TimerTile.ToolTip = time.Timer is null ? "Start 25 minutes" : "Show timer";
         AutomationProperties.SetName(TimerTile, time.Timer is null ? "Start a focus timer of 25 minutes" : "Show timer");
     }
@@ -235,16 +228,16 @@ internal partial class HomeView : UserControl
         Set(GraphicsPart, GraphicsDial, GraphicsText, "GPU", load?.Graphics, "%");
         bool warm = load?.Celsius is not null;
         int? last = warm ? load!.Celsius : load?.Disk;
-        LastLabel.Text = warm ? "Temp" : "Disk";
         LastDial.Glyph = warm ? "\uE9CA" : "\uEDA2";
         LastDial.SetResourceReference(Dial.BrushProperty, last >= (warm ? 85 : 90) ? "Island.Waiting" : "Island.Good");
-        Set(LastPart, LastDial, LastText, LastLabel.Text, last, warm ? "°C" : "%");
+        Set(LastPart, LastDial, LastText, warm ? "Temperature" : "Disk", last, warm ? "°C" : "%");
 
         static void Set(Border part, Dial dial, TextBlock text, string name, int? value, string unit)
         {
             part.ToolTip = name;
             dial.Value = value ?? double.NaN;
             text.Text = value is null ? "–" : $"{value}{unit}";
+            AutomationProperties.SetName(text, $"{name} {text.Text}");
         }
     }
 
@@ -289,27 +282,18 @@ internal partial class HomeView : UserControl
     private void ShowSites(IReadOnlyList<PlayerSite> sites)
     {
         SitesRow.Visibility = Show(sites.Count > 0);
-        if (sites.SequenceEqual(_sites) && SitesRow.Children.Count == sites.Count && Equals(SitesRow.Tag, _narrow))
+        if (sites.SequenceEqual(_sites) && SitesRow.Children.Count == sites.Count)
         {
             return; // Buttons that stay keep the keyboard's place.
         }
 
-        (_sites, SitesRow.Tag) = (sites, _narrow);
+        _sites = sites;
         SitesRow.Children.Clear();
         foreach (PlayerSite site in sites)
         {
             var mark = new TextBlock { Text = site.Short[..1].ToUpperInvariant(), FontSize = 16, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
             mark.SetResourceReference(ForegroundProperty, "Island.Active");
-            var face = new StackPanel();
-            face.Children.Add(mark);
-            if (!_narrow)
-            {
-                var name = new TextBlock { Text = site.Short, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-                name.SetResourceReference(ForegroundProperty, "Island.Secondary");
-                face.Children.Add(name);
-            }
-
-            var button = new Button { Content = face, Height = _narrow ? 38 : 48, MinHeight = 38, Padding = new Thickness(4, 0, 4, 1), Margin = new Thickness(3, 0, 3, 0), ToolTip = site.Name };
+            var button = new Button { Content = mark, Height = 38, MinHeight = 38, Padding = new Thickness(4, 0, 4, 1), Margin = new Thickness(3, 0, 3, 0), ToolTip = site.Name };
             button.SetResourceReference(StyleProperty, "Island.RowButton");
             AutomationProperties.SetName(button, $"Open {site.Name}");
             button.Click += (_, _) => SiteRequested?.Invoke(site);
@@ -322,12 +306,11 @@ internal partial class HomeView : UserControl
         DropZone.Visibility = Show(offered && !IsWidget);
         DropZone.Glyph = count > 0 ? "\uE8F1" : "\uE72D";
         DropZone.State = count == 0 ? "Drop files" : count == 1 ? "1 item" : $"{count} items";
-        DropZone.Label = "Shelf";
         DropZone.ToolTip = count > 0 ? "Drop more, or open it" : "They wait on the shelf";
         AutomationProperties.SetName(DropZone, count > 0 ? $"{DropZone.State} on the shelf. Show shelf" : "Drop files here. Show shelf");
     }
 
-    private void OnTasks(object sender, RoutedEventArgs e) => PageRequested?.Invoke(CardPage.Tasks);
+    private void OnTasks(object sender, RoutedEventArgs e) => PageRequested?.Invoke(CardPage.Main);
 
     private void OnTime(object sender, RoutedEventArgs e) => PageRequested?.Invoke(CardPage.Time);
 

@@ -27,13 +27,11 @@ public class PlayerTests
         List<(Surface On, PlayerKind? Kind)> asked = [];
         desk.Windows.PlayerRequested += (surface, site) => asked.Add((surface, site.Kind));
         desk.Expand(true);
-        Assert.False(desk.Open.MusicButton.IsVisible);
+        Assert.False(desk.Open.Media.IsVisible);
 
         desk.Media.OfferPlayers(true);
-        Assert.Equal((CardPage.Tasks, CardPage.Tasks), (desk.Details.Page, desk.Counts.Page)); // Only a way to start a song.
         foreach ((IslandWindow window, IslandHost host) in new[] { (desk.Open, desk.Details), (desk.Closed, desk.Counts) })
         {
-            Click(window.MusicButton);
             Settle(desk);
             Fits(host);
             Assert.False(window.Media.Block.IsVisible);
@@ -51,13 +49,13 @@ public class PlayerTests
         Settle(desk);
         Fits(desk.Details);
         Fits(desk.Counts);
-        Assert.True(desk.Open.Media.Block.IsVisible && desk.Open.Media.Players.IsVisible);
+        Assert.True(desk.Open.Media.Block.IsVisible && desk.Open.Media.SongPlayers.IsVisible && desk.Closed.Media.SongPlayers.IsVisible);
         Assert.False(desk.Open.Media.Invitation.IsVisible);
 
         desk.Media.OfferPlayers(false);
-        Assert.False(desk.Open.Media.Players.IsVisible);
+        Assert.False(desk.Open.Media.SongPlayers.IsVisible);
         desk.Media.Publish(null, null);
-        Assert.NotEqual(CardPage.Music, desk.Details.Page);
+        Assert.False(desk.Open.Media.IsVisible);
     });
 
     [Theory]
@@ -200,7 +198,7 @@ public class PlayerTests
 
         desk.Windows.Refresh();
         Assert.Same(buttons[0], desk.Open.Home.SitesRow.Children[0]); // Keeps the keyboard's place.
-        Click(desk.Open.TasksButton);
+        desk.Expand(false);
         Assert.Empty(desk.Open.Home.SitesRow.Children);
     });
 

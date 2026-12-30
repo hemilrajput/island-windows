@@ -31,11 +31,11 @@ public class TimelineTests
 
         Button toggle = Find(window.Tasks).OfType<Button>().Single(b => Equals(b.Tag, "Timeline"));
         Click(toggle);
-        Assert.Equal([("Worked", "2 min"), ("Review in Claude Code", "5 min")], row.Steps.Select(s => (s.Text, s.Length)));
+        Assert.Equal([("Worked", "2 min"), ("Needs your answer", "5 min")], row.Steps.Select(s => (s.Text, s.Length)));
         Go(TaskState.Running, 3);
         Go(TaskState.Finished, 0);
         Assert.Equal(
-            [("Worked", "2 min"), ("Waited for you", "5 min"), ("Worked", "3 min"), ("Response ready", "")],
+            [("Worked", "2 min"), ("Waited for you", "5 min"), ("Worked", "3 min"), ("Done", "")],
             row.Steps.Select(s => (s.Text, s.Length)));
         window.UpdateLayout();
         Assert.Equal(4, row.Spans.Count);
@@ -59,13 +59,16 @@ public class TimelineTests
     });
 
     [Fact]
-    public void Card_says_how_long_and_has_no_timeline_button() => Run(() =>
+    public void Card_opens_the_timeline_on_a_narrow_display() => Run(() =>
     {
         using var desk = new Desk(296, styled: true, IslandShape.Attached);
         CardPageTests.Report(desk.Tasks, "web", TaskState.Waiting);
         desk.Expand(true);
         TaskRow row = desk.Open.Tasks.List.Items.Cast<TaskRow>().Single();
-        Assert.Equal(Visibility.Collapsed, row.TimelineVisibility);
+        Fits(desk.Details);
+        Click(Find(desk.Open.Tasks).OfType<Button>().Single(b => Equals(b.Tag, "Timeline")));
+        Assert.NotEmpty(row.Steps);
+        Settle(desk);
         Fits(desk.Details);
     });
 

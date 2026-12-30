@@ -34,7 +34,7 @@ public sealed class AlertCoordinator(
     public TimeSpan? NextDeadline => _active switch
     {
         null => null,
-        { Shown: { } shown } => Remaining(shown, BannerDuration),
+        { Shown: { } shown } => Remaining(shown, _active.Alert.Content.Duration),
         _ => Remaining(_active.Alert.Received, Freshness - _active.Alert.Age),
     };
 

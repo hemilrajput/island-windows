@@ -33,11 +33,10 @@ internal sealed class IslandHost : IDisposable
     private IslandView _view;
     private Alert? _alert;
     private bool _redacted;
-    private bool _personalAvailable;
     private bool _requestedVisible;
     private bool _motion;
     private bool _hasRoom;
-    private CardPage _page = CardPage.Tasks;
+    private CardPage _page = CardPage.Main;
     private (bool Playing, PrivacyLevel Privacy) _song;
     private int _cardHeight; // In DIPs. Only grows while a page is open, so it never shrinks away from the pointer.
     private int _controlsHeight; // From last time, because some controls answer late.
@@ -76,10 +75,9 @@ internal sealed class IslandHost : IDisposable
         _window.Time.Grown += Grow;
         _window.Notes.Grown += Grow;
         _window.Notes.WriteRequested += OnWrite;
-        _window.Tasks.SettingsRequested += OnSettings;
-        _window.Tasks.PersonalRequested += OnPersonal;
-        _window.Tasks.TestRequested += OnTest;
-        _window.Tasks.IntegrationsRequested += OnIntegrations;
+        _window.PrivacyRequested += OnPrivacy;
+        _window.SourceRequested += OnSource;
+        _window.Tasks.Grown += Grow;
         try
         {
             OverlayWindow.MakePassive(Handle);
@@ -103,7 +101,8 @@ internal sealed class IslandHost : IDisposable
     /// <summary>Someone wants to record this display, or to stop the recording of any.</summary>
     public event Action<Surface>? RecordingRequested;
 
-    public event Action<IslandHost>? PersonalRequested;
+    /// <summary>Someone wants to see project names on this display.</summary>
+    public event Action<IslandHost>? PrivacyRequested;
 
     /// <summary>Someone wants to write a reminder, which needs a window that can take the keyboard.</summary>
     public event Action<Surface>? ReminderRequested;
@@ -115,10 +114,6 @@ internal sealed class IslandHost : IDisposable
     public event Action<Surface, PlayerSite>? PlayerRequested;
 
     public event Action? SongNamesRequested;
-
-    public event Action? TestRequested;
-
-    public event Action? IntegrationsRequested;
 
     public event Action<IslandHost>? CollapseRequested;
 
@@ -153,13 +148,11 @@ internal sealed class IslandHost : IDisposable
 
     private PrivacyLevel Privacy => Reason == PrivacyReason.None ? PrivacyLevel.Details : PrivacyLevel.Generic;
 
-    private bool OffersPersonal => _personalAvailable && !_redacted && Reason != PrivacyReason.None;
-
     internal CardPage Page => _page;
 
     /// <summary>
-    /// Redraws everything the feeds decide. The card grows when the open page needs it, and shows the tasks when what
-    /// the page showed is gone.
+    /// Redraws everything the feeds decide. The card grows when the open page needs it, and shows the main page when what
+    /// another page showed is gone.
     /// </summary>
     public void Refresh()
     {
@@ -167,9 +160,9 @@ internal sealed class IslandHost : IDisposable
         {
             bool busy = _window.IsBusy;
             (bool, PrivacyLevel) song = (_feeds.Media.Current is not null, _feeds.SongPrivacy(Reason));
-            if (_page == CardPage.Music && _song != song)
+            if (_page == CardPage.Main && _song != song)
             {
-                _cardHeight = 0; // A different page in all but name, so it takes the height it needs.
+                _cardHeight = 0; // The largest part of the page came or went, so it takes the height it needs.
             }
 
             _song = song;
@@ -194,7 +187,7 @@ internal sealed class IslandHost : IDisposable
             _window.SetControls(_feeds.Controls); // Often while a slider moves.
             Grow();
         }
-        else if (_page == CardPage.Music && _feeds.Controls.IsEnabled && _window.Offers(CardPage.Controls))
+        else if (_page == CardPage.Main && _feeds.Controls.IsEnabled && _window.Offers(CardPage.Controls))
         {
             _window.Media.ShowVolume(); // The same.
         }
@@ -217,7 +210,7 @@ internal sealed class IslandHost : IDisposable
         Refresh();
     }
 
-    private void Fill() => _window.Update(_feeds, Reason, OffersPersonal);
+    private void Fill() => _window.Update(_feeds, Reason);
 
     /// <summary>Makes room for new content. It joins a motion that someone started, and is not animated by itself.</summary>
     private void Grow()
@@ -260,7 +253,7 @@ internal sealed class IslandHost : IDisposable
         }
     }
 
-    /// <summary>Falls back to the tasks when what is behind the open page is gone, or may not be shown here any more.</summary>
+    /// <summary>Falls back to the main page when what is behind the open page is gone, or may not be shown here any more.</summary>
     private bool KeepPage()
     {
         CardPage page = CardPages.Keep(_page, _feeds.Offers(Reason));
@@ -288,22 +281,10 @@ internal sealed class IslandHost : IDisposable
 
         _page = page;
         _cardHeight = page == CardPage.Controls ? _controlsHeight : 0;
-        _window.ShowPage(page);
+        _window.ShowPage(page, tasksFirst: _feeds.Tasks.Snapshot.Status.Waiting > 0);
         Fill();
         Measure();
     }
-
-    /// <summary>Whether another display may show the details withheld here.</summary>
-    public void SetPersonalAvailable(bool available)
-    {
-        if (_personalAvailable != available)
-        {
-            _personalAvailable = available;
-            Refresh();
-        }
-    }
-
-    public void Explain(string text) => _window.Tasks.Explain(text);
 
     /// <summary>Withholds details while a display change is unconfirmed.</summary>
     public void SetRedacted(bool redacted)
@@ -321,7 +302,7 @@ internal sealed class IslandHost : IDisposable
     public void ShowAlert(Alert alert, bool inline, Action rendered)
     {
         _alert = alert;
-        _window.SetAlert(alert, Privacy, inline);
+        _window.SetAlert(alert, Reason, inline, CanOpen(alert));
         // Strip notices replace only the counters. Keep the Tasks button and native region fixed.
         if (inline && !_window.IsStrip)
         {
@@ -342,10 +323,12 @@ internal sealed class IslandHost : IDisposable
         });
     }
 
+    private bool CanOpen(Alert alert) => alert is TaskAlert task && _feeds.Tasks.CanOpen(task.Transition.Task.Key);
+
     public void HideAlert()
     {
         _alert = null;
-        _window.SetAlert(null, Privacy, false);
+        _window.SetAlert(null, Reason, false);
         if (_view == IslandView.Banner)
         {
             SetView(IslandView.Compact);
@@ -416,22 +399,19 @@ internal sealed class IslandHost : IDisposable
         _window.Time.Grown -= Grow;
         _window.Notes.Grown -= Grow;
         _window.Notes.WriteRequested -= OnWrite;
-        _window.Tasks.SettingsRequested -= OnSettings;
-        _window.Tasks.PersonalRequested -= OnPersonal;
-        _window.Tasks.TestRequested -= OnTest;
-        _window.Tasks.IntegrationsRequested -= OnIntegrations;
+        _window.PrivacyRequested -= OnPrivacy;
+        _window.SourceRequested -= OnSource;
+        _window.Tasks.Grown -= Grow;
         ExpandRequested = null;
         SettingsRequested = null;
         BoardRequested = null;
         CaptureRequested = null;
         RecordingRequested = null;
-        PersonalRequested = null;
+        PrivacyRequested = null;
         ReminderRequested = null;
         NotesRequested = null;
         PlayerRequested = null;
         SongNamesRequested = null;
-        TestRequested = null;
-        IntegrationsRequested = null;
         CollapseRequested = null;
         _source.RemoveHook(OnMessage);
         _window.Home.Clear(); // Stops measuring the PC.
@@ -444,7 +424,7 @@ internal sealed class IslandHost : IDisposable
         if (_window.IsStrip != strip)
         {
             _hover.Stop();
-            _window.SetAlert(null, PrivacyLevel.Generic, false);
+            _window.SetAlert(null, PrivacyReason.Unverified, false);
             _window.SetStrip(strip);
             _view = !strip && _alert is not null ? IslandView.Banner : IslandView.Compact;
             _window.SetView(_view);
@@ -463,7 +443,7 @@ internal sealed class IslandHost : IDisposable
         Refresh();
         if (_alert is not null)
         {
-            _window.SetAlert(_alert, Privacy, _view == IslandView.Expanded);
+            _window.SetAlert(_alert, Reason, _view == IslandView.Expanded, CanOpen(_alert));
             Grow();
         }
     }
@@ -476,7 +456,7 @@ internal sealed class IslandHost : IDisposable
         _window.SetView(view);
         if (view != IslandView.Expanded)
         {
-            ShowPage(CardPage.Tasks);
+            ShowPage(CardPage.Main);
         }
         else if (changed)
         {
@@ -716,11 +696,16 @@ internal sealed class IslandHost : IDisposable
 
     private void OnSettings() => SettingsRequested?.Invoke(this);
 
-    private void OnTest() => TestRequested?.Invoke();
+    private void OnPrivacy() => PrivacyRequested?.Invoke(this);
 
-    private void OnIntegrations() => IntegrationsRequested?.Invoke();
-
-    private void OnPersonal() => PersonalRequested?.Invoke(this);
+    /// <summary>A click asked for it, so the window it is about may come to the front.</summary>
+    private void OnSource()
+    {
+        if (_alert is TaskAlert task)
+        {
+            _feeds.Tasks.Open(task.Transition.Task.Key);
+        }
+    }
 
     private void OnCard(bool open)
     {

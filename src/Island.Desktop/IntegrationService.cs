@@ -22,14 +22,14 @@ internal sealed class IntegrationService(TaskHub hub, Dispatcher dispatcher, str
     public bool HasProblem { get; private set; }
 
     /// <summary>
-    /// Plain evidence of a working connection. Hook files are not inspected: Claude Code may use a
-    /// settings folder that Island cannot know about.
+    /// Plain evidence of a working connection, whatever the settings files say: Claude Code may use a folder that Island
+    /// cannot know about.
     /// </summary>
     public string ClaudeStatus =>
         !_enabled.ClaudeCode ? "Claude Code: off."
         : _agents is null ? "Claude Code: not available, because the local receiver did not start."
         : _lastClaude is { } time ? $"Claude Code: on. Last status received at {time.ToLocalTime():t}."
-        : "Claude Code: on, but nothing received yet. Run island claude to check its hooks.";
+        : "Claude Code: on, but nothing received yet. Start a new session.";
 
     public string BuildStatus =>
         !_enabled.BuildCli ? "Build and test results: off."

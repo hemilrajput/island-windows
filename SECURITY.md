@@ -30,7 +30,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 
 ## Screen privacy
 
-- New and ambiguous surfaces display counts only. A per-screen switch to details requires positive user action. Clone groups stay generic. Presentation mode hides every overlay.
+- New surfaces hide project names. They show which tool works, waits or is done, because Island never learns what a coding session is about, and a build or test without its project says only that. Ambiguous and mirrored surfaces display counts only. A per-screen switch to details requires positive user action: Settings, or one click on the lock of that display, which also saves it. Clone groups stay generic. Presentation mode hides every overlay.
 - Apply privacy before constructing view text. Remove sensitive strings from automation names, tooltips, cached visual snapshots, animation buffers and tray previews. Rebuild a redacted presentation when privacy tightens.
 - Normal task and settings windows need their own protection. Collapse or redact the task window if it moves to a generic screen or spans any protected region. Avoid showing project aliases on the settings page.
 - Windows capture-exclusion APIs can be evaluated as defence in depth. They depend on the capture path. They cannot prevent someone from photographing a screen or guarantee every conferencing client behaves identically.
@@ -45,9 +45,9 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Tasks, their timelines, sender associations and dedupe records | Memory only, with the caps in [INTEGRATIONS.md](INTEGRATIONS.md). Clear on exit. |
 | Song title, artist and artwork | Memory only, while now playing is on. Never logged or sent anywhere. Treated as untrusted text, and artwork over 8 MiB is ignored. |
 | Microphone and camera use | Memory only, while the sign is on. Island reads Windows' own usage records and the mute state. It never opens either device, records, or reads device names. App names are details. |
-| Quick controls | Read while the Controls page is open, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |
+| Quick controls | Read while the Controls page is open or the volume is on the card, and changed only by a click or drag there. Island never reads network names, Bluetooth device names or sound device names. |
 | Battery, network and PC load | Memory only, while Home or the game strip is on. Battery level, the kind of network, how busy the PC is and how many bytes its network adapters moved. Network, program and device names, addresses and destinations are never kept. |
-| Lyrics | Off unless the user turns them on. The title, artist and rounded length of a song go to lrclib.net over https, and only while the Music page is open on a display that may name the song. No account, cookies, app name or redirects. As with any website, it sees the address of the PC and can link the songs to it. At most 30 answers stay in memory until Island exits. |
+| Lyrics | Off unless the user turns them on. The title, artist and rounded length of a song go to lrclib.net over https, and only while the card is open on a display that may name the song. No account, cookies, app name or redirects. As with any website, it sees the address of the PC and can link the songs to it. At most 30 answers stay in memory until Island exits. |
 | Music players | Off unless the user turns them on. Cookies and other data of the two websites, in Island's `player` folder until the user clears it. See below. |
 | Sound level | While a song plays and its wave can be seen, Windows' own loudness value for the output is read. No sound is recorded or kept. |
 | File shelf | Paths only, in memory, cleared on exit. Island never opens, copies, moves or deletes the files. Paths and names are details. |
@@ -92,7 +92,7 @@ An .ics link gives anyone who has it the whole calendar, so it is treated like a
 
 YouTube Music and Spotify run in Microsoft Edge WebView2, the engine that is part of Windows 11. It gets its own window, because websites are code from someone else.
 
-- Off by default. Only a click on the Music page or on an own website on Home opens one. Only this feature, lyrics, weather and the calendar link use the network.
+- Off by default. Only a click on a player or on an own website on the card opens one. Only this feature, lyrics, weather and the calendar link use the network.
 - Island itself does not read, change or script the pages. The ad blocker below does, for users who switch it on. Island sees the address, whether there is sound, and what any player tells Windows: title, artist, artwork and position.
 - Pages cannot use the microphone, camera, location, notifications, clipboard or files, cannot download and cannot open other apps. Passwords and form entries are never saved. Developer tools are off.
 - The window opens `https` addresses only. Signing in can lead through other companies' pages, so any host is allowed and the top bar names it. Links that ask for a new window go to the user's browser, only after a click.

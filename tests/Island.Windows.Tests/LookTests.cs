@@ -98,7 +98,7 @@ public sealed class LookTests : IDisposable
         PixelRect work = Screen().Work;
         Assert.All(new[] { small, card }, r => Assert.Equal(left ? work.Left : work.Right, left ? r.Left : r.Right));
         Assert.True(card.Width > small.Width);
-        Assert.True(card.Top <= small.Top && card.Bottom > small.Bottom);
+        Assert.True(card.Top <= small.Top && card.Bottom >= small.Bottom);
         Assert.Equal(left ? new CornerRadius(0, 10, 10, 0) : new CornerRadius(10, 0, 0, 10), window.Shape.CornerRadius);
     });
 

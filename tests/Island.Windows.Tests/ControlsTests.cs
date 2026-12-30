@@ -88,7 +88,7 @@ public class ControlsTests
 
         Click(window.ControlsButton);
         WaitFor(() => pc.Open == 4);
-        Click(window.MusicButton);
+        Click(window.MainButton);
         WaitFor(() => pc.Open == 1);
         host.TrySetExpanded(false);
         WaitFor(() => pc.Open == 0);

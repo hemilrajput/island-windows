@@ -54,6 +54,30 @@ public static class SettingsEditor
     public static IslandSettings ForgetProfile(IslandSettings settings, ProfileId id) =>
         settings with { Profiles = [.. settings.Profiles.Where(p => p.Id != id)] };
 
+    /// <summary>
+    /// Shows project names on one display, after someone asked for it there. One that is new is saved at the same time.
+    /// Null where that is not theirs to decide with one click: a mirrored display, or one Windows cannot tell apart.
+    /// </summary>
+    public static IslandSettings? ShowNames(IslandSettings settings, Surface screen, ProfileId id, string label)
+    {
+        IslandSettings saved = settings;
+        ProfileId? profile = screen.Profile;
+        switch (DisplayPolicy.Resolve(screen, settings).Reason)
+        {
+            case PrivacyReason.CountsOnly:
+                break;
+            case PrivacyReason.Unsaved when screen.Identity is { } identity:
+                saved = AddProfile(settings, identity, id, label);
+                profile = ReferenceEquals(saved, settings) ? null : id;
+                break;
+            default:
+                return null;
+        }
+
+        return profile is { } known
+            ? UpdateProfile(saved, known, p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } }) : null;
+    }
+
     /// <summary>Clears geometry only. Privacy, fullscreen and enabled choices survive.</summary>
     public static IslandSettings ResetLayout(IslandSettings settings) => settings with
     {

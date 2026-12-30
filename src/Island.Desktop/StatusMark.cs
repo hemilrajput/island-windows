@@ -13,7 +13,7 @@ internal enum Tone { Neutral, Active, Waiting, Failure }
 /// </summary>
 internal sealed class StatusMark : Control
 {
-    public const string Attention = "\uE7BA";
+    public const string Attention = "\uE7BA", Claude = "\uE99A";
 
     public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(
         nameof(Glyph), typeof(string), typeof(StatusMark), new PropertyMetadata(string.Empty));
@@ -47,6 +47,15 @@ internal sealed class StatusMark : Control
         { State: TaskState.Running } => ("\uE895", Tone.Active),
         { State: TaskState.Cancelled } => ("\uE738", Tone.Neutral),
         _ => ("\uE73E", Tone.Active),
+    };
+
+    /// <summary>Stands for the tool or the kind of work, in place of a name.</summary>
+    public static string ToolOf(TaskItem task) => task switch
+    {
+        { Key.Source: TaskSource.ClaudeCode } => Claude,
+        { Key.Source: TaskSource.Codex } => "\uE943",
+        { Activity: TaskActivity.Test } => "\uE9D5",
+        _ => "\uEC7A",
     };
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);

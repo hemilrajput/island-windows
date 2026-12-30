@@ -28,13 +28,8 @@ internal partial class NowPlayingView : UserControl
         _lines = new Ticker(LyricsPart, () => _hub?.Current is { Playing: true } song ? _sheet?.UntilNext(song.PositionAt(_hub.Now)) : null, ShowLine);
         foreach (PlayerSite site in PlayerSite.All)
         {
-            var button = new GlyphButton
-            {
-                Label = site.Name, Content = $"Open {site.Name}", Margin = new Thickness(4, 0, 4, 8),
-            };
-            button.SetResourceReference(StyleProperty, "Island.InfoTile");
-            button.Click += (_, _) => PlayerRequested?.Invoke(site);
-            PlayerButtons.Children.Add(button);
+            PlayerButtons.Children.Add(ButtonFor(site, 36, new Thickness(8, 0, 0, 0)));
+            SongPlayers.Children.Add(ButtonFor(site, 26, new Thickness(0, 0, 8, 0)));
         }
 
         _tick.Tick += (_, _) => ShowPosition();
@@ -50,6 +45,21 @@ internal partial class NowPlayingView : UserControl
         };
     }
 
+    /// <summary>Our own symbols, not the marks of the companies. Each has its shape and its colour, and its name as a tooltip.</summary>
+    private GlyphButton ButtonFor(PlayerSite site, double size, Thickness margin)
+    {
+        (string glyph, Color color) = site.Kind == PlayerKind.Spotify ? ("\uE93E", Color.FromRgb(0x15, 0x80, 0x3D)) : ("\uF5B0", Color.FromRgb(0xD3, 0x2F, 0x2F));
+        var button = new GlyphButton
+        {
+            Glyph = glyph, Content = $"Open {site.Name}", ToolTip = $"Open {site.Name}", Background = Theme.Frozen(color), Margin = margin,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        button.SetResourceReference(StyleProperty, "Island.PlayerButton");
+        (button.Width, button.Height) = (size, size);
+        button.Click += (_, _) => PlayerRequested?.Invoke(site);
+        return button;
+    }
+
     public event Action<PlayerSite>? PlayerRequested;
 
     /// <summary>Someone wants to see songs on displays that hide names.</summary>
@@ -63,10 +73,9 @@ internal partial class NowPlayingView : UserControl
     {
         (_hub, _controls) = (hub, controls);
         NowPlaying? media = hub.Current;
-        Block.Visibility = Show(media is not null || !players);
-        Players.Visibility = Show(players);
-        Players.Margin = new Thickness(0, media is null ? 0 : 14, 0, 0);
-        Invitation.Visibility = Show(media is null);
+        Block.Visibility = Show(media is not null);
+        Invitation.Visibility = Show(media is null && players);
+        SongPlayers.Visibility = Show(players);
         bool details = _details = media is not null && privacy == PrivacyLevel.Details;
         TitleText.Text = details ? media!.Title : string.Empty; // Arrange fills in the rest.
         ArtistText.Text = details ? media!.Artist : string.Empty;
@@ -136,14 +145,6 @@ internal partial class NowPlayingView : UserControl
     private void Arrange()
     {
         bool details = _details, stacked = details && !_wide;
-        // Side by side, a narrow card has room for the names or the symbols. Below a song the height counts.
-        bool bare = !_wide && Invitation.Visibility != Visibility.Visible;
-        PlayerButtons.Columns = _wide || bare ? 2 : 1;
-        foreach (GlyphButton player in PlayerButtons.Children)
-        {
-            player.Glyph = bare ? string.Empty : "\uE8D6";
-        }
-
         if (!details)
         {
             TitleText.Text = _wide ? "Media playing" : "Music";
@@ -152,6 +153,8 @@ internal partial class NowPlayingView : UserControl
         Neutral.Visibility = Show(!details && _wide);
         Cover.Width = Cover.Height = stacked ? 72 : 92;
         Wave.Visibility = Show(details && _wide);
+        Extras.Visibility = Show(Wave.Visibility == Visibility.Visible || SongPlayers.Visibility == Visibility.Visible);
+        Extras.Margin = new Thickness(0, details ? 8 : 3, 0, 0);
         TitleText.FontSize = !details ? 16 : stacked ? 17 : 19;
         Grid.SetColumnSpan(Words, stacked ? 2 : 1);
         Grid.SetRow(Transport, stacked ? 1 : 0);

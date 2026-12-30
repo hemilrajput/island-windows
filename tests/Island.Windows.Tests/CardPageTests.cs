@@ -33,50 +33,84 @@ namespace Island.Windows.Tests;
 public class CardPageTests
 {
     [Fact]
-    public void Card_opens_on_music_unless_a_task_waits_and_leaves_with_the_song() => Run(() =>
+    public void One_page_has_the_song_what_is_going_on_and_the_overview() => Run(() =>
     {
-        using var desk = new Desk();
-        desk.Play(null);
+        using var desk = new Desk(styled: true);
         desk.Expand(true);
-        Assert.Equal(CardPage.Music, desk.Details.Page);
-        Assert.True(desk.Open.Media.IsVisible);
-
-        desk.Media.Publish(null, null);
-        Assert.Equal(CardPage.Tasks, desk.Details.Page); // The song ended while its page was open.
-        Assert.True(desk.Open.Tasks.IsVisible);
-        Assert.False(desk.Open.MusicButton.IsVisible);
         Fits(desk.Details);
+        Assert.Equal("Nothing is going on", desk.Open.Tasks.ToolNote.Text); // Never an empty card.
+
+        desk.Pc.Apply(true);
+        desk.Play(null);
+        desk.Report("one");
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.Equal((CardPage.Main, 1), (desk.Details.Page, desk.Open.Tasks.RowCount));
+        Assert.True(Top(desk.Open.Media) < Top(desk.Open.Tasks) && Top(desk.Open.Tasks) < Top(desk.Open.Home));
+        Report(desk.Tasks, "two", TaskState.Waiting);
+        Assert.True(Top(desk.Open.Media) < Top(desk.Open.Tasks)); // Nothing changes places under the pointer.
 
         desk.Expand(false);
-        desk.Play(null);
-        desk.Tasks.SendTest(null);
+        Assert.Equal(0, desk.Open.Tasks.RowCount);
         desk.Expand(true);
-        Assert.Equal(CardPage.Music, desk.Details.Page); // A result can wait.
-        desk.Expand(false);
-        Report(desk.Tasks, "one", TaskState.Waiting);
-        desk.Expand(true);
-        Assert.Equal(CardPage.Tasks, desk.Details.Page);
-        Assert.True(desk.Open.MusicButton.IsVisible);
+        Assert.True(Top(desk.Open.Tasks) < Top(desk.Open.Media)); // The question comes first now.
+        desk.Media.Publish(null, null);
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.False(desk.Open.Media.IsVisible);
+
+        double Top(FrameworkElement part)
+        {
+            desk.Open.UpdateLayout();
+            return part.TranslatePoint(default, desk.Open).Y;
+        }
     });
 
     [Fact]
-    public void Tabs_say_what_is_open_and_what_they_do() => Run(() =>
+    public void Longer_lists_and_timelines_open_inside_the_card() => Run(() =>
+    {
+        using var desk = new Desk(styled: true);
+        desk.Expand(true);
+        foreach (string project in (string[])["one", "two", "three", "four", "five"])
+        {
+            desk.Report(project);
+        }
+
+        Settle(desk);
+        Fits(desk.Details);
+        Button more = desk.Open.Tasks.MoreButton;
+        Assert.Equal((3, "Show 2 more"), (desk.Open.Tasks.RowCount, more.Content));
+        Click(more);
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.Equal((5, "Show fewer"), (desk.Open.Tasks.RowCount, more.Content));
+        double before = desk.Open.Destination.Height;
+        Click(Find(desk.Open.Tasks).OfType<Button>().First(b => Equals(b.Tag, "Timeline")));
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.True(desk.Open.Destination.Height > before);
+
+        desk.Expand(false);
+        desk.Expand(true);
+        Assert.Equal(3, desk.Open.Tasks.RowCount); // Short again the next time.
+    });
+
+    [Fact]
+    public void Tabs_are_symbols_that_say_what_they_do() => Run(() =>
     {
         using var desk = new Desk();
         desk.Expand(true);
-        Assert.False(desk.Open.Tabs.IsVisible); // Nowhere else to go, so a plain heading.
-        Assert.True(desk.Open.Heading.IsVisible);
+        Assert.False(desk.Open.Tabs.IsVisible); // Nowhere else to go.
 
-        desk.Play(null);
         desk.Controls.Apply(true);
         Assert.True(desk.Open.Tabs.IsVisible);
-        Assert.False(desk.Open.Heading.IsVisible);
-        Assert.Equal("Tasks", AutomationProperties.GetName(desk.Open.TasksButton));
-        Assert.Equal("Show music", AutomationProperties.GetName(desk.Open.MusicButton));
-        Click(desk.Open.MusicButton);
-        Assert.Equal("Show tasks", AutomationProperties.GetName(desk.Open.TasksButton));
-        Assert.Equal("Music", AutomationProperties.GetName(desk.Open.MusicButton));
-        Assert.Equal("Selected", AutomationProperties.GetItemStatus(desk.Open.MusicButton));
+        Assert.Equal("Island", AutomationProperties.GetName(desk.Open.MainButton));
+        Assert.Equal("Show controls", AutomationProperties.GetName(desk.Open.ControlsButton));
+        Click(desk.Open.ControlsButton);
+        Assert.Equal("Show island", AutomationProperties.GetName(desk.Open.MainButton));
+        Assert.Equal("Controls", AutomationProperties.GetName(desk.Open.ControlsButton));
+        Assert.Equal("Selected", AutomationProperties.GetItemStatus(desk.Open.ControlsButton));
+        Assert.Equal("Controls", desk.Open.ControlsButton.ToolTip);
     });
 
     /// <summary>Song, project and app names must not reach text, tooltips or names, on any page.</summary>
@@ -100,7 +134,7 @@ public class CardPageTests
         foreach (CardPage page in Enum.GetValues<CardPage>())
         {
             Click(Tab(desk.Open, page));
-            CardPage closed = page is CardPage.Clipboard or CardPage.Notes ? CardPage.Tasks : page;
+            CardPage closed = page is CardPage.Clipboard or CardPage.Notes ? CardPage.Main : page;
             Click(Tab(desk.Closed, closed));
             Settle(desk);
             Assert.Equal(page, desk.Details.Page);
@@ -115,10 +149,7 @@ public class CardPageTests
         }
 
         // Proves that the check above could have found them.
-        Assert.Contains("secret-project", seen[CardPage.Tasks]);
-        Assert.Contains("secret-project", seen[CardPage.Home]);
-        Assert.Contains("secret-reminder", seen[CardPage.Home]);
-        Assert.Contains("secret-song", seen[CardPage.Music]);
+        Assert.All((string[])["secret-project", "secret-reminder", "secret-song"], w => Assert.Contains(w, seen[CardPage.Main]));
         Assert.Contains("secret-reminder", seen[CardPage.Time]);
         Assert.Contains("secret-event", seen[CardPage.Time]);
         Assert.Contains("secret-thing", seen[CardPage.Notes]);
@@ -167,10 +198,11 @@ public class CardPageTests
         Theme.Apply(desk.Open.Resources, IslandTheme.Light);
         desk.Windows.Apply(desk.Applied.Topology, desk.Applied.Settings with { Surface = IslandSurface.Black });
         desk.Play(Cover());
+        desk.Controls.Apply(true);
         desk.Expand(true);
         Assert.Equal(!SystemParameters.HighContrast, desk.Open.IsTinted);
         Assert.Equal(((SolidColorBrush)desk.Open.Body.FindResource("Island.Active")).Color, ((SolidColorBrush)desk.Open.Media.Toggle.Background).Color);
-        Click(desk.Open.TasksButton);
+        Click(desk.Open.ControlsButton);
         Assert.Equal((false, true), (desk.Open.IsTinted, desk.Open.IsBlack));
         Assert.Equal(Theme.Black.Text, ((SolidColorBrush)desk.Open.Body.FindResource("Island.Text")).Color);
     });
@@ -204,7 +236,7 @@ public class CardPageTests
         int asked = 0;
         desk.Windows.SongNamesRequested += () => asked++;
         desk.Expand(true);
-        Click(desk.Open.MusicButton); // It opened on what is due.
+        Click(desk.Open.MainButton); // It opened on what is due.
         Settle(desk);
         Fits(desk.Details);
         Assert.True(desk.Open.Media.NamesRow.IsVisible);
@@ -220,7 +252,7 @@ public class CardPageTests
         Assert.True(desk.Open.Media.Cover.IsVisible && desk.Open.Media.Seek.IsVisible);
         Assert.False(desk.Open.Media.NamesRow.IsVisible);
         Assert.DoesNotContain("secret", Tree(desk.Closed));
-        foreach (CardPage page in (CardPage[])[CardPage.Home, CardPage.Tasks, CardPage.Time, CardPage.Shelf])
+        foreach (CardPage page in (CardPage[])[CardPage.Main, CardPage.Time, CardPage.Shelf])
         {
             Click(Tab(desk.Open, page));
             string words = Words(desk.Open);
@@ -235,13 +267,13 @@ public class CardPageTests
     });
 
     [Fact]
-    public void Only_an_open_music_page_with_details_takes_the_covers_colours() => Run(() =>
+    public void Only_the_open_main_page_with_details_takes_the_covers_colours() => Run(() =>
     {
         using var desk = new Desk();
         desk.Play(Cover());
+        desk.Controls.Apply(true);
         Assert.False(desk.Open.IsTinted);
         desk.Expand(true);
-        Assert.Equal(CardPage.Music, desk.Counts.Page);
         Assert.Equal(!SystemParameters.HighContrast, desk.Open.IsTinted);
         Assert.False(desk.Closed.IsTinted);
 
@@ -250,9 +282,9 @@ public class CardPageTests
         desk.Windows.SetRedacted(false);
         Assert.Equal(!SystemParameters.HighContrast, desk.Open.IsTinted);
 
-        Click(desk.Open.TasksButton);
+        Click(desk.Open.ControlsButton);
         Assert.False(desk.Open.IsTinted);
-        Click(desk.Open.MusicButton);
+        Click(desk.Open.MainButton);
         desk.Play(null);
         Assert.False(desk.Open.IsTinted); // This song has no cover.
     });
@@ -281,17 +313,9 @@ public class CardPageTests
         Settle(desk);
         Assert.Equal(two, desk.Open.ShapeBounds.Height); // It never shrinks away from the pointer.
 
-        foreach (string project in (string[])["three", "four", "five"])
-        {
-            desk.Report(project);
-        }
-
-        Settle(desk);
-        Assert.True(desk.Open.TasksScroll.ScrollableHeight > 0); // From here on the list scrolls.
-
         desk.Play(Cover());
         desk.Controls.Apply(true);
-        foreach (CardPage page in (CardPage[])[CardPage.Music, CardPage.Controls])
+        foreach (CardPage page in (CardPage[])[CardPage.Main, CardPage.Controls])
         {
             Click(Tab(desk.Open, page));
             Click(Tab(desk.Closed, page));
@@ -312,7 +336,7 @@ public class CardPageTests
     });
 
     [Fact]
-    public void Small_island_prefers_a_whole_number_to_half_a_word() => Run(() =>
+    public void Small_island_counts_beside_a_symbol_and_says_it_in_words() => Run(() =>
     {
         var window = new IslandWindow { ShowActivated = false, Left = 0, Top = 0, Width = 400, Height = 60 };
         window.SetView(IslandView.Compact);
@@ -320,9 +344,10 @@ public class CardPageTests
         Report(tasks, "one", TaskState.Waiting);
         window.Update(IslandFeeds.Create(tasks), PrivacyReason.None);
         window.Show();
-        Assert.Equal(["1 waiting"], Shown(168));
+        Assert.Equal(["1"], Shown(168));
         Assert.Equal(["1"], Shown(90));
-        Assert.Equal("1 waiting", AutomationProperties.GetName(window.ShortSummary)); // Said in full all the same.
+        Assert.Equal(("1 waiting", "1 waiting"), (AutomationProperties.GetName(window.Summary), AutomationProperties.GetName(window.ShortSummary)));
+        Assert.Equal(StatusMark.Attention, window.Sign.Content);
         window.Close();
 
         string[] Shown(double width)
@@ -350,15 +375,19 @@ public class CardPageTests
 
         ScrollViewer? page = host.Page switch
         {
-            CardPage.Tasks => window.TasksScroll,
             CardPage.Shelf or CardPage.Clipboard => Find(host.Page == CardPage.Shelf ? window.Shelf : window.Clips).OfType<ScrollViewer>().FirstOrDefault(),
             _ => window.OtherPages,
         };
         bool list = host.Page is CardPage.Shelf or CardPage.Clipboard;
         Assert.True(list || page!.IsVisible); // A list without rows is not there at all.
+        if (host.Page == CardPage.Main && card >= PanelSpec.Expanded.Height.Value - 1)
+        {
+            return; // The only page with everything on it. It scrolls when even the tallest card is too short.
+        }
+
         Assert.InRange(page is { IsVisible: true } ? page.ScrollableHeight : 0, 0, 0.5);
         double last = Find(window.Card).OfType<FrameworkElement>()
-            .Where(e => e.IsVisible && e.ActualHeight > 0 && e is TextBlock or ButtonBase or Slider or Waveform or Border { Background: not null })
+            .Where(e => e.IsVisible && e.ActualHeight > 0 && e is TextBlock or ButtonBase or Slider or Waveform or Border { Background: not null } or Border { Name: "Tool" }) // The last one has its colour from the styles.
             .Max(e => e.TransformToAncestor(window.Shape).Transform(new Point(0, e.ActualHeight)).Y);
         Assert.True(card - last is >= 14 and <= 30, $"{host.Page} is {card} high and its content ends at {last}. The window draws {window.ShapeBounds}.");
     }
@@ -381,8 +410,8 @@ public class CardPageTests
 
     internal static GlyphButton Tab(IslandWindow window, CardPage page) => page switch
     {
-        CardPage.Home => window.HomeButton, CardPage.Music => window.MusicButton, CardPage.Time => window.TimeButton, CardPage.Notes => window.NotesButton, CardPage.Shelf => window.ShelfButton,
-        CardPage.Clipboard => window.ClipboardButton, CardPage.Controls => window.ControlsButton, _ => window.TasksButton,
+        CardPage.Time => window.TimeButton, CardPage.Notes => window.NotesButton, CardPage.Shelf => window.ShelfButton,
+        CardPage.Clipboard => window.ClipboardButton, CardPage.Controls => window.ControlsButton, _ => window.MainButton,
     };
 
     internal static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

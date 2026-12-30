@@ -212,7 +212,7 @@ public class TaskReducerTests
                 var item = new TaskItem(new(TaskSource.Codex, Guid.NewGuid()), "secret", activity, state, 5, true, false, default);
                 Assert.DoesNotContain("secret", TaskText.Generic(item));
                 Assert.DoesNotContain("Codex", TaskText.Generic(item));
-                Assert.StartsWith("secret · ", TaskText.Detailed(item));
+                Assert.StartsWith("Codex · ", TaskText.Detailed(item)); // A coding tool goes by its own name.
             }
         }
     }
@@ -240,4 +240,22 @@ public class TaskReducerTests
         TaskState.Failed => 1,
         _ => null,
     };
+
+    [Theory]
+    [InlineData(TaskSource.ClaudeCode, TaskState.Waiting, TaskWording.States, "Needs your answer", "It waits until you reply")]
+    [InlineData(TaskSource.ClaudeCode, TaskState.Finished, TaskWording.Names, "Done", "The answer is ready")]
+    [InlineData(TaskSource.ClaudeCode, TaskState.Failed, TaskWording.States, "Stopped with an error", "")]
+    [InlineData(TaskSource.BuildCli, TaskState.Failed, TaskWording.Names, "Build failed", "secret")]
+    [InlineData(TaskSource.BuildCli, TaskState.Failed, TaskWording.States, "Build failed", "")]
+    [InlineData(TaskSource.ClaudeCode, TaskState.Waiting, TaskWording.Neutral, "Task needs attention", "")]
+    public void Notice_says_the_news_and_one_thing_more(TaskSource source, TaskState state, TaskWording wording, string title, string note)
+    {
+        DateTimeOffset now = DateTimeOffset.UnixEpoch;
+        var task = new TaskItem(
+            new TaskKey(source, Guid.NewGuid()), "secret", source == TaskSource.BuildCli ? TaskActivity.Build : TaskActivity.AgentTurn, state, null, true, false, now);
+        Assert.Equal((title, note), TaskText.Notice(task, wording));
+        string text = TaskText.Detailed(task, wording);
+        Assert.Equal(source == TaskSource.BuildCli && wording == TaskWording.Names, text.Contains("secret", StringComparison.Ordinal));
+        Assert.Equal(wording != TaskWording.Neutral && source == TaskSource.ClaudeCode, text.StartsWith("Claude Code · ", StringComparison.Ordinal));
+    }
 }

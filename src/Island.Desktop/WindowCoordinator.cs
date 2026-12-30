@@ -32,8 +32,8 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     /// <summary>Someone wants to change what this display shows.</summary>
     public event Action<SurfaceId>? SettingsRequested;
 
-    /// <summary>Someone wants the details withheld on this display shown on one that allows them.</summary>
-    public event Action<SurfaceId>? PersonalRequested;
+    /// <summary>Someone wants to see project names on this display.</summary>
+    public event Action<Surface>? PrivacyRequested;
 
     /// <summary>Someone wants to write a reminder on this display.</summary>
     public event Action<Surface>? ReminderRequested;
@@ -52,10 +52,6 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
 
     /// <summary>Someone wants to record this display, or to stop the recording of any.</summary>
     public event Action<Surface>? RecordingRequested;
-
-    public event Action? TestRequested;
-
-    public event Action? IntegrationsRequested;
 
     /// <summary>
     /// An island that could present alerts no longer can. Raised only after every window is up to date.
@@ -267,9 +263,6 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         }
     }
 
-    /// <summary>Says something on one open card until its next update.</summary>
-    public void Explain(SurfaceId surface, string text) => _hosts.GetValueOrDefault(surface)?.Explain(text);
-
     public void CollapseAll() => Collapse(_expanded);
 
     public void Dispose()
@@ -329,7 +322,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
                 }
             };
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
-            host.PersonalRequested += h => PersonalRequested?.Invoke(h.SurfaceId);
+            host.PrivacyRequested += h => PrivacyRequested?.Invoke(h.Surface);
             host.ReminderRequested += surface => ReminderRequested?.Invoke(surface);
             host.NotesRequested += surface => NotesRequested?.Invoke(surface);
             host.PlayerRequested += (surface, site) => PlayerRequested?.Invoke(surface, site);
@@ -340,8 +333,6 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
                 CollapseAll();
                 CaptureRequested?.Invoke(h.SurfaceId, kind);
             };
-            host.TestRequested += () => TestRequested?.Invoke();
-            host.IntegrationsRequested += () => IntegrationsRequested?.Invoke();
             host.CollapseRequested += Collapse;
             _hosts.Add(surface.Id, host);
             _ = OverlayWindow.ExcludeFromCapture(host.Handle, _excluded);
@@ -419,13 +410,6 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         foreach (IslandHost host in _hosts.Values.ToArray())
         {
             Guard(host, () => host.SetVisible(IsShown(host)));
-        }
-
-        Topology visible = VisibleTopology();
-        foreach (IslandHost host in _hosts.Values.ToArray())
-        {
-            bool available = WindowPrivacy.FindPersonal(visible, _settings, host.SurfaceId) is not null;
-            Guard(host, () => host.SetPersonalAvailable(available));
         }
 
         SurfaceId[] lost = [.. _shown.Where(id => !_hosts.TryGetValue(id, out IslandHost? h) || !h.IsShown)];

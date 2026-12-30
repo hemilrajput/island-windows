@@ -46,8 +46,6 @@ internal partial class SettingsWindow : Window
         string command = System.IO.Path.Combine(AppContext.BaseDirectory, "island.exe");
         if (System.IO.File.Exists(command)) // An installed copy has its command beside it, not on the PATH.
         {
-            ConnectCommand.Text = $"& \"{command}\" claude --connect";
-            DisconnectCommand.Text = $"& \"{command}\" claude --disconnect";
             string script = System.IO.Path.Combine(AppContext.BaseDirectory, "island-run.ps1");
             BuildCommand.Text = $"& \"{script}\" -Project web -Activity build npm run build";
         }
@@ -168,7 +166,6 @@ internal partial class SettingsWindow : Window
 
             ShortcutButton.Visibility = actions.Any(IsShortcutTaken) ? Visibility.Visible : Visibility.Collapsed;
             BuildCli.IsChecked = settings.Integrations.BuildCli;
-            ClaudeCode.IsChecked = settings.Integrations.ClaudeCode;
             ShowDisplay(settings);
         }
         finally
@@ -467,10 +464,25 @@ internal partial class SettingsWindow : Window
     {
         if (!_loading)
         {
-            bool build = BuildCli.IsChecked == true, claude = ClaudeCode.IsChecked == true;
-            _service.Update(
-                s => s with { Integrations = s.Integrations with { BuildCli = build, ClaudeCode = claude } }, prompt: true);
+            bool build = BuildCli.IsChecked == true;
+            _service.Update(s => s with { Integrations = s.Integrations with { BuildCli = build } }, prompt: true);
         }
+    }
+
+    /// <summary>Someone wants Claude Code connected (true) or not.</summary>
+    public event Action<bool>? ClaudeRequested;
+
+    private void OnClaudeConnect(object sender, RoutedEventArgs e) => ClaudeRequested?.Invoke(true);
+
+    private void OnClaudeDisconnect(object sender, RoutedEventArgs e) => ClaudeRequested?.Invoke(false);
+
+    public void ShowClaude(ClaudeHub claude)
+    {
+        ClaudeNote.Text = claude.Note;
+        ClaudeStatus.Visibility = claude.State == ClaudeState.On ? Visibility.Visible : Visibility.Collapsed;
+        ClaudeConnect.Visibility = claude.OffersMore ? Visibility.Visible : Visibility.Collapsed;
+        ClaudeDisconnect.Visibility = claude.State == ClaudeState.On ? Visibility.Visible : Visibility.Collapsed;
+        ClaudeConnect.IsEnabled = ClaudeDisconnect.IsEnabled = !claude.IsBusy;
     }
 
     /// <summary>A refused choice leaves the working shortcut as it was.</summary>

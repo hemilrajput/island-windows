@@ -2,11 +2,13 @@ using Island.Core.Geometry;
 
 namespace Island.Core.Presentation;
 
-/// <summary>What a display can show now. Tasks are always there.</summary>
+/// <summary>What a display can show now. The main page is always there, with or without a song and the overview.</summary>
 public sealed record CardContent
 {
+    /// <summary>The overview on the main page.</summary>
     public bool Home { get; init; }
 
+    /// <summary>A song or a way to start one, on the main page.</summary>
     public bool Music { get; init; }
 
     public bool Time { get; init; }
@@ -21,8 +23,6 @@ public sealed record CardContent
 
     public bool Has(CardPage page) => page switch
     {
-        CardPage.Home => Home,
-        CardPage.Music => Music,
         CardPage.Time => Time,
         CardPage.Notes => Notes,
         CardPage.Shelf => Shelf,
@@ -35,24 +35,18 @@ public sealed record CardContent
 /// <summary>Which page a card shows without being asked for one.</summary>
 public static class CardPages
 {
-    /// <summary>
-    /// A waiting task comes first, then whatever is due. Otherwise music, playing or not, and without it the overview.
-    /// </summary>
+    /// <summary>The main page has everything. Only something due opens its own page, unless a task waits for an answer.</summary>
     public static CardPage Opening(IslandStatus status, CardContent content, bool isDue)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(content);
-        return isDue && content.Time && status.Waiting == 0 ? CardPage.Time
-            : status.Waiting == 0 ? Resting(content) : CardPage.Tasks;
+        return isDue && content.Time && status.Waiting == 0 ? CardPage.Time : CardPage.Main;
     }
-
-    /// <summary>Where nothing in particular is asked for.</summary>
-    private static CardPage Resting(CardContent content) => content.Music ? CardPage.Music : content.Home ? CardPage.Home : CardPage.Tasks;
 
     /// <summary>Keeps the page unless what it shows is gone.</summary>
     public static CardPage Keep(CardPage page, CardContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return content.Has(page) ? page : Resting(content);
+        return content.Has(page) ? page : CardPage.Main;
     }
 }

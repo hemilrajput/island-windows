@@ -23,9 +23,9 @@ The strip starts at 168 × 36 DIPs with 6 DIP corners, 8 DIPs down and 160 DIPs 
 
 | Surface | Default size in DIPs | Behaviour |
 |---|---|---|
-| Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows activity count, waiting indicator and unread count. At rest it shows the battery, time and network. It is 48 DIPs wider while something goes on: a task, something due, a timer, music, or the microphone and camera signs. |
-| Transient banner | Up to 320 × 64 | Short result and a status icon. Auto-closes after four seconds. No focus change. |
-| Expanded card | 460 wide, as tall as its page, up to 440 | One page at a time: Home, Tasks, Music, Time, Notes, Shelf, Clipboard or Controls. With counts only, Tasks says why, opens Settings for that display and, if one is available, offers the tasks on a personal display. |
+| Compact island | 168 × 36 | Top centre with an 8 DIP gap. Shows the symbol of the tool at work with the number of tasks, a waiting indicator and an unread count. At rest it shows the battery, time and network. It is 48 DIPs wider while something goes on: a task, something due, a timer, music, or the microphone and camera signs. |
+| Transient banner | Up to 360 × 64 | The state as a symbol, the tool as a small one, the news in bold and one line more. Closes by itself after four seconds, or eight when a task waits. **Go to it** opens the window the task came from, when Island knows it. No focus change. |
+| Expanded card | 460 wide, as tall as its page, up to 720 | One main page with the song, what is going on and the overview. Time, Notes, Shelf, Clipboard and Controls have a page each. |
 | Task window | 560 × 440 preferred, 480 × 308 protected | Centre within the work area. Wrap counters and filters on narrow screens. One session display number, one unread chip. Escape closes the focused board. Leaving the window keeps it open. |
 | Settings | 880 × 660 preferred | Resizable conventional window, constrained to the chosen work area. |
 | Tray menu | Native menu | Tasks, Settings, Identify displays, Hide all / Show islands, Refresh displays, Exit. |
@@ -37,7 +37,7 @@ Use [MULTI_MONITOR.md](MULTI_MONITOR.md) to convert lengths and clamp. The compa
 | Current state | Input | Result |
 |---|---|---|
 | Compact | Pointer rests over actual island for 220 ms | Expand on that monitor if allowed. Cancel on early departure. |
-| Compact | Intentional primary click | Open immediately. On a generic screen, show only neutral counts. |
+| Compact | Intentional primary click | Open immediately. A screen that hides names shows what happens without the project, and a mirrored one only counts. |
 | Compact | New eligible alert | Present one banner on the routed display, then return to compact. |
 | Expanded on A | Deliberate open on B | Collapse A, open B. A passing pointer must not move the card. |
 | Expanded | Pointer leaves card and anchor for 350 ms | Collapse unless keyboard interaction or an owned popup is active. |
@@ -67,22 +67,24 @@ For transparent corners or animated regions, limit the actual window region to t
 
 ## Content examples
 
-| Event | Confirmed personal screen | Generic or mirrored screen |
-|---|---|---|
-| Running | “Web · Building” | “1 task active” |
-| Waiting | “API · Review in Codex” | “Task needs attention” |
-| Failed | “Web · Tests failed” | “Task needs attention” |
-| Turn complete | “API · Response ready” | “Task updated” |
-| Offline | “Reporter disconnected” | “Status unavailable” |
+| Event | Shows project names | Hides project names, or not saved yet | Mirrored or not confirmed |
+|---|---|---|---|
+| Running | “Web · Building” | “Build · Building” | “1 task active” |
+| Waiting | “Claude Code · Needs your answer” | the same | “Task needs attention” |
+| Failed | “Web · Tests failed” | “Tests · Tests failed” | “Task needs attention” |
+| Turn complete | “Claude Code · Done” | the same | “Task updated” |
+| Offline | “Reporter disconnected” | “Reporter disconnected” | “Status unavailable” |
 
-Project aliases are user-configured and still treated as private. No logs, prompts, commands, URLs or absolute paths on a banner. With presentation hide active, show nothing.
+A coding tool goes by its own name, because Island never learns what its sessions are about. On the card and in a notice a symbol stands for that name, and assistive technology and the tooltip say it. Project aliases are user-configured and still treated as private. No logs, prompts, commands, URLs or absolute paths on a banner. With presentation hide active, show nothing.
 
 ## Pages of the card
 
-- Floating tabs show the selected name when the longest name fits, so the header looks the same on every page. An attached notch centres the icons and underlines the current page. Keep the board, microphone when available, and Settings actions together. The board button gives way when the tabs need its room. Only show pages with content. A single page uses a heading.
-- On a protected display offer the relevant setup action and, if available, a personal display. Recheck display identity and visibility before moving. Never choose a hidden fullscreen surface. Do not show project actions on a restricted screen.
-- Music is the first tab and the page a card opens on, with or without a song, because it also starts one. Without music the card opens on Home, and with Home switched off on Tasks. A waiting task comes first and opens Tasks. Then a due timer or reminder opens Time. Files held over the island open Shelf. When what is behind the open page goes away, the card returns to its usual first page.
-- The small island says one thing at a time. A waiting task comes first, then something due, and both stay until someone answers. Otherwise running tasks, a running timer, the song and the time take turns: eight seconds each, and four for the time. Something new is shown at once. The next one rises into place in a quarter of a second, or simply appears when Windows or `motion` turns animation off. The width and the spoken name cover all of them, so neither changes with the turns. In Settings the turns can be switched off, which leaves only the most important. With nothing going on it shows the battery, time, network and, where a song may not be named, a small sound wave. Each part is shown whole or left out, and the time stays longest.
+- **Symbols instead of names.** Tabs, tools, players and dials are symbols. The name is in the tooltip and is what assistive technology says. Words stay where they are the content: a song, a project, a state. An attached notch underlines the current tab. The microphone when available and Settings stay together on the right. A tab appears only for a page with content, and a single page has no tabs.
+- **One main page.** The song or the way to start one, then what is going on, then the overview. A waiting task goes above the song when the card opens. The order never changes while the card is open. A card never opens empty: with nothing at all to show it says “Nothing is going on”.
+- **Names.** A lock on the right means that this display hides project names. One click shows them there, and saves the display if it was not saved. It is missing where the user cannot decide that: on a mirrored display and one that Island cannot tell apart. A click on it then opens Settings.
+- **Claude Code.** Until it is connected, one row offers **Connect**. After that the row says so until the first session, which then takes its place.
+- The card opens on the main page. A due timer or reminder opens Time instead, unless a task waits. Files held over the island open Shelf. When what is behind the open page goes away, the card returns to the main page.
+- The small island says one thing at a time. A waiting task comes first, then something due, and both stay until someone answers. Running tasks, a running timer, the song and the time otherwise take turns: eight seconds each, and four for the time. Something new is shown at once. The next one rises into place in a quarter of a second, or simply appears when Windows or `motion` turns animation off. The width and the spoken name cover all of them, so neither changes with the turns. In Settings the turns can be switched off, which leaves only the most important. With nothing going on it shows the battery, time, network and, where a song may not be named, a small sound wave. Each part is shown whole or left out, and the time stays longest.
 - The page decides the height. An open card may grow, and never shrinks away from the pointer until it closes, changes page or loses permission to show details.
 - An alert appears below the page, so nothing moves under the pointer.
 
@@ -91,10 +93,10 @@ Project aliases are user-configured and still treated as private. No logs, promp
 On by default, because it holds nothing personal of its own. It can be switched off in Settings.
 
 - **Top row.** Time, date, battery and network. A PC without a battery leaves it out. The network's name is never read.
-- **Tiles.** Squares, four in a row: tasks, what comes next, a 25-minute focus timer and the shelf. Each has a symbol, what it says and what it is about, and opens its page. The timer starts with one click. A tile appears only when its feature is on, and then the first ones get wider, so a row is always full. A card narrower than 360 DIPs has two lower tiles in a row with one line of words.
+- **Tiles.** Squares, up to four in a row: what comes next, a 25-minute focus timer and the shelf. Each has a symbol and what it says, and opens its page. The desktop widget also has one for tasks. The timer starts with one click. A tile appears only when its feature is on, and then the first ones get wider, so a row is always full. A card narrower than 360 DIPs has two lower tiles in a row with one line of words.
 - **Weather.** Only after the user picks a city in Settings. One row with the sky, the temperature, today's range and, at 420 DIPs or wider, the next three days. The row keeps its height while it loads or when the service does not answer. Every display shows it, but only one with details names the city. Degrees follow the Windows region. The sky is drawn by Island, because the icon font of Windows has a sun, a moon and one cloud.
-- **Websites.** Up to six buttons, each a letter and one word, or only the letter on a narrow card. The tooltip has the address. A site opens in a window under the island, apart from the music, and closes like the player: 15 quiet minutes later it ends. Only on displays with details.
-- **Rings.** Four more squares: processor, memory, graphics, and temperature on a PC that lets apps read it. Other PCs show how full the system drive is. They are measured every two seconds, and only while a Home page can be seen, in the card or on the desktop.
+- **Websites.** Up to six buttons, each with the first letter of its address. The tooltip has the whole address. A site opens in a window under the island, apart from the music, and closes like the player: 15 quiet minutes later it ends. Only on displays with details.
+- **Rings.** Four more squares: processor, memory, graphics, and temperature on a PC that lets apps read it. Other PCs show how full the system drive is. They are measured every two seconds, and only while the overview can be seen, on the card or the desktop. A symbol inside each ring says what it measures.
 - **Drop zone.** The shelf tile, with a dashed edge. Shows what is on the shelf and opens it. Files can be dropped anywhere on the island.
 - **On the desktop.** Off until a corner is chosen in Settings. The same page, 400 DIPs wide and 24 from the edges, on the wallpaper of every display with an island and behind all other windows. It has no drop zone, because files dropped there belong to the desktop. Its buttons open the island's card. While one window covers it, it measures nothing and its clock rests. Session lock, Hide all, a removed display and the privacy of each display apply as they do to the island. Screenshots and recordings by Island leave it out.
 
@@ -105,23 +107,23 @@ On by default, because it holds nothing personal of its own. It can be switched 
 - Clicks go through it and it never takes the keyboard. Every number has a fixed width, so nothing moves. The background is black at 84% in every theme.
 - It measures every two seconds, and only while it is shown. Session lock, Hide all and a pending display change take it away, and a mirrored display never has one.
 - It is an ordinary window. Island loads nothing into a game, so exclusive full screen hides it and there is no frame rate. Windows gives frame rates only to administrators or a special group.
-- With counts only, tasks and reminders become numbers, and one line at the bottom says that names are hidden and leads to the setting. It does not replace the page.
+- A display that hides names counts reminders instead of naming them. The desktop widget adds a line that says so.
 - Frames per second are left out, because reading them from other programs needs administrator rights.
 
 ## Expanded task list
 
-1. Chips show how many tasks are waiting, running and unread. Three rows show at once and the rest scroll.
-2. Group rows under **Needs review** (live requests and unread failures), **Running** and **Recent**. A task that went quiet is recent, because its real state is unknown. Keep keyboard focus on the same task when new items arrive.
-3. Each row displays the status icon, an approved project alias, activity label and relative time. Optional progress requires measured progress from a producer.
+1. The card shows three rows. **Show more** opens the rest in place. The Tasks window has chips with how many wait, run and are unread.
+2. Rows that need review (live requests and unread failures) come first, then running, then recent ones. The Tasks window has headings for them. A task that went quiet is recent, because its real state is unknown. Keep keyboard focus on the same task when new items arrive.
+3. Each row displays the state as a symbol, the tool as a small one, an approved project alias, what happens and relative time. Optional progress requires measured progress from a producer.
 4. The Tasks window can show only tasks from its own display, decided by the verified source window. Others are **Unassigned** and never dropped. Offer **Open source** only for an internally verified live window. Otherwise say “Review in original tool”. **Mark read** and **Dismiss** only update the local inbox.
-5. A row says how long its task took and how much of that it waited for the user. In the Tasks window a button opens the timeline of a row: a bar, where waiting is lower and has another colour, and the last 12 steps in words. Below the list, one line sums up what ended since Island started. All of it comes from states and times, never from what a session says.
+5. A row says how long its task took and how much of that it waited for the user. A button opens the timeline of a row: a bar, where waiting is lower and has another colour, and the last 12 steps in words. Below the list, one line sums up what ended since Island started. All of it comes from states and times, never from what a session says.
 6. Empty state reads “No tasks yet”. Provide a “Send test event” action for the synthetic demo and a link to integration settings.
 
 ## Now playing
 
-Off until turned on in Settings. The Music page is a player: the artwork, title, artist and a small sound wave, with previous, play/pause and next beside them. Below is the whole song as one line. The part that was played is a wave while it plays and straight while it rests, and it only grows, so it costs no animation. The last row has the time played, the volume of the PC while quick controls are on, and the time left. A narrower card puts the buttons below the title and leaves out the sound wave. The small island can reuse the artwork as a thumbnail. The sound wave follows how loud the sound is. It rests while paused, while hidden and when Windows or `motion` turns animation off. The small island has a small wave that moves in the same way. The open Music page takes soft colours from the cover on every surface, also on the black notch, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
+Off until turned on in Settings. The top of the main page is a player: the artwork, title, artist and a small sound wave, with previous, play/pause and next beside them. Below is the whole song as one line. The part that was played is a wave while it plays and straight while it rests, and it only grows, so it costs no animation. The last row has the time played, the volume of the PC while quick controls are on, and the time left. A narrower card puts the buttons below the title and leaves out the sound wave. The small island can reuse the artwork as a thumbnail. The sound wave follows how loud the sound is. It rests while paused, while hidden and when Windows or `motion` turns animation off. The small island has a small wave that moves in the same way. The open main page takes soft colours from the cover on every surface, also on the black notch, darkened or lightened until the text on it stays readable. A cover without real colour, no cover and high contrast give the plain card. The small island shows the title while a song plays and no task is active or waiting. Tasks always win that space.
 
-On a display that shows counts only, the page says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. **Show songs** next to that turns on titles, artwork and lyrics for every display that hides names, and Settings turns it off again. Project names stay hidden. Mirrored displays, and displays that Island cannot tell apart, never name a song that way. The page goes away when the player closes, unless the players below are on.
+On a display that hides names, the player says **Media playing** with the three buttons. It has no title, artist, artwork, time or colours from the cover, and the small island does not change. **Show songs** next to that turns on titles, artwork and lyrics for every display that hides names, and Settings turns it off again. Project names stay hidden. Mirrored displays, and displays that Island cannot tell apart, never name a song that way. The player goes away when the music app closes. If the players below are on, **Play music** takes its place.
 
 ### Lyrics
 
@@ -134,11 +136,11 @@ Off until turned on in Settings, and only on displays that may name the song.
 
 ### Players
 
-Off until turned on in Settings. The Music page then has one button each for YouTube Music and Spotify, below the song or in its place when nothing plays. They are side by side at 420 DIPs or wider, and otherwise below each other.
+Off until turned on in Settings. The card then has one round symbol each for YouTube Music and Spotify, beside the song or in its place when nothing plays.
 
 - A button opens the player's own website in a window next to the island, on the side where the card opens. It takes the keyboard, because someone asked for it and will want to type. It never opens by itself.
 - The top bar has Back, both players, Reload and Close. Away from the player's own pages, such as when signing in, it shows the address of the site. The bar moves the window.
-- Closing hides the window and the music goes on. The Music page, the small island and the keyboard's media keys control it. Escape closes the window only from the top bar, because the websites use that key themselves.
+- Closing hides the window and the music goes on. The card, the small island and the keyboard's media keys control it. Escape closes the window only from the top bar, because the websites use that key themselves.
 - One player at a time: the other one replaces it, so two never sound at once. A hidden player that stays silent for 15 minutes is unloaded.
 - Session lock, Hide all, a display change and mirroring hide the window. The music goes on.
 - Mirrored displays do not offer the players, because the pages show an account.

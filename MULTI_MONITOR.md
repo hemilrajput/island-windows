@@ -82,11 +82,13 @@ if anchor is leftSide or rightSide:
         x = clamp(x, L + edge, R - edge - width)
     rest = min(px(small island height), availableHeight)
     room = clamp(px(tallest card height), height, availableHeight)   # height itself for the small island and banner
-    y    = clamp(T + floor(((B - T) - rest) / 2) + px(offsetXDip), T + edge, B - edge - room)
+    mid  = T + floor(((B - T) - rest) / 2) + px(offsetXDip)
+    y    = clamp(mid, T + edge, B - edge - room)
+    y    = max(y, clamp(mid, T + edge, B - edge - rest) + rest - height)   # a short card still covers the small island
 return [x, y, x + width, y + height)
 ```
 
-Use `topGapDip=8`, `compactWidthDip=168` and `compactHeightDip=36` by default. An expanded panel is 460 DIPs wide and as tall as its open page needs, up to 440. The window reserves the full size, and only the drawn shape and the clickable region follow the page. If its usable area is under `280 × 160` DIPs, keep the compact island and offer the normal accessible task window through the tray. For a smaller but usable expanded panel, wrap text and provide internal scrolling. NoRoom means suppress that surface until it has adequate space.
+Use `topGapDip=8`, `compactWidthDip=168` and `compactHeightDip=36` by default. An expanded panel is 460 DIPs wide and as tall as its open page needs, up to 720. The window reserves the full size, and only the drawn shape and the clickable region follow the page. If its usable area is under `280 × 160` DIPs, keep the compact island and offer the normal accessible task window through the tray. For a smaller but usable expanded panel, wrap text and provide internal scrolling. NoRoom means suppress that surface until it has adequate space.
 
 ### Worked examples
 

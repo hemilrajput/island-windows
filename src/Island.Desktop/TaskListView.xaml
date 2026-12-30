@@ -32,6 +32,18 @@
                         MinHeight="32" Margin="0,0,0,8" Click="OnPersonal" />
             </WrapPanel>
         </StackPanel>
+        <StackPanel>
+        <!-- The card only. Claude Code before its first session, and what a watched display may say. -->
+        <Border x:Name="Tool" Style="{DynamicResource Island.Block}" Padding="7,0,9,0" Visibility="Collapsed">
+            <DockPanel MinHeight="52">
+                <local:StatusMark x:Name="ToolMark" DockPanel.Dock="Left" Glyph="&#xE99A;" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Claude Code" />
+                <Button x:Name="ConnectButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallPrimaryButton}" Content="Connect" Margin="10,0,0,0" VerticalAlignment="Center"
+                        AutomationProperties.Name="Connect Claude Code" ToolTip="Adds Island to Claude Code's settings. You can undo it in Island's settings." Click="OnConnect" />
+                <StackPanel VerticalAlignment="Center" Margin="0,6,0,7">
+                    <TextBlock x:Name="ToolNote" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
         <!-- Each row has its gaps above and below, and the list hides the outer ones. -->
         <ItemsControl x:Name="List" Focusable="False" VerticalAlignment="Top" Margin="0,-6">
             <ItemsControl.ItemTemplate>
@@ -59,12 +71,12 @@
                                 <!-- When one line is not enough, the project keeps the first and the state starts the second. -->
                                 <local:FirstFit VerticalAlignment="Center" Margin="0,4,0,5">
                                     <StackPanel>
-                                        <TextBlock><Run Text="{Binding Project, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding State, Mode=OneWay}" /></TextBlock>
-                                        <TextBlock Text="{Binding Note}" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
+                                        <TextBlock AutomationProperties.Name="{Binding Text}"><Run Text="{Binding ToolGlyph, Mode=OneWay}" BaselineAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource Island.Secondary}" /><Run Text="{Binding Lead, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding State, Mode=OneWay}" FontWeight="{Binding StateWeight, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Text="{Binding Note}" Visibility="{Binding NoteVisibility}" FontSize="12" Foreground="{DynamicResource Island.Secondary}" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Project}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding LongNote}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}"
+                                        <TextBlock TextTrimming="CharacterEllipsis" FontWeight="SemiBold" AutomationProperties.Name="{Binding Subject}"><Run Text="{Binding ToolGlyph, Mode=OneWay}" BaselineAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontWeight="Normal" Foreground="{DynamicResource Island.Secondary}" /><Run Text="  " /><Run Text="{Binding Short, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Text="{Binding LongNote}" Visibility="{Binding LongNoteVisibility}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}"
                                                    AutomationProperties.Name="{Binding Name}" />
                                     </StackPanel>
                                 </local:FirstFit>
@@ -99,5 +111,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <Button x:Name="MoreButton" Style="{DynamicResource Island.SmallQuietButton}" Margin="0,6,0,0" HorizontalAlignment="Center" Visibility="Collapsed" Click="OnMore" />
+        </StackPanel>
     </Grid>
 </UserControl>

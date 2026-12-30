@@ -33,8 +33,6 @@ public class WeatherTests
         desk.Pc.Apply(true); // This is what switches Home on.
         Assert.Empty(service.Asked); // Nobody is looking.
         desk.Expand(true);
-        Click(desk.Open.HomeButton);
-        Click(desk.Closed.HomeButton);
         Assert.Equal("Loading…", desk.Open.Home.WeatherNote.Text);
         double before = desk.Open.Destination.Height;
         RecordingTests.WaitFor(() => weather.Report is not null);
@@ -56,7 +54,6 @@ public class WeatherTests
         Assert.Equal(string.Empty, desk.Open.Home.WeatherNote.Text);
         weather.Apply(null);
         desk.Expand(true);
-        Click(desk.Open.HomeButton);
         Assert.False(desk.Open.Home.WeatherRow.IsVisible);
     });
 

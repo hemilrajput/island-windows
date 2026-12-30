@@ -80,6 +80,32 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <!-- A player or website: its symbol on its own colour. The name is the tooltip. -->
+    <Style x:Key="Island.PlayerButton" TargetType="local:GlyphButton">
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:GlyphButton">
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="Disc" Fill="{TemplateBinding Background}" Stroke="{DynamicResource Island.QuietEdge}" StrokeThickness="1" />
+                        <TextBlock Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Disc" Property="Stroke" Value="{DynamicResource Island.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Disc" Property="Opacity" Value="0.8" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <Style x:Key="Island.QuietButton" TargetType="Button" BasedOn="{StaticResource Island.Button}">
         <Setter Property="Background" Value="Transparent" />
@@ -194,22 +220,9 @@
                 <ControlTemplate TargetType="local:GlyphButton">
                     <Border CornerRadius="14" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="1" SnapsToDevicePixels="True">
-                        <StackPanel x:Name="Parts" Orientation="Horizontal" HorizontalAlignment="Center">
-                            <TextBlock Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
-                                       FontWeight="Normal" VerticalAlignment="Center" />
-                            <ContentPresenter x:Name="Label" Margin="8,0,0,1" VerticalAlignment="Center" Visibility="Collapsed" />
-                        </StackPanel>
+                        <TextBlock Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                   FontWeight="Normal" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <ControlTemplate.Triggers>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="IsOn" Value="True" />
-                                <Condition Property="ShowsName" Value="True" />
-                            </MultiTrigger.Conditions>
-                            <Setter TargetName="Label" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="Parts" Property="Margin" Value="10,0,12,0" />
-                        </MultiTrigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -410,11 +423,14 @@
                             <StackPanel VerticalAlignment="Bottom">
                                 <TextBlock x:Name="Words" Text="{TemplateBinding State}" FontSize="13" FontWeight="SemiBold" LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="32"
                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{TemplateBinding Label}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                                <TextBlock x:Name="Small" Text="{TemplateBinding Label}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Label" Value="">
+                            <Setter TargetName="Small" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsLow" Value="True">
                             <Setter TargetName="Words" Property="MaxHeight" Value="16" />
                         </Trigger>
@@ -443,11 +459,14 @@
                             <StackPanel VerticalAlignment="Bottom">
                                 <TextBlock x:Name="Words" Text="{TemplateBinding State}" FontSize="13" FontWeight="SemiBold" LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="32"
                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{TemplateBinding Label}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                                <TextBlock x:Name="Small" Text="{TemplateBinding Label}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
                             </StackPanel>
                         </DockPanel>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Label" Value="">
+                            <Setter TargetName="Small" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsLow" Value="True">
                             <Setter TargetName="Words" Property="MaxHeight" Value="16" />
                         </Trigger>

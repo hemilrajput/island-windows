@@ -34,7 +34,7 @@ internal partial class IslandWindow : Window
         new PropertyMetadata(null, (d, _) => ((IslandWindow)d).ShowLook()));
 
     private IslandView _view = IslandView.Compact;
-    private CardPage _page = CardPage.Tasks;
+    private CardPage _page = CardPage.Main;
     private Motion? _motion;
     private bool _attached;
     private readonly Ticker _digits, _minute, _turn;
@@ -46,7 +46,7 @@ internal partial class IslandWindow : Window
     private TimeHub? _counting; // Set while the small island shows the timer.
     private CardContent _content = new();
     private MicrophoneHub? _microphone;
-    private bool _isTight;
+    private bool _isTight, _hidesNames;
     private ImageSource? _cover;
     private object? _look; // A CoverLook, the picture of the frosted look, one of the black looks, or null for the plain surface.
     private bool _black;
@@ -59,7 +59,7 @@ internal partial class IslandWindow : Window
     // Pure black, with a faint line around it only while it is larger than the small island.
     private static readonly object BlackAtRest = new(), BlackOpen = new();
 
-    private sealed record Summing(IslandFeeds Feeds, PrivacyLevel Privacy, string? Song);
+    private sealed record Summing(IslandFeeds Feeds, PrivacyReason Reason, PrivacyLevel Privacy, string? Song);
 
     private sealed record Motion(Rect From, Rect To, UIElement Content, double Opacity);
 
@@ -164,9 +164,18 @@ internal partial class IslandWindow : Window
 
     public event Action? SettingsRequested;
 
+    /// <summary>The strip only.</summary>
     public event Action? BoardRequested;
 
-    private void OnBoardButton(object sender, RoutedEventArgs e) => BoardRequested?.Invoke();
+    /// <summary>Someone wants to see the names that this display hides.</summary>
+    public event Action? PrivacyRequested;
+
+    /// <summary>Someone wants to go to what the banner is about.</summary>
+    public event Action? SourceRequested;
+
+    private void OnPrivacy(object sender, RoutedEventArgs e) => PrivacyRequested?.Invoke();
+
+    private void OnBannerOpen(object sender, RoutedEventArgs e) => SourceRequested?.Invoke();
 
     /// <summary>Files are held over the island (true) or have left it.</summary>
     public event Action<bool>? FilesOver;
@@ -174,29 +183,20 @@ internal partial class IslandWindow : Window
     public event Action<string[]>? FilesDropped;
 
     /// <summary>Redraws everything the feeds decide. Only the open page is filled, so nothing else stays in the window.</summary>
-    public void Update(IslandFeeds feeds, PrivacyReason reason, bool offersPersonal = false)
+    public void Update(IslandFeeds feeds, PrivacyReason reason)
     {
         // The strip never opens and never presents anything private, whatever its display allows.
         PrivacyLevel privacy = reason == PrivacyReason.None && !IsStrip ? PrivacyLevel.Details : PrivacyLevel.Generic;
         _content = IsStrip ? new CardContent() : feeds.Offers(reason);
         AllowDrop = feeds.Shelf.IsEnabled && !IsStrip;
-        SetTasks(feeds.Tasks, feeds.Tasks.Snapshot, reason, offersPersonal);
         PrivacyLevel song = IsStrip ? PrivacyLevel.Generic : feeds.SongPrivacy(reason);
         Media.Update(
-            feeds.Media, song, feeds.OffersPlayers(reason), IsOpen(CardPage.Music) ? feeds.Lyrics : null, feeds.Controls, IslandFeeds.MayNameSongs(reason));
+            feeds.Media, song, feeds.OffersPlayers(reason), IsOpen(CardPage.Main) ? feeds.Lyrics : null, feeds.Controls, IslandFeeds.MayNameSongs(reason));
         _cover = song == PrivacyLevel.Details ? feeds.Media.Artwork : null; // Its colours would reveal what is playing.
         ShowLook();
         SetControls(feeds.Controls);
         ShowTabs();
-        if (IsOpen(CardPage.Home))
-        {
-            Home.Update(feeds, reason);
-        }
-        else
-        {
-            Home.Clear();
-        }
-
+        ShowMain(feeds, reason);
         if (IsOpen(CardPage.Time))
         {
             Time.Update(feeds.Time, feeds.Calendar, privacy);
@@ -235,7 +235,7 @@ internal partial class IslandWindow : Window
 
         if (!IsStrip)
         {
-            SetSummary(feeds, privacy, song);
+            SetSummary(feeds, reason, privacy, song);
         }
 
         SetMicrophone(feeds.Microphone, feeds.Sensors.Current, privacy);
@@ -283,27 +283,51 @@ internal partial class IslandWindow : Window
 
     private bool IsOpen(CardPage page) => _view == IslandView.Expanded && _page == page && _content.Has(page);
 
-    public void SetTasks(TaskHub hub, TaskSnapshot snapshot, PrivacyReason reason, bool offersPersonal = false)
+    /// <summary>Only the open card has rows, because each costs a process check.</summary>
+    private void ShowMain(IslandFeeds feeds, PrivacyReason reason)
     {
-        IslandStatus status = snapshot.Status;
-        bool details = reason == PrivacyReason.None;
-        Chips.Update(status, details ? snapshot.Items.Count : 0);
-        Chips.Visibility = Show(!details || snapshot.Items.Count > 0); // An empty list has its own words.
-        if (_view == IslandView.Expanded && _page == CardPage.Tasks)
+        bool open = IsOpen(CardPage.Main);
+        Media.Visibility = Show(_content.Music);
+        Home.Visibility = Show(_content.Home);
+        if (open)
         {
-            Tasks.Update(hub, snapshot, reason, offersPersonal);
+            Tasks.UpdateCard(feeds.Tasks, reason, feeds.Claude, alone: !_content.Music && !_content.Home);
         }
         else
         {
-            Tasks.Clear(); // Rows cost a process check each, so build them only when they can be seen.
+            Tasks.Leave();
         }
+
+        if (open && _content.Home)
+        {
+            Home.Update(feeds, reason);
+        }
+        else
+        {
+            Home.Clear();
+        }
+
+        // A gap only between two parts that are there.
+        UIElement[] parts = [.. new UIElement[] { Media, Tasks, Home }.Where(p => p.Visibility == Visibility.Visible).OrderBy(Grid.GetRow)];
+        foreach (FrameworkElement part in parts.Cast<FrameworkElement>())
+        {
+            part.Margin = new Thickness(0, part == parts[0] ? 0 : 14, 0, 0);
+        }
+
+        bool hidden = reason is not (PrivacyReason.None or PrivacyReason.Unverified);
+        _hidesNames = hidden;
+        PrivacyButton.Visibility = Show(hidden);
+        string action = reason is PrivacyReason.Unsaved or PrivacyReason.CountsOnly
+            ? "Project names are hidden on this display. Show them" : PrivacyText.Message(reason);
+        PrivacyButton.ToolTip = hidden ? action : null;
+        AutomationProperties.SetName(PrivacyButton, hidden ? action : string.Empty);
     }
 
     /// <summary>
     /// The small island has room for one thing at a time. The width and the spoken name are about all of them, so they
     /// stay the same from one turn to the next.
     /// </summary>
-    private void SetSummary(IslandFeeds feeds, PrivacyLevel privacy, PrivacyLevel songPrivacy)
+    private void SetSummary(IslandFeeds feeds, PrivacyReason reason, PrivacyLevel privacy, PrivacyLevel songPrivacy)
     {
         IslandStatus status = feeds.Tasks.Snapshot.Status;
         TimeHub time = feeds.Time;
@@ -311,7 +335,7 @@ internal partial class IslandWindow : Window
         IReadOnlyList<IslandSignal> all = SmallIsland.Choose(
             status, time.HasDue, time is { IsTimerOver: false, Timer.IsPaused: false }, song is not null, feeds.Pc.IsEnabled);
         _turns.Set(all, _takesTurns, time.Now);
-        _summing = new Summing(feeds, privacy, song);
+        _summing = new Summing(feeds, reason, privacy, song);
         ShowTurn(_summing);
         _turn.Restart();
         IsBusy = all[0] != IslandSignal.Idle || (feeds.Pc.IsEnabled && feeds.Media.Current?.Playing == true);
@@ -367,16 +391,16 @@ internal partial class IslandWindow : Window
 
     private void ShowTurn(Summing from)
     {
-        (IslandFeeds feeds, PrivacyLevel privacy, string? song) = from;
+        (IslandFeeds feeds, PrivacyReason reason, PrivacyLevel privacy, string? song) = from;
         IslandStatus status = feeds.Tasks.Snapshot.Status;
         TimeHub time = feeds.Time;
         IslandSignal signal = _turns.Current;
         string text = status.GenericText; // Too narrow for project names, so always neutral.
-        string? shorter = null;
+        string? spoken = null; // Where a symbol and a number take the place of words.
         switch (signal)
         {
             case IslandSignal.Waiting:
-                (text, shorter) = ($"{status.Waiting} waiting", status.Waiting.ToString());
+                (text, spoken) = (status.Waiting.ToString(), $"{status.Waiting} waiting");
                 ShowSign("\uE7BA", "Island.Waiting", "!");
                 break;
             case IslandSignal.Due:
@@ -384,8 +408,8 @@ internal partial class IslandWindow : Window
                 ShowSign("\uEA8F", "Island.Waiting", "!");
                 break;
             case IslandSignal.Running:
-                (text, shorter) = ($"{status.Active} running", status.Active.ToString());
-                ShowDot(true);
+                (text, spoken) = (status.Active.ToString(), $"{status.Active} running");
+                ShowSign(ToolOf(feeds.Tasks.Snapshot, reason), "Island.Active");
                 break;
             case IslandSignal.Countdown:
                 text = time.Timer!.TextAt(time.Now);
@@ -396,8 +420,7 @@ internal partial class IslandWindow : Window
                 ShowSign("\uE8D6", "Island.Active");
                 break;
             default:
-                shorter = "Idle";
-                ShowDot(false);
+                ShowDot();
                 break;
         }
 
@@ -407,11 +430,20 @@ internal partial class IslandWindow : Window
         SongWave.Update(true, Media.AllowsMotion ? feeds.Media.Meter : null);
         ShowGlance(signal == IslandSignal.Idle && feeds.Pc.IsEnabled ? feeds : null);
         Summary.Text = text;
-        ShortSummary.Text = shorter ?? text; // Trimmed when it must be.
-        AutomationProperties.SetName(ShortSummary, signal == IslandSignal.Countdown ? "Timer" : text);
+        ShortSummary.Text = signal == IslandSignal.Idle ? "Idle" : text; // Trimmed when it must be.
+        AutomationProperties.SetName(Summary, spoken ?? string.Empty);
+        AutomationProperties.SetName(ShortSummary, signal == IslandSignal.Countdown ? "Timer" : spoken ?? text);
         System.Windows.Documents.Typography.SetNumeralAlignment(Summary, signal == IslandSignal.Countdown ? FontNumeralAlignment.Tabular : FontNumeralAlignment.Normal);
         _counting = signal == IslandSignal.Countdown ? time : null;
         _digits.Restart();
+    }
+
+    /// <summary>The symbol of the tool when only one kind works, and otherwise one for work in general.</summary>
+    private static string ToolOf(TaskSnapshot snapshot, PrivacyReason reason)
+    {
+        string[] tools = PrivacyText.WordingOf(reason) == TaskWording.Neutral ? []
+            : [.. snapshot.Items.Where(i => i is { State: TaskState.Running, Stale: false }).Select(StatusMark.ToolOf).Distinct()];
+        return tools.Length == 1 ? tools[0] : "\uE9F5";
     }
 
     /// <summary>The time, battery and network take the place of "Idle". None of them is personal.</summary>
@@ -474,19 +506,12 @@ internal partial class IslandWindow : Window
         AutomationProperties.SetName(Sign, name);
     }
 
-    private void ShowDot(bool full)
+    private void ShowDot()
     {
         Sign.Visibility = Visibility.Collapsed;
         Dot.Visibility = Visibility.Visible;
-        Dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, full ? "Island.Active" : "Island.Secondary");
-        if (full)
-        {
-            Dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Island.Active");
-        }
-        else
-        {
-            Dot.Fill = null;
-        }
+        Dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Island.Secondary");
+        Dot.Fill = null;
     }
 
     /// <summary>Adds to the window's name, so it comes last. Muted and in use are not personal, so every display shows them. The app's name is.</summary>
@@ -523,17 +548,20 @@ internal partial class IslandWindow : Window
 
     public CardPage Page => _page;
 
-    /// <summary>Call <see cref="Update"/> afterwards, because only the open page is filled.</summary>
-    public void ShowPage(CardPage page)
+    /// <summary>
+    /// Call <see cref="Update"/> afterwards, because only the open page is filled. A question comes before the song. The
+    /// order is chosen here, so nothing changes places under the pointer.
+    /// </summary>
+    public void ShowPage(CardPage page, bool tasksFirst = false)
     {
+        Grid.SetRow(Tasks, tasksFirst ? 0 : 1);
+        Grid.SetRow(Media, tasksFirst ? 1 : 0);
         _page = page;
-        TasksPage.Visibility = Show(page == CardPage.Tasks);
         Shelf.Visibility = Show(page == CardPage.Shelf);
         Clips.Visibility = Show(page == CardPage.Clipboard);
-        OtherPages.Visibility = Show(page is CardPage.Home or CardPage.Music or CardPage.Time or CardPage.Notes or CardPage.Controls);
+        OtherPages.Visibility = Show(page is not (CardPage.Shelf or CardPage.Clipboard));
         OtherPages.ScrollToTop();
-        Home.Visibility = Show(page == CardPage.Home);
-        Media.Visibility = Show(page == CardPage.Music);
+        Main.Visibility = Show(page == CardPage.Main);
         Time.Visibility = Show(page == CardPage.Time);
         Notes.Visibility = Show(page == CardPage.Notes);
         Controls.Visibility = Show(page == CardPage.Controls);
@@ -555,7 +583,6 @@ internal partial class IslandWindow : Window
         Shelf.SetRows(narrow ? 4 : 5);
         Body.Width = room.Width;
         UpdateLayout(); // A change deep inside reaches the card only through layout. The width is final, so the text is set once.
-        TasksScroll.MaxHeight = Tasks.MeasureTop(narrow ? PanelSpec.VisibleRows - 1 : PanelSpec.VisibleRows, room.Width - Card.Margin.Left - Card.Margin.Right);
         Card.Measure(room);
         Body.InvalidateMeasure(); // The next layout uses the real height again.
         return Card.DesiredSize.Height + 2;
@@ -570,7 +597,7 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private GlyphButton[] TabButtons => [MusicButton, HomeButton, TasksButton, TimeButton, NotesButton, ShelfButton, ClipboardButton, ControlsButton];
+    private GlyphButton[] TabButtons => [MainButton, TimeButton, NotesButton, ShelfButton, ClipboardButton, ControlsButton];
 
     /// <summary>
     /// Takes out what a display does not offer. Windows tells assistive technology about hidden parts too, so hiding
@@ -589,55 +616,38 @@ internal partial class IslandWindow : Window
         }
     }
 
-    /// <summary>
-    /// The open tab carries its name only when the longest of the names fits beside everything else, so the header
-    /// looks the same on every page.
-    /// </summary>
+    /// <summary>The tabs are symbols, as wide as the room allows. Their names are tooltips.</summary>
     private void FitTabs(double room, double target)
     {
-        const double Around = 48, Strip = 6, Gap = 24, Smallest = 24; // Around a name, around a group, and for the sign between the strips.
+        const double Strip = 6, Gap = 24, Smallest = 24; // Around a group, and for the sign between the strips.
         GlyphButton[] tabs = [.. TabButtons.Where(t => t.Visibility == Visibility.Visible)];
         // With every page on the narrowest card the microphone button makes room, so the others stay easy to hit. Its
         // shortcut and the sign on the small island do the same.
         bool microphone = _microphone?.IsAvailable == true;
-        double most = Fit(microphone ? 2 : 1);
+        int others = _hidesNames ? 2 : 1;
+        double most = Fit(microphone ? others + 1 : others);
         if (microphone && most < Smallest)
         {
-            (microphone, most) = (false, Fit(1));
+            (microphone, most) = (false, Fit(others));
         }
 
         _isTight = !microphone;
-
         MicrophoneButton.Visibility = Show(microphone);
         target = Math.Min(target, most);
         double Fit(int tools) => Math.Floor((room - 2 * Strip - Gap + 8) / (tabs.Length + tools));
-        MicrophoneButton.Width = SettingsButton.Width = BoardButton.Width = target;
+        MicrophoneButton.Width = SettingsButton.Width = PrivacyButton.Width = target;
         SensorSign.Margin = new Thickness(target > 28 ? (Gap - 16) / 2 : 0, 0, target > 28 ? (Gap - 16) / 2 : 0, 0);
-        // The tabs and the signs come first. The tray and the shortcut open the same window.
-        BoardButton.Visibility = Show(target * (tabs.Length + 3) + 2 * Strip + Gap <= room);
-        double longest = 0;
         foreach (GlyphButton tab in tabs)
         {
             tab.MinWidth = target;
-            var name = new TextBlock { Text = (string)tab.Content, FontFamily = tab.FontFamily, FontSize = tab.FontSize, FontWeight = tab.FontWeight };
-            name.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            longest = Math.Max(longest, name.DesiredSize.Width);
-        }
-
-        bool named = !_attached && target * (tabs.Length - 1) + Around + longest + Strip + Gap + 3 * target + Strip <= room;
-        foreach (GlyphButton tab in tabs)
-        {
-            tab.ShowsName = named;
         }
     }
 
-    /// <summary>A lone tab would be a button that does nothing, so a heading takes its place.</summary>
+    /// <summary>A lone tab would be a button that does nothing.</summary>
     private void ShowTabs()
     {
         Keep(Pages, Clips, Pages.Children.Count, _content.Clipboard);
-        bool several = Enum.GetValues<CardPage>().Count(_content.Has) > 1;
-        Tabs.Visibility = Show(several);
-        Heading.Visibility = Show(!several);
+        Tabs.Visibility = Show(Enum.GetValues<CardPage>().Count(_content.Has) > 1);
         int place = 0;
         foreach (GlyphButton tab in TabButtons)
         {
@@ -647,7 +657,7 @@ internal partial class IslandWindow : Window
             place += offered ? 1 : 0;
             string name = (string)tab.Content;
             tab.IsOn = open;
-            tab.ToolTip = open && !_attached ? null : name;
+            tab.ToolTip = name;
             AutomationProperties.SetName(tab, open ? name : $"Show {name.ToLowerInvariant()}");
             AutomationProperties.SetItemStatus(tab, open ? "Selected" : string.Empty);
         }
@@ -664,7 +674,7 @@ internal partial class IslandWindow : Window
 
     public void RefreshBackdrop() => ShowLook();
 
-    /// <summary>The Music page takes the colours of the cover, whatever the surface is otherwise.</summary>
+    /// <summary>The main page takes the colours of the cover, whatever the surface is otherwise.</summary>
     private void ShowLook()
     {
         bool black = _black && !SystemParameters.HighContrast;
@@ -674,7 +684,7 @@ internal partial class IslandWindow : Window
         ImageSource? frost = null;
         if (!SystemParameters.HighContrast)
         {
-            cover = _view == IslandView.Expanded && _page == CardPage.Music ? CoverLook.For(_cover, surface) : null;
+            cover = _view == IslandView.Expanded && _page == CardPage.Main ? CoverLook.For(_cover, surface) : null;
             frost = !_black && cover is null ? _backdrop?.Invoke(tone) : null;
         }
 
@@ -799,7 +809,7 @@ internal partial class IslandWindow : Window
 
     private void OnMicrophone(object sender, RoutedEventArgs e) => _microphone?.Toggle();
 
-    /// <summary>Call <see cref="SetTasks"/> afterwards, because only the open card has rows.</summary>
+    /// <summary>Call <see cref="Update"/> afterwards, because only the open card has rows.</summary>
     public void SetView(IslandView view)
     {
         bool was = IsExpanded;
@@ -904,7 +914,8 @@ internal partial class IslandWindow : Window
         PlaceFrost();
     }
 
-    public void SetAlert(Alert? alert, PrivacyLevel privacy, bool inline)
+    /// <param name="canOpen">The window or terminal it is about can be brought to the front.</param>
+    public void SetAlert(Alert? alert, PrivacyReason reason, bool inline, bool canOpen = false)
     {
         StripAlert.Text = IsStrip ? alert?.Text(PrivacyLevel.Generic) ?? string.Empty : string.Empty;
         StripAlert.Visibility = Show(IsStrip && alert is not null);
@@ -919,11 +930,21 @@ internal partial class IslandWindow : Window
             return;
         }
 
-        string text = alert?.Text(privacy) ?? string.Empty;
-        TaskItem? task = privacy == PrivacyLevel.Details ? (alert as TaskAlert)?.Transition.Task : null;
+        TaskWording wording = PrivacyText.WordingOf(reason);
+        TaskItem? task = wording != TaskWording.Neutral ? (alert as TaskAlert)?.Transition.Task : null;
+        string text = task is not null ? TaskText.Detailed(task, wording)
+            : alert?.Text(wording == TaskWording.Names ? PrivacyLevel.Details : PrivacyLevel.Generic) ?? string.Empty;
+        (string title, string note) = task is not null ? TaskText.Notice(task, wording) : (text, string.Empty);
         bool done = alert is NoticeAlert { Succeeded: true };
         (string glyph, Tone tone) = task is not null ? StatusMark.For(task) : done ? ("\uE73E", Tone.Active) : ("\uEA8F", Tone.Waiting); // The same bell for every kind, so it reveals nothing.
-        BannerText.Text = inline ? string.Empty : text;
+        BannerText.Text = inline ? string.Empty : title;
+        BannerText.TextWrapping = note.Length > 0 ? TextWrapping.NoWrap : TextWrapping.Wrap;
+        AutomationProperties.SetName(BannerText, inline ? string.Empty : text);
+        BannerNote.Text = inline ? string.Empty : note;
+        BannerNote.Visibility = Show(BannerNote.Text.Length > 0);
+        BannerTool.Text = task is not null && !inline ? StatusMark.ToolOf(task) : string.Empty;
+        BannerTool.Visibility = Show(BannerTool.Text.Length > 0);
+        BannerOpen.Visibility = Show(canOpen && !inline);
         BannerSymbol.Glyph = glyph;
         BannerSymbol.Tone = tone;
         AutomationProperties.SetName(

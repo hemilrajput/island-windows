@@ -28,7 +28,10 @@
             <StackPanel x:Name="Words" Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock x:Name="TitleText" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="ArtistText" FontSize="14" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
-                <local:Waveform x:Name="Wave" Bar="2" Width="78" Height="22" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                <StackPanel x:Name="Extras" Orientation="Horizontal" Margin="0,8,0,0">
+                    <local:Waveform x:Name="Wave" Bar="2" Width="78" Height="22" Margin="0,0,14,0" />
+                    <StackPanel x:Name="SongPlayers" Orientation="Horizontal" />
+                </StackPanel>
             </StackPanel>
             <StackPanel x:Name="Transport" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Button x:Name="Previous" Style="{DynamicResource Island.IconButton}" Width="40" Height="40" FontSize="20" Content="&#xF8AC;" AutomationProperties.Name="Previous" Click="OnPrevious" />
@@ -67,13 +70,13 @@
         <TextBlock x:Name="LineNow" Grid.Row="1" FontSize="15" LineHeight="20" LineStackingStrategy="BlockLineHeight" FontWeight="SemiBold" MaxHeight="40" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
         <TextBlock x:Name="LineAfter" Grid.Row="2" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
     </Grid>
-    <StackPanel x:Name="Players" Visibility="Collapsed">
-        <StackPanel x:Name="Invitation" Margin="2,4,0,12">
-            <TextBlock Text="Play music" FontSize="17" FontWeight="SemiBold" />
-            <TextBlock FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Island.Secondary}"
-                       Text="Choose a player. It opens here, and the music goes on after you close it." />
-        </StackPanel>
-        <UniformGrid x:Name="PlayerButtons" Columns="2" Margin="-4,0,-4,-8" />
-    </StackPanel>
+    <!-- Nothing plays yet. -->
+    <Border x:Name="Invitation" Style="{DynamicResource Island.Block}" Height="64" Padding="12,0" Visibility="Collapsed">
+        <DockPanel>
+            <local:StatusMark DockPanel.Dock="Left" Glyph="&#xE8D6;" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Music" />
+            <StackPanel x:Name="PlayerButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" />
+            <TextBlock Text="Play music" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+    </Border>
     </StackPanel>
 </UserControl>

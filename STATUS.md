@@ -178,11 +178,21 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Real app, Release build of `55e863a`, two displays at 125% and 100%, with an empty borderless window as the stand-in for a game: the strip appeared 12 DIPs from the top right corner at 125% and the island made room. The pointer did not see it, the shortcut's message hid and showed it, and it went away with the window. On the other display the stand-in lay behind another window, and nothing appeared, as intended. The active window never changed.
 - Not run: a real game, exclusive full screen, the strip in the running app at 100% or 150%, the shortcut pressed on a keyboard, high contrast.
 
+## One card
+
+- One main page instead of Music, Home and Tasks: the song, what is going on and the overview. Tabs, tools, players and dials are symbols with their names in tooltips and for assistive technology. Three task rows, the rest and the timelines open in place.
+- Notices say the news in bold, with the state and the tool as symbols, and one line more. One about a waiting task stays twice as long and can open the window it came from.
+- Displays that hide project names, and displays not saved yet, now say what happens and in which tool. Before, they only counted and led to Settings. Project names still need a click, now on the lock of the card. Mirrored and unconfirmed displays still only count.
+- **Connect** on the card and in Settings adds Island to Claude Code's settings in every folder it uses.
+- An open card may be 720 DIPs high instead of 440. On a side of the screen a short card moves down far enough to cover the small island.
+- Tests: the order of the parts and that it stays while the card is open, more rows and timelines in place, symbols with spoken names, wording for each kind of display, one click to show names, and connecting and disconnecting with made-up settings files in a folder of their own, including a file with comments and a missing program. Pictures with made-up content were reviewed in dark, light and high contrast at 460 and 280.
+- Not run: Connect against real Claude Code settings, Narrator on the new page, and a card near its full height at 150%.
+
 ## Agent timelines
 
-- The Tasks window shows when each task ran and when it waited for you, as one bar and in words. A line below sums up everything that ended since Island started. The card only says how long a task took.
-- Known only from the status Island already receives: states and times. Kept in memory, cleared on exit, and absent on displays that hide names. How many tokens or how much money a session used is not known, because Island never reads what a session says.
-- Tests: working and waiting time, repeated states, a clock set back, the limit of 500 changes, totals after a row is dismissed, the button in the Tasks window but not on the card, and nothing left after details are withdrawn. Pictures were reviewed in dark and light at 560 and 360.
+- The Tasks window shows when each task ran and when it waited for you, as one bar and in words. A line below sums up everything that ended since Island started. The card has the same button.
+- Known only from the status Island already receives: states and times. Kept in memory, cleared on exit, and absent on mirrored and unconfirmed displays. How many tokens or how much money a session used is not known, because Island never reads what a session says.
+- Tests: working and waiting time, repeated states, a clock set back, the limit of 500 changes, totals after a row is dismissed, the button in the Tasks window and on the card, and nothing left after details are withdrawn. Pictures were reviewed in dark and light at 560 and 360.
 - Not run: a timeline from a real Claude Code session.
 
 ## Desktop widget

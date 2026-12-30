@@ -23,14 +23,13 @@ public class LyricsTests
         lyrics.Changed += desk.Windows.Refresh;
         lyrics.Apply(true);
         desk.Media.OfferPlayers(true);
+        desk.Shelf.Apply(true);
         desk.Play(null); // At 0:30 of 3:20.
         Assert.Empty(service.Asked); // Nobody is looking.
         Assert.True(desk.Counts.TrySetExpanded(true));
-        Click(desk.Closed.MusicButton);
         Assert.Empty(service.Asked); // This display must not name the song.
 
         Assert.True(desk.Details.TrySetExpanded(true));
-        Click(desk.Open.MusicButton);
         RecordingTests.WaitFor(() => lyrics.Work.IsCompleted && desk.Open.Media.LyricsPart.IsVisible);
         Settle(desk);
         Fits(desk.Details);
@@ -48,9 +47,9 @@ public class LyricsTests
         Assert.Equal(("", "♪", "one"), Lines(desk.Open)); // Before the first line.
         Assert.Single(service.Asked); // Known by now.
 
-        Click(desk.Open.TasksButton);
+        Click(desk.Open.ShelfButton);
         Assert.Equal(("", "", ""), Lines(desk.Open)); // Nothing personal stays in a page that is not open.
-        Click(desk.Open.MusicButton);
+        Click(desk.Open.MainButton);
         lyrics.Apply(false);
         Assert.False(desk.Open.Media.LyricsPart.IsVisible);
     });

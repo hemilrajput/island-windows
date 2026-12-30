@@ -1,4 +1,5 @@
 using Island.Core.Agents;
+using Island.Windows.Agents;
 
 namespace Island.Cli;
 
@@ -48,9 +49,9 @@ internal static class ConnectCommand
                 return 0;
             }
 
-            Replace(path, current, next);
+            ClaudeSettings.Replace(path, current, next);
             Console.WriteLine(args[0] == "--connect"
-                ? $"Connected. Also turn on Claude Code in Island's settings. Changed: {path}"
+                ? $"Connected. Also choose Connect under Integrations in Island's settings. Changed: {path}"
                 : $"Disconnected. Changed: {path}");
             return 0;
         }
@@ -58,32 +59,6 @@ internal static class ConnectCommand
         {
             Console.Error.WriteLine($"island: could not update {path} ({error.GetType().Name}). Nothing was changed.");
             return 1;
-        }
-    }
-
-    private static void Replace(string path, string? expected, string next)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temporary = $"{path}.island-{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllText(temporary, next);
-            if (expected is null)
-            {
-                File.Move(temporary, path);
-                return;
-            }
-
-            if (File.ReadAllText(path) != expected)
-            {
-                throw new IOException("The file changed while it was being edited.");
-            }
-
-            File.Replace(temporary, path, $"{path}.island-backup");
-        }
-        finally
-        {
-            File.Delete(temporary);
         }
     }
 }

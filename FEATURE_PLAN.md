@@ -75,7 +75,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 ### I-36 · Widgets (L)
 - **You see:** clock, world clock, weather, to-do, notes, countdown, batteries, PC stats and others, in the card or on the desktop.
 - **Order:** offline widgets first. Weather comes next, with a chosen place rather than automatic location.
-- **Built so far:** the Home page with clock, battery, network and PC load, and the same at rest in the small island. Weather for a chosen city on Home and world clocks on the Time page. A Notes page with a to-do list and a note. The Home page can also sit on the desktop. Still open: batteries of headsets and other devices.
+- **Built so far:** the overview on the card with clock, battery, network and PC load, and the same at rest in the small island. Weather for a chosen city on Home and world clocks on the Time page. A Notes page with a to-do list and a note. The Home page can also sit on the desktop. Still open: batteries of headsets and other devices.
 
 ### I-37 · Windows notifications (L)
 - **You see:** notifications in the island, one list, and rules per app.
@@ -112,7 +112,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 
 ### I-43 · Agent sessions (L)
 - **You see:** a timeline and usage for Claude Code sessions.
-- **Built:** when each task worked and waited, and totals since Island started. Usage would mean reading session files, so it is not built.
+- **Built:** connecting with one click, when each task worked and waited, and totals since Island started. Usage would mean reading session files, so it is not built.
 - **Rule:** status stays read-only. Replying, stopping or approving from Island needs a new decision, because [SECURITY.md](SECURITY.md) forbids it today. Codex is not planned.
 
 ## M11 · Taskbar and wallpaper

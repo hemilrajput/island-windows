@@ -40,42 +40,30 @@
             <Border x:Name="ProcessorPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
                 <StackPanel VerticalAlignment="Center">
                     <local:Dial x:Name="ProcessorDial" Width="44" Height="44" Glyph="&#xEEA1;" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
-                        <TextBlock x:Name="ProcessorLabel" Text="CPU" FontSize="12" Margin="0,0,5,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Island.Secondary}" />
-                        <TextBlock x:Name="ProcessorText" FontSize="14" FontWeight="SemiBold" />
-                    </StackPanel>
+                    <TextBlock x:Name="ProcessorText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,0" />
                 </StackPanel>
             </Border>
             <Border x:Name="MemoryPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
                 <StackPanel VerticalAlignment="Center">
                     <local:Dial x:Name="MemoryDial" Width="44" Height="44" Glyph="&#xEEA0;" Brush="{DynamicResource Island.FlowEnd}" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
-                        <TextBlock x:Name="MemoryLabel" Text="RAM" FontSize="12" Margin="0,0,5,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Island.Secondary}" />
-                        <TextBlock x:Name="MemoryText" FontSize="14" FontWeight="SemiBold" />
-                    </StackPanel>
+                    <TextBlock x:Name="MemoryText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,0" />
                 </StackPanel>
             </Border>
             <Border x:Name="GraphicsPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
                 <StackPanel VerticalAlignment="Center">
                     <local:Dial x:Name="GraphicsDial" Width="44" Height="44" Glyph="&#xE7F4;" Brush="{DynamicResource Island.FlowMiddle}" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
-                        <TextBlock x:Name="GraphicsLabel" Text="GPU" FontSize="12" Margin="0,0,5,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Island.Secondary}" />
-                        <TextBlock x:Name="GraphicsText" FontSize="14" FontWeight="SemiBold" />
-                    </StackPanel>
+                    <TextBlock x:Name="GraphicsText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,0" />
                 </StackPanel>
             </Border>
             <!-- The temperature where the PC tells, otherwise how full its drive is. -->
             <Border x:Name="LastPart" Style="{DynamicResource Island.Block}" CornerRadius="14">
                 <StackPanel VerticalAlignment="Center">
                     <local:Dial x:Name="LastDial" Width="44" Height="44" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
-                        <TextBlock x:Name="LastLabel" FontSize="12" Margin="0,0,5,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Island.Secondary}" />
-                        <TextBlock x:Name="LastText" FontSize="14" FontWeight="SemiBold" />
-                    </StackPanel>
+                    <TextBlock x:Name="LastText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,7,0,0" />
                 </StackPanel>
             </Border>
         </local:SquareGrid>
-        <!-- What this display leaves out, in one quiet line. -->
+        <!-- The desktop only. A card has a lock at the top. -->
         <DockPanel x:Name="PrivacyRow" Margin="4,10,0,0">
             <Button x:Name="PrivacyButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallQuietButton}" Click="OnSettings" />
             <ContentControl Style="{DynamicResource Island.Glyph}" DockPanel.Dock="Left" Content="&#xE72E;" FontSize="13" Margin="0,0,8,0" Foreground="{DynamicResource Island.Secondary}" />

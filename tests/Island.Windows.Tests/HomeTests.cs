@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Island.Core.Clips;
+using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Pc;
 using Island.Core.Settings;
@@ -21,25 +22,29 @@ namespace Island.Windows.Tests;
 public class HomeTests
 {
     [Fact]
-    public void Card_opens_on_the_overview_unless_a_task_waits() => Run(() =>
+    public void Lock_stands_for_hidden_names_and_asks_for_that_display() => Run(() =>
     {
         using Desk desk = WithPc();
-        desk.Report("one"); // Failed, so unread.
+        List<Surface> asked = [];
+        desk.Windows.PrivacyRequested += asked.Add;
+        desk.Report("one");
         desk.Expand(true);
-        Assert.Equal((CardPage.Home, CardPage.Home), (desk.Details.Page, desk.Counts.Page));
-        Assert.Equal("one", desk.Open.Home.TasksTile.Label);
-        Assert.Equal(("Tasks", "1 unread"), (desk.Closed.Home.TasksTile.Label, desk.Closed.Home.TasksTile.State));
-        Assert.False(desk.Open.Home.PrivacyRow.IsVisible);
-        Assert.True(desk.Closed.Home.PrivacyRow.IsVisible); // One line, and everything else is still there.
-        Click(desk.Open.Home.TasksTile);
-        Assert.Equal(CardPage.Tasks, desk.Details.Page);
+        Assert.False(desk.Open.PrivacyButton.IsVisible);
+        Assert.False(desk.Open.Home.TasksTile.IsVisible); // The rows above say it.
+        desk.Windows.SetRedacted(true);
+        Assert.False(desk.Open.PrivacyButton.IsVisible); // Only for a moment, and nobody can change it.
+        desk.Windows.SetRedacted(false);
 
-        desk.Expand(false);
-        CardPageTests.Report(desk.Tasks, "two", TaskState.Waiting);
-        desk.Expand(true);
-        Assert.Equal((CardPage.Tasks, CardPage.Tasks), (desk.Details.Page, desk.Counts.Page));
-        Click(desk.Open.HomeButton);
-        Assert.True(desk.Open.Home.TasksTile.IsOn);
+        // Not saved yet: what happens can be read, but not in which project.
+        (Topology topology, IslandSettings settings) = desk.Applied;
+        settings = SettingsEditor.UpdateProfile(settings, settings.Profiles[0].Id, p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Generic } });
+        desk.Windows.Apply(DisplayPolicy.MatchProfiles(topology, settings), settings);
+        TaskRow row = desk.Open.Tasks.List.Items.Cast<TaskRow>().Single();
+        Assert.Equal(("", "Build · Build failed"), (row.Project, row.Text));
+        Assert.True(desk.Open.PrivacyButton.IsVisible);
+        Assert.EndsWith("Show them", AutomationProperties.GetName(desk.Open.PrivacyButton));
+        Click(desk.Open.PrivacyButton);
+        Assert.Equal(desk.Details.SurfaceId, Assert.Single(asked).Id);
     });
 
     [Theory]
@@ -79,11 +84,12 @@ public class HomeTests
         desk.Pc.Apply(true);
         desk.FillPersonal();
         desk.Expand(true);
-        Click(desk.Open.HomeButton);
+        Click(desk.Open.MainButton);
         Settle(desk);
-        FrameworkElement[] tiles = [.. desk.Open.Home.Tiles.Children.Cast<FrameworkElement>(), .. desk.Open.Home.Stats.Children.Cast<FrameworkElement>()];
-        Assert.Equal(8, tiles.Length);
-        Assert.All(tiles, t => Assert.Equal(t.ActualWidth, t.ActualHeight, 1.0));
+        FrameworkElement[] tiles = [.. desk.Open.Home.Tiles.Children.Cast<FrameworkElement>().Where(t => t.IsVisible), .. desk.Open.Home.Stats.Children.Cast<FrameworkElement>()];
+        Assert.Equal(7, tiles.Length);
+        Assert.All(tiles.Skip(1), t => Assert.Equal(t.ActualWidth, t.ActualHeight, 1.0)); // The first of three takes two places.
+        Assert.Equal(tiles[1].ActualHeight, tiles[0].ActualHeight, 1.0);
     });
 
     [Fact]
@@ -94,7 +100,7 @@ public class HomeTests
         desk.Windows.Refresh();
         desk.Expand(true);
         Click(desk.Open.Home.TimerTile);
-        Assert.Equal((CardPage.Home, "25:00"), (desk.Details.Page, desk.Open.Home.TimerTile.State));
+        Assert.Equal((CardPage.Main, "25:00"), (desk.Details.Page, desk.Open.Home.TimerTile.State));
         desk.Clock.Now += TimeSpan.FromSeconds(5);
         Until(() => desk.Open.Home.TimerTile.State == "24:55"); // By itself.
         Click(desk.Open.Home.TimerTile);
@@ -106,27 +112,29 @@ public class HomeTests
     public void Pc_is_measured_only_while_someone_looks() => Run(() =>
     {
         using Desk desk = WithPc();
+        desk.Shelf.Apply(true);
+        desk.Windows.Refresh();
         Assert.False(desk.Pc.IsSampling);
         desk.Expand(true);
         Assert.True(desk.Pc.IsSampling);
         Until(() => desk.Open.Home.ProcessorText.Text == "24%");
-        Assert.Equal(("41%", "12%", "63%", "Disk"), (desk.Open.Home.MemoryText.Text, desk.Open.Home.GraphicsText.Text, desk.Open.Home.LastText.Text, desk.Open.Home.LastLabel.Text));
+        Assert.Equal(("41%", "12%", "Disk 63%"), (desk.Open.Home.MemoryText.Text, desk.Open.Home.GraphicsText.Text, AutomationProperties.GetName(desk.Open.Home.LastText)));
         Assert.Equal(1, desk.Samplers); // Shared by both displays.
 
-        Click(desk.Open.TasksButton);
+        Click(desk.Open.ShelfButton);
         Assert.True(desk.Pc.IsSampling); // The other display still shows it.
-        Click(desk.Closed.TasksButton);
+        Click(desk.Closed.ShelfButton);
         Assert.False(desk.Pc.IsSampling);
         Until(() => desk.Samplers == 0);
 
-        Click(desk.Open.HomeButton);
+        Click(desk.Open.MainButton);
         Assert.Equal("–", desk.Open.Home.ProcessorText.Text); // Never an old number.
         desk.Expand(false);
         Until(() => desk.Samplers == 0);
         desk.Expand(true);
         desk.Pc.Apply(false);
         Assert.False(desk.Pc.IsSampling);
-        Assert.Equal(CardPage.Tasks, desk.Details.Page);
+        Assert.Equal((CardPage.Main, false), (desk.Details.Page, desk.Open.Home.IsVisible));
         Until(() => desk.Samplers == 0);
     });
 
@@ -157,7 +165,7 @@ public class HomeTests
         Assert.Equal(["Clock", "Network"], Shown(168));
         CardPageTests.Report(desk.Tasks, "one", TaskState.Waiting);
         Assert.False(window.Glance.IsVisible);
-        Assert.Equal("1 waiting", window.Summary.Text);
+        Assert.Equal(("1", "1 waiting"), (window.Summary.Text, AutomationProperties.GetName(window.Summary)));
 
         string[] Shown(double width)
         {
@@ -201,7 +209,8 @@ public class HomeTests
             return Seen(island);
         }
 
-        static string Seen(IslandWindow island) => island.Glance.IsVisible ? "time" : island.Summary.Text;
+        static string Seen(IslandWindow island) =>
+            island.Glance.IsVisible ? "time" : AutomationProperties.GetName(island.Summary) is { Length: > 0 } said ? said : island.Summary.Text;
     });
 
     [Fact]

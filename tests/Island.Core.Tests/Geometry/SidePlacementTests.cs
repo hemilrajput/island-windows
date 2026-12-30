@@ -7,7 +7,7 @@ namespace Island.Core.Tests.Geometry;
 
 public class SidePlacementTests
 {
-    private static readonly PixelRect Tall = new(0, 0, 1920, 1032);
+    private static readonly PixelRect Tall = new(0, 0, 2560, 1552);
 
     [Theory]
     [InlineData(PanelAnchor.LeftSide)]
@@ -29,10 +29,18 @@ public class SidePlacementTests
         foreach (int offset in new[] { 0, 200, 4096 })
         {
             EffectiveDisplay display = Resolve(work, PanelAnchor.RightSide, offset); // 125%: the tallest page does not fit below the middle.
-            PixelRect[] pages = [.. new[] { 160, 300, 440 }.Select(h => Bounds(work, 120, display.Expanded(new Dip(h))))];
-            Assert.Single(pages.Select(p => p.Top).Distinct());
-            Assert.All(pages, p => Assert.True(work.Contains(p)));
-            Assert.True(pages[0].Top <= Bounds(work, 120, display.Compact).Top);
+            PixelRect small = Bounds(work, 120, display.Compact);
+            PixelRect[] pages = [.. new[] { 440, 600, 720 }.Select(h => Bounds(work, 120, display.Expanded(new Dip(h))))];
+            if (offset == 0)
+            {
+                Assert.Single(pages.Select(p => p.Top).Distinct());
+            }
+
+            foreach (PixelRect page in pages.Append(Bounds(work, 120, display.Expanded(new Dip(120)))))
+            {
+                Assert.True(work.Contains(page));
+                Assert.True(page.Top <= small.Top && page.Bottom >= small.Bottom); // Else the card would close under the pointer.
+            }
         }
     }
 

@@ -107,7 +107,7 @@ public class WidgetTests
         HomeView view = desk.Windows.Widgets.Windows.First().View;
         Assert.False(view.DropZone.IsVisible);
         Click(view.TasksTile);
-        Assert.Equal((desk.Details.SurfaceId, CardPage.Tasks), (desk.Windows.Expanded, desk.Details.Page));
+        Assert.Equal((desk.Details.SurfaceId, CardPage.Main), (desk.Windows.Expanded, desk.Details.Page));
         Click(view.NextTile);
         Assert.Equal(CardPage.Time, desk.Details.Page);
         Click((System.Windows.Controls.Button)view.SitesRow.Children[0]);

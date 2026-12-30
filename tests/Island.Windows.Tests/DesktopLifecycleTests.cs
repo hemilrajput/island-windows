@@ -203,15 +203,16 @@ public class DesktopLifecycleTests
             TaskState.Failed, hub.Now, ExitCode: 1);
         Assert.Equal(ReduceResult.Accepted, hub.Report(task));
         TaskItem item = hub.Snapshot.Items[0];
+        IslandFeeds feeds = IslandFeeds.Create(hub);
         window.SetView(IslandView.Expanded);
         window.Show();
-        window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
-        window.SetAlert(CardPageTests.Alert(item), PrivacyLevel.Details, inline: true);
+        window.Update(feeds, PrivacyReason.None);
+        window.SetAlert(CardPageTests.Alert(item), PrivacyReason.None, inline: true);
         window.UpdateLayout();
         Assert.Contains("secret-project", Texts(window));
 
-        window.SetTasks(hub, hub.Snapshot, PrivacyReason.CountsOnly);
-        window.SetAlert(CardPageTests.Alert(item), PrivacyLevel.Generic, inline: true);
+        window.Update(feeds, PrivacyReason.CountsOnly);
+        window.SetAlert(CardPageTests.Alert(item), PrivacyReason.CountsOnly, inline: true);
         window.UpdateLayout();
         Assert.DoesNotContain("secret-project", Texts(window));
         window.Close();
@@ -340,20 +341,21 @@ public class DesktopLifecycleTests
         }
 
         Assert.False(hub.HasTimer); // Nothing active, so nothing can become stale.
+        IslandFeeds feeds = IslandFeeds.Create(hub);
         var window = new IslandWindow { ShowActivated = false, Left = 0, Top = 0, Width = 380, Height = 320 };
-        window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
+        window.Update(feeds, PrivacyReason.None);
         window.Show();
         Assert.Equal(0, window.Tasks.RowCount);
         Assert.False(window.Tasks.HasTimer);
 
         window.SetView(IslandView.Expanded);
-        window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
+        window.Update(feeds, PrivacyReason.None);
         Wait(50);
-        Assert.Equal(50, window.Tasks.RowCount);
+        Assert.Equal(PanelSpec.VisibleRows, window.Tasks.RowCount);
         Assert.True(window.Tasks.HasTimer); // Someone can see the ages now.
 
         window.SetView(IslandView.Compact);
-        window.SetTasks(hub, hub.Snapshot, PrivacyReason.None);
+        window.Update(feeds, PrivacyReason.None);
         Assert.Equal(0, window.Tasks.RowCount);
         Assert.False(window.Tasks.HasTimer);
         window.Close();
@@ -602,9 +604,7 @@ public class DesktopLifecycleTests
         windows.Apply(topology, IslandSettings.Default with { Shape = IslandShape.Attached, Motion = MotionMode.Off });
         Assert.False(window.Strip.IsVisible);
         Assert.True(host.TrySetExpanded(true));
-        Assert.True(window.BoardButton.IsVisible);
-        window.BoardButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.Equal([B.Id, B.Id], requests);
+        Assert.Equal([B.Id], requests); // The card has everything, so it leads to no other window.
         Assert.Equal(1, hub.Snapshot.Status.Unread);
     });
 
@@ -629,71 +629,26 @@ public class DesktopLifecycleTests
     });
 
     [Fact]
-    public void Counts_card_is_short_and_leads_to_settings_for_its_display() => OnDispatcher(() =>
+    public void One_click_shows_names_where_the_user_may_decide_that() => OnDispatcher(() =>
     {
         Surface saved = A with { Identity = new DisplayIdentity("f", "m") };
         Surface other = B with { Identity = new DisplayIdentity("g", "n") }; // Recognised but never saved.
         var id = new ProfileId(Guid.NewGuid());
-        IslandSettings settings = SettingsEditor.UpdateProfile(
-            SettingsEditor.AddProfile(IslandSettings.Default, saved.Identity!, id, "Laptop"), id,
-            p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Details } });
-        using var windows = new WindowCoordinator(IslandFeeds.Create(Hub()));
-        SurfaceId? requested = null;
-        windows.SettingsRequested += surface => requested = surface;
-        windows.SetReliable(true);
-        windows.Apply(DisplayPolicy.MatchProfiles(new Topology(1, [saved, other]), settings), settings);
+        IslandSettings settings = SettingsEditor.AddProfile(IslandSettings.Default, saved.Identity!, id, "Laptop");
+        Assert.Equal([PrivacyReason.CountsOnly, PrivacyReason.Unsaved], Reasons(settings));
 
-        IslandHost details = windows.Hosts.Single(h => h.SurfaceId == saved.Id), counts = windows.Hosts.Single(h => h.SurfaceId == B.Id);
-        Assert.True(details.TrySetExpanded(true));
-        Assert.True(counts.TrySetExpanded(true));
-        long full = Height(details);
-        CardPageTests.Fits(details);
-        CardPageTests.Fits(counts); // Room to offer the personal display.
-        Assert.Null(Button(details));
+        settings = SettingsEditor.ShowNames(settings, Screens(settings)[0], new ProfileId(Guid.NewGuid()), "Display 1")!;
+        Assert.Equal([PrivacyReason.None, PrivacyReason.Unsaved], Reasons(settings));
+        settings = SettingsEditor.ShowNames(settings, Screens(settings)[1], new ProfileId(Guid.NewGuid()), "Display 2")!;
+        Assert.Equal([PrivacyReason.None, PrivacyReason.None], Reasons(settings));
+        Assert.Equal(["Laptop", "Display 2"], settings.Profiles.Select(p => p.Label));
 
-        Button button = Button(counts)!;
-        Assert.True(button.TransformToAncestor(Root(counts)).Transform(new Point(0, button.ActualHeight)).Y <= Height(counts) - 15);
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.Equal(B.Id, requested);
+        Assert.Null(SettingsEditor.ShowNames(settings, Screens(settings)[0], id, "x")); // Nothing is hidden there.
+        Assert.Null(SettingsEditor.ShowNames(settings, other with { IsClone = true }, id, "x"));
+        Assert.Null(SettingsEditor.ShowNames(settings, B, id, "x")); // Windows cannot tell which one it is.
 
-        var card = (IslandWindow)Root(counts);
-        Assert.Equal(PrivacyText.Message(PrivacyReason.Unsaved), card.Tasks.Reason.Text);
-        SurfaceId? asked = null;
-        windows.PersonalRequested += surface => asked = surface;
-        Assert.True(card.Tasks.PersonalButton.IsVisible);
-        Assert.False(((IslandWindow)Root(details)).Tasks.PersonalButton.IsVisible);
-        card.Tasks.PersonalButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.Equal(B.Id, asked);
-
-        windows.SetOccupied(new HashSet<SurfaceId> { saved.Id });
-        Assert.Null(windows.FindPersonal(B.Id));
-        Assert.False(card.Tasks.PersonalButton.IsVisible);
-        windows.SetOccupied(new HashSet<SurfaceId>());
-        Assert.Equal(saved.Id, windows.FindPersonal(B.Id)?.Id);
-
-        windows.SetRedacted(true); // Details are withheld, so this card shrinks too.
-        CardPageTests.Fits(details);
-        Assert.False(card.Tasks.PersonalButton.IsVisible); // Nothing is trusted until a scan confirms it.
-        Assert.Equal(PrivacyText.Message(PrivacyReason.Unverified), card.Tasks.Reason.Text);
-        windows.SetRedacted(false);
-        Assert.Equal(full, Height(details));
-
-        windows.Apply(DisplayPolicy.MatchProfiles(new Topology(2, [other]), settings), settings);
-        Assert.False(card.Tasks.PersonalButton.IsVisible); // The personal display is gone.
-        CardPageTests.Fits(counts);
-
-        // Each window converts with the DPI of the real monitor it is on.
-        static long Height(IslandHost h) =>
-            (long)Math.Round(((IslandWindow)HwndSource.FromHwnd(h.Handle).RootVisual).Destination.Height);
-
-        static Visual Root(IslandHost h) => System.Windows.Interop.HwndSource.FromHwnd(h.Handle).RootVisual;
-
-        static Button? Button(IslandHost h)
-        {
-            var window = (IslandWindow)Root(h);
-            window.UpdateLayout();
-            return window.Tasks.ChooseButton.IsVisible ? window.Tasks.ChooseButton : null;
-        }
+        IReadOnlyList<Surface> Screens(IslandSettings current) => DisplayPolicy.MatchProfiles(new Topology(1, [saved, other]), current).Screens;
+        IEnumerable<PrivacyReason> Reasons(IslandSettings current) => Screens(current).Select(s => DisplayPolicy.Resolve(s, current).Reason);
     });
 
     [Fact]
@@ -915,7 +870,7 @@ public class DesktopLifecycleTests
 
         details.TrySetExpanded(true);
         counts.TrySetExpanded(true);
-        Assert.Equal((CardPage.Music, CardPage.Music), (details.Page, counts.Page)); // No task needs a look.
+        Assert.Equal((CardPage.Main, CardPage.Main), (details.Page, counts.Page));
         CardPageTests.Fits(details);
         CardPageTests.Fits(counts);
         Assert.True(Height(counts) < Height(details)); // Only the buttons.

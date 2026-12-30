@@ -103,19 +103,26 @@
                     </local:FirstFit>
                 </Grid>
             </DockPanel>
-            <DockPanel x:Name="Banner" Visibility="Collapsed" Margin="15,0">
-                <local:StatusMark x:Name="BannerSymbol" DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Center" />
-                <TextBlock x:Name="BannerText" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis" MaxHeight="44" AutomationProperties.LiveSetting="Polite" />
+            <DockPanel x:Name="Banner" Visibility="Collapsed" Margin="15,0,13,0">
+                <local:StatusMark x:Name="BannerSymbol" DockPanel.Dock="Left" Width="36" Height="36" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <Button x:Name="BannerOpen" DockPanel.Dock="Right" Style="{DynamicResource Island.IconButton}" FontSize="15" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                        Content="&#xE8A7;" AutomationProperties.Name="Go to it" ToolTip="Go to it" Click="OnBannerOpen" />
+                <StackPanel VerticalAlignment="Center">
+                    <DockPanel>
+                        <TextBlock x:Name="BannerTool" DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Margin="0,1,7,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="BannerText" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxHeight="40"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </DockPanel>
+                    <TextBlock x:Name="BannerNote" FontSize="12" Margin="0,1,0,1" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Island.Secondary}" />
+                </StackPanel>
             </DockPanel>
             <DockPanel x:Name="Card" Visibility="Collapsed" Margin="15,11,15,15">
                 <DockPanel x:Name="Header" DockPanel.Dock="Top" Height="34" Margin="0,0,0,12">
                     <!-- The accessible names of the tabs are set in code, because the open one reads differently. -->
                     <Border x:Name="Tabs" DockPanel.Dock="Left" Style="{DynamicResource Island.Strip}" Visibility="Collapsed">
                         <StackPanel x:Name="TabStrip" Orientation="Horizontal">
-                            <local:GlyphButton x:Name="MusicButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE8D6;" Content="Music" Visibility="Collapsed" Click="OnTab" />
-                            <local:GlyphButton x:Name="HomeButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE80F;" Content="Home" Visibility="Collapsed" Click="OnTab" />
-                            <local:GlyphButton x:Name="TasksButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE9D5;" Content="Tasks" Click="OnTab" />
+                            <local:GlyphButton x:Name="MainButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE80F;" Content="Island" Click="OnTab" />
                             <local:GlyphButton x:Name="TimeButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE916;" Content="Time" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="NotesButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE70B;" Content="Notes" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="ShelfButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE8F1;" Content="Shelf" Visibility="Collapsed" Click="OnTab" />
@@ -123,12 +130,10 @@
                             <local:GlyphButton x:Name="ControlsButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE9E9;" Content="Controls" Visibility="Collapsed" Click="OnTab" />
                         </StackPanel>
                     </Border>
-                    <TextBlock x:Name="Heading" DockPanel.Dock="Left" Text="Tasks" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
-                               AutomationProperties.HeadingLevel="Level1" />
                     <Border x:Name="Tools" DockPanel.Dock="Right" Style="{DynamicResource Island.Strip}">
                         <StackPanel Orientation="Horizontal">
-                            <Button x:Name="BoardButton" Style="{DynamicResource Island.StripButton}" Content="&#xE8A7;"
-                                    AutomationProperties.Name="Open Tasks window" ToolTip="Open Tasks window" Click="OnBoardButton" />
+                            <!-- What this display leaves out, and the one click that changes it. -->
+                            <Button x:Name="PrivacyButton" Style="{DynamicResource Island.StripButton}" Content="&#xE72E;" Visibility="Collapsed" Click="OnPrivacy" />
                             <Button x:Name="MicrophoneButton" Style="{DynamicResource Island.StripButton}" Visibility="Collapsed" Click="OnMicrophone" />
                             <Button x:Name="SettingsButton" Style="{DynamicResource Island.StripButton}" Content="&#xE713;" AutomationProperties.Name="Settings" ToolTip="Settings" Click="OnSettings" />
                         </StackPanel>
@@ -161,22 +166,23 @@
                     </DockPanel>
                 </Border>
                 <Grid x:Name="Pages">
-                    <DockPanel x:Name="TasksPage">
-                        <local:StatusChips x:Name="Chips" DockPanel.Dock="Top" Margin="0,0,0,12" />
-                        <!-- The scroll bar uses the card's own margin. -->
-                        <ScrollViewer x:Name="TasksScroll" Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False"
-                                      Margin="0,0,-14,0" Padding="0,0,14,0">
-                            <local:TaskListView x:Name="Tasks" />
-                        </ScrollViewer>
-                    </DockPanel>
                     <local:ShelfView x:Name="Shelf" Visibility="Collapsed" />
                     <local:ClipboardView x:Name="Clips" Visibility="Collapsed" />
                     <!-- Scrolls only when the page is taller than the largest card. -->
                     <ScrollViewer x:Name="OtherPages" Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False"
-                                  Margin="0,0,-14,0" Padding="0,0,14,0" Visibility="Collapsed">
+                                  Margin="0,0,-14,0" Padding="0,0,14,0">
                         <Grid>
-                            <local:HomeView x:Name="Home" Visibility="Collapsed" />
-                            <local:NowPlayingView x:Name="Media" Visibility="Collapsed" />
+                            <!-- Everything at once: the song, what is going on, and the overview. A question comes before the song. -->
+                            <Grid x:Name="Main">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <local:NowPlayingView x:Name="Media" Visibility="Collapsed" />
+                                <local:TaskListView x:Name="Tasks" Grid.Row="1" ShowsTimelines="True" />
+                                <local:HomeView x:Name="Home" Grid.Row="2" Visibility="Collapsed" />
+                            </Grid>
                             <local:TimeView x:Name="Time" Visibility="Collapsed" />
                             <local:NotesView x:Name="Notes" Visibility="Collapsed" />
                             <local:ControlsView x:Name="Controls" Visibility="Collapsed" />

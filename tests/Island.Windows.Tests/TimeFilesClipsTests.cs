@@ -60,22 +60,15 @@ public class TimeFilesClipsTests
             FitAll();
         }
 
-        desk.Pc.Apply(false);
-        desk.Notes.Apply(false);
-        Assert.Equal(width == 1920 && shape == IslandShape.Floating, Tab(desk.Open, CardPage.Clipboard).ShowsName);
-        desk.Pc.Apply(true);
-        desk.Notes.Apply(true);
         foreach (CardPage page in Enum.GetValues<CardPage>())
         {
             Click(Tab(desk.Open, page));
             Settle(desk);
-            Assert.Equal(width == 1920, desk.Open.BoardButton.IsVisible); // Eight tabs leave no room for it on the narrowest card.
-            Button[] tools = width == 1920 ? [desk.Open.BoardButton, desk.Open.SettingsButton] : [desk.Open.SettingsButton];
+            Button[] tools = [desk.Open.SettingsButton];
             Rect[] targets = [.. Enum.GetValues<CardPage>().Select(p => (Button)Tab(desk.Open, p)).Concat(tools).Select(b => Bounds(b, desk.Open))];
             Assert.All(targets, t => Assert.True(t.Width >= (width == 1920 ? 28 : 24) && t.Height >= 28, $"{t} on {page} at {width}"));
             Assert.All(targets.Zip(targets.Skip(1)), pair => Assert.True(pair.First.Right <= pair.Second.Left + 0.5, $"{pair} on {page} at {width}"));
             Assert.True(targets[^1].Right <= desk.Open.ShapeBounds.Width);
-            Assert.False(Tab(desk.Open, page).ShowsName); // No room for a name beside eight tabs.
         }
 
         void FitAll()
@@ -139,7 +132,7 @@ public class TimeFilesClipsTests
         Assert.False(desk.Open.Time.IsTicking);
         desk.Time.TogglePause();
         Assert.True(desk.Open.Time.IsTicking);
-        Click(desk.Open.TasksButton);
+        Click(desk.Open.MainButton);
         Assert.False(desk.Open.IsCounting || desk.Open.Time.IsTicking);
 
         desk.Expand(false);
@@ -158,7 +151,7 @@ public class TimeFilesClipsTests
         Assert.StartsWith("23:", desk.Open.Summary.Text); // Right from the first frame.
         Report(desk.Tasks, "two", TaskState.Waiting);
         Assert.False(desk.Open.IsCounting);
-        Assert.Equal("1 waiting", desk.Open.Summary.Text);
+        Assert.Equal("1", desk.Open.Summary.Text);
     });
 
     [Fact]
@@ -207,7 +200,7 @@ public class TimeFilesClipsTests
         Assert.Equal(("Timer finished", "Timer finished"), (desk.Open.Summary.Text, desk.Closed.Summary.Text));
         Report(desk.Tasks, "one", TaskState.Waiting);
         desk.Expand(true);
-        Assert.Equal(CardPage.Tasks, desk.Details.Page); // Someone waiting comes first.
+        Assert.Equal(CardPage.Main, desk.Details.Page); // Someone waiting comes first.
     });
 
     [Fact]
@@ -222,7 +215,7 @@ public class TimeFilesClipsTests
         Assert.False(desk.Open.Time.ReminderPart.IsVisible);
         Fits(desk.Details);
         desk.Windows.SetRedacted(true); // For example while a display change is not confirmed.
-        Assert.Equal(CardPage.Tasks, desk.Details.Page);
+        Assert.Equal(CardPage.Main, desk.Details.Page);
         Assert.DoesNotContain("secret", Words(desk.Open));
     });
 
@@ -365,7 +358,7 @@ public class TimeFilesClipsTests
         Assert.False(desk.Closed.Shelf.SelectButton.IsVisible); // Counts only, so there is nothing to choose from.
 
         shelf.Toggle(rows[1].Id);
-        Click(desk.Open.TasksButton);
+        Click(desk.Open.MainButton);
         Click(desk.Open.ShelfButton);
         Assert.DoesNotContain(shelf.List.Items.Cast<ShelfRow>(), r => r.IsSelected); // A selection does not outlive the page.
     });

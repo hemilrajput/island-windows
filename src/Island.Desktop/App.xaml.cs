@@ -12,6 +12,7 @@ using Island.Core.Controls;
 using Island.Core.Media;
 using Island.Core.Settings;
 using Island.Core.Tasks;
+using Island.Windows.Agents;
 using Island.Windows.Audio;
 using Island.Windows.Pc;
 using Island.Windows.Displays;
@@ -59,6 +60,7 @@ public partial class App : Application
     private WeatherHub? _weather;
     private NotesHub? _notes;
     private NotesWindow? _notesWindow;
+    private ClaudeHub? _claude;
     private AlertCoordinator? _alerts;
     private DispatcherTimer? _alertTimer;
     private readonly List<Alert> _held = [];
@@ -130,9 +132,17 @@ public partial class App : Application
         _recording = new RecordingHub(
             new WindowsRecorder(), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Island"),
             TimeProvider.System, Dispatcher);
+        _claude = new ClaudeHub(
+            () => ClaudeSettings.Find(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR")),
+            Path.Combine(AppContext.BaseDirectory, "island.exe"));
+        _claude.ReceiveRequested += on =>
+            _settings.Update(s => s with { Integrations = s.Integrations with { ClaudeCode = on } }, prompt: true);
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather, _notes, _sites));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather, _notes, _sites, _claude));
         _sites.Changed += _windows.Refresh;
+        _claude.Changed += _windows.Refresh;
+        _claude.Changed += UpdateSettingsWindow;
         _notes.Changed += _windows.Refresh;
         _weather.Changed += _windows.Refresh;
         _lyrics.Changed += _windows.Refresh;
@@ -184,7 +194,6 @@ public partial class App : Application
         _windows.NotesRequested += OpenNotes;
         _windows.SongNamesRequested += () => _settings!.Update(s => s with { SongsEverywhere = true });
         _windows.PlayerRequested += (surface, site) => (site.Kind is null ? _sitesDoor! : _players!).Open(surface, site);
-        _windows.TestRequested += SendTest;
         _windows.CaptureRequested += (surface, kind) =>
         {
             if (_settings.Current.Capture)
@@ -193,12 +202,7 @@ public partial class App : Application
             }
         };
         _windows.RecordingRequested += ToggleRecording;
-        _windows.IntegrationsRequested += () =>
-        {
-            _windows.CollapseAll();
-            ShowIntegrations();
-        };
-        _windows.PersonalRequested += surface => OpenTasksOnPersonal(surface, t => _windows.Explain(surface, t));
+        _windows.PrivacyRequested += ShowNames;
         _displays.Unreliable += () => _windows.SetReliable(false);
         _displays.Updated += () =>
         {
@@ -343,6 +347,7 @@ public partial class App : Application
         IslandSettings settings = _settings!.Current;
         Theme.Apply(Resources, settings.Theme);
         _integrations!.Apply(settings.Integrations with { Codex = false }); // Unverified, so never started.
+        _claude!.Apply(settings.Integrations.ClaudeCode);
         _windowsMedia!.Apply(settings.NowPlaying);
         _startupFailed = !_startup.Apply(settings.LaunchAtSignIn);
         if (settings.PresentationHidden)
@@ -501,6 +506,23 @@ public partial class App : Application
     {
         ShowSettings();
         _settingsWindow!.ShowIntegrations();
+    }
+
+    /// <summary>The click on the lock is the decision. Where one click must not decide, Settings explain why.</summary>
+    private void ShowNames(Surface screen)
+    {
+        int number = SettingsWindow.Order(_topology).ToList().FindIndex(s => s.Id == screen.Id) + 1;
+        Surface? current = _displays!.IsPending ? null : _topology.Screens.FirstOrDefault(s => s.Id == screen.Id);
+        if (current is not null
+            && SettingsEditor.ShowNames(_settings!.Current, current, new ProfileId(Guid.NewGuid()), $"Display {number}") is { } next)
+        {
+            _settings.Update(_ => next, prompt: true);
+        }
+        else
+        {
+            _windows!.CollapseAll();
+            ShowSettingsFor(screen.Id);
+        }
     }
 
     private void OpenWindowsPage(WindowsPage page)
@@ -883,6 +905,18 @@ public partial class App : Application
             _settingsWindow.IdentifyRequested += Identify;
             _settingsWindow.TestRequested += SendTest;
             _settingsWindow.ClearClipsRequested += _clips!.Clear;
+            _settingsWindow.ClaudeRequested += on =>
+            {
+                if (on)
+                {
+                    _claude!.Connect();
+                }
+                else
+                {
+                    _claude!.Disconnect();
+                }
+            };
+            _claude!.Look();
             _settingsWindow.ConnectionTestRequested += async () =>
             {
                 string result = await _integrations!.TestAsync();
@@ -900,6 +934,7 @@ public partial class App : Application
     private void UpdateSettingsWindow()
     {
         _settingsWindow?.ShowIntegrationStatus(_integrations!.BuildStatus, _integrations.ClaudeStatus);
+        _settingsWindow?.ShowClaude(_claude!);
         _settingsWindow?.ShowStorage(_time!.HasProblem, _clips!.HasProblem);
         _settingsWindow?.ShowBlocker(_blocker!.Describe());
         _settingsWindow?.ShowCalendar(_calendar!.State, _calendar.Server, _calendar.HasProblem, _calendar.Skipped);

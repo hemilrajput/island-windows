@@ -44,7 +44,7 @@ public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyRe
         });
     }
 
-    public PanelSpec Banner => Compact with { Width = new Dip(320), Height = new Dip(64), RestHeight = Compact.Height };
+    public PanelSpec Banner => Compact with { Width = new Dip(360), Height = new Dip(64), RestHeight = Compact.Height };
 
     /// <summary>How round the drawn shape is.</summary>
     public Dip CornerRadius { get; init; } = new(IslandSettings.RoundestCorner);

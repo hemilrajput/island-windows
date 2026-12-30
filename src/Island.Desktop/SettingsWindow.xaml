@@ -124,7 +124,7 @@
                                         <local:SettingRow>
                                             <Label Content="Project _details" Target="{Binding ElementName=Privacy}" />
                                             <ComboBox x:Name="Privacy" MinWidth="200" MinHeight="32" SelectionChanged="OnProtection">
-                                                <ComboBoxItem Content="Counts only" />
+                                                <ComboBoxItem Content="Hide project names" />
                                                 <ComboBoxItem Content="Show project names" />
                                             </ComboBox>
                                         </local:SettingRow>
@@ -252,15 +252,19 @@
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
                                 <StackPanel>
-                                    <CheckBox x:Name="ClaudeCode" Content="Receive status from _Claude Code" MinHeight="32"
-                                              VerticalContentAlignment="Center" Checked="OnIntegration" Unchecked="OnIntegration" />
-                                    <TextBlock x:Name="ClaudeStatus" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Text="Setup: turn this on, run this command, then start a new Claude Code session:" />
-                                    <TextBox IsReadOnly="True" Style="{DynamicResource Island.Command}" x:Name="ConnectCommand" AutomationProperties.Name="Connect command"
-                                             TextWrapping="Wrap" Margin="0,8,0,12" Text="island claude --connect" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Text="To remove Island from Claude Code's settings:" />
-                                    <TextBox IsReadOnly="True" Style="{DynamicResource Island.Command}" x:Name="DisconnectCommand" AutomationProperties.Name="Disconnect command"
-                                             TextWrapping="Wrap" Margin="0,8,0,4" Text="island claude --disconnect" />
+                                    <local:SettingRow>
+                                        <StackPanel Orientation="Horizontal">
+                                            <local:StatusMark Glyph="&#xE99A;" Tone="Active" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Claude Code" />
+                                            <TextBlock Text="Claude Code" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="ClaudeConnect" Style="{DynamicResource Island.PrimaryButton}" Content="_Connect" MinHeight="32" Click="OnClaudeConnect" />
+                                            <Button x:Name="ClaudeDisconnect" Style="{DynamicResource Island.Button}" Content="_Disconnect" MinHeight="32" Margin="8,0,0,0" Click="OnClaudeDisconnect" />
+                                        </StackPanel>
+                                    </local:SettingRow>
+                                    <TextBlock x:Name="ClaudeNote" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+                                    <TextBlock x:Name="ClaudeStatus" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,4,0,4" Text="One click adds Island to Claude Code's own settings and keeps a copy of the file as it was. Island learns only that a session works, waits or is done, never what you write." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
@@ -298,7 +302,7 @@
                                 <StackPanel>
                                     <CheckBox x:Name="LyricsBox" Content="Show synced lyrics" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnLyrics" Unchecked="OnLyrics" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="While the Music page is open, Island sends the song's title, artist and length to lrclib.net, a free lyrics website, and nothing else. Lyrics appear where song titles do." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="While the card is open, Island sends the song's title, artist and length to lrclib.net, a free lyrics website, and nothing else. Lyrics appear where song titles do." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
@@ -327,7 +331,7 @@
                             <Border Style="{DynamicResource Island.FirstRow}">
                                 <StackPanel>
                                     <TextBlock Text="Your websites" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,2,56,4" Text="Up to six buttons on the Home page. A website opens in a window under the island, only on displays set to Show project names. It cannot use your microphone, camera or files." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,2,56,4" Text="Up to six buttons on the card. A website opens in a window under the island, only on displays set to Show project names. It cannot use your microphone, camera or files." />
                                     <WrapPanel>
                                         <TextBox x:Name="SiteBox" MaxLength="2000" Width="280" MinHeight="32" VerticalContentAlignment="Center" Margin="0,4,8,4" AutomationProperties.Name="Address of a website" KeyDown="OnSiteKey" />
                                         <Button x:Name="AddSite" Style="{DynamicResource Island.PrimaryButton}" Content="Add" MinHeight="32" Margin="0,4" AutomationProperties.Name="Add website" Click="OnAddSite" />
@@ -379,7 +383,7 @@
                                 <StackPanel>
                                     <CheckBox x:Name="CaptureBox" Content="Take screenshots, record a display and pick colours" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnCapture" Unchecked="OnCapture" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Island reads the screen only when you ask it to, with a shortcut or on the Controls page. Screenshots go to the Island folder in Pictures and to the clipboard. Islands are left out of them." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="Island reads the screen only when you ask it to, with a shortcut or the buttons on the card. Screenshots go to the Island folder in Pictures and to the clipboard. Islands are left out of them." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
@@ -404,9 +408,9 @@
                         <StackPanel>
                             <Border Style="{DynamicResource Island.FirstRow}">
                                 <StackPanel>
-                                    <CheckBox x:Name="HomeBox" Content="Show a Home page" MinHeight="32"
+                                    <CheckBox x:Name="HomeBox" Content="Show the clock, battery and PC load" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnHome" Unchecked="OnHome" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="The time, battery, network and how busy your PC is. The small island shows the first three while nothing is running. Your PC is measured only while you look at the page." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="On the card. The small island shows the time, battery and network while nothing is running. Your PC is measured only while the card is open." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
@@ -475,7 +479,7 @@
                                 <StackPanel>
                                     <CheckBox x:Name="RemindersBox" Content="Timer and reminders" MinHeight="32"
                                               VerticalContentAlignment="Center" Checked="OnTime" Unchecked="OnTime" />
-                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,0,56,4" Text="Reminders are stored encrypted on this PC. Displays set to Counts only show how many there are, not what they say." />
+                                    <TextBlock Style="{DynamicResource Island.Note}" Margin="0,0,56,4" Text="Reminders are stored encrypted on this PC. Displays set to Hide project names show how many there are, not what they say." />
                                     <TextBlock x:Name="RemindersProblem" Style="{DynamicResource Island.Note}" Foreground="{DynamicResource Island.Failure}" Margin="0,0,0,4" />
                                 </StackPanel>
                             </Border>
@@ -526,7 +530,7 @@
                                     <TextBlock x:Name="WeatherStatus" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                                     <Button x:Name="RemoveWeather" Style="{DynamicResource Island.Button}" Content="Remove" MinHeight="32" AutomationProperties.Name="Remove weather" Click="OnRemoveWeather" />
                                 </local:SettingRow>
-                                <TextBlock Style="{DynamicResource Island.Note}" Margin="0,4,56,4" Text="Shown on the Home page. Island never looks for where you are. It sends the city you type, and then its position to about a kilometre, to open-meteo.com. Only displays set to Show project names name the city." />
+                                <TextBlock Style="{DynamicResource Island.Note}" Margin="0,4,56,4" Text="Shown on the card. Island never looks for where you are. It sends the city you type, and then its position to about a kilometre, to open-meteo.com. Only displays set to Show project names name the city." />
                                 <WrapPanel Margin="0,4,0,0">
                                     <TextBox x:Name="PlaceBox" MaxLength="80" Width="280" MinHeight="32" VerticalContentAlignment="Center" Margin="0,4,8,4" AutomationProperties.Name="City for the weather" KeyDown="OnPlaceKey" />
                                     <Button x:Name="FindPlace" Style="{DynamicResource Island.PrimaryButton}" Content="Search" MinHeight="32" Margin="0,4" AutomationProperties.Name="Search for a city" Click="OnFindPlace" />

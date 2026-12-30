@@ -127,9 +127,9 @@ public sealed class RecordingTests : IDisposable
         Assert.Equal(("1:15", name), (desk.Open.RecordingDigits.Text, AutomationProperties.GetName(desk.Open))); // Read once, not every second.
 
         desk.Expand(true);
-        foreach (CardPage page in (CardPage[])[CardPage.Tasks, CardPage.Controls])
+        foreach (CardPage page in (CardPage[])[CardPage.Main, CardPage.Controls])
         {
-            CardPageTests.Click(page == CardPage.Tasks ? desk.Open.TasksButton : desk.Open.ControlsButton);
+            CardPageTests.Click(page == CardPage.Main ? desk.Open.MainButton : desk.Open.ControlsButton);
             CardPageTests.Settle(desk);
             CardPageTests.Fits(desk.Details);
             Assert.True(desk.Open.RecordingBox.IsVisible);

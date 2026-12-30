@@ -137,4 +137,6 @@ Define and test that secondary contract before implementing hooks. Only accept a
 
 `island claude` previews the change to the user's Claude Code `settings.json`, `--connect` applies it and `--disconnect` removes only entries whose command is `island.exe hook claude`. The previous file is kept as `settings.json.island-backup`. A file with comments or an unexpected shape is left unchanged.
 
+**Connect** on the card and in Settings does the same with one click. That click is the opt-in, for the hooks and for receiving the status. Island looks in `.claude`, in other `.claude-*` folders of the user that Claude Code has used, and in the folder named by `CLAUDE_CONFIG_DIR`, at most eight. It changes all of them, writes each file in one step and only if nobody changed it meanwhile, and names those it had to leave alone. **Disconnect** in Settings takes the entries out of all of them. Island reads these files when it starts and when Settings opens, only to know whether its own entries are there, and keeps nothing from them.
+
 The live provider documentation and implementation checkpoints are indexed in [REFERENCES.md](REFERENCES.md). Keep a tested-version matrix in the release notes as adapters become available.

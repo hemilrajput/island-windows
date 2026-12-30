@@ -83,8 +83,10 @@ public sealed class PlacementPolicy : IPlacementPolicy
 
             long rest = Math.Min((panel.RestHeight ?? panel.Height).ToPixels(dpi), availableHeight);
             long room = Math.Clamp((panel.RoomHeight ?? panel.Height).ToPixels(dpi), height, availableHeight);
-            long sideY = Math.Clamp(
-                work.Top + (work.Height - rest) / 2 + panel.OffsetX.ToPixels(dpi), work.Top + edge, work.Bottom - edge - room);
+            long centred = work.Top + (work.Height - rest) / 2 + panel.OffsetX.ToPixels(dpi);
+            long small = Math.Clamp(centred, work.Top + edge, work.Bottom - edge - rest);
+            // A short card that had to make room for the tallest one still covers the small island, and so the pointer.
+            long sideY = Math.Max(Math.Clamp(centred, work.Top + edge, work.Bottom - edge - room), small + rest - height);
             return new PixelRect((int)sideX, (int)sideY, (int)(sideX + width), (int)(sideY + height));
         }
     }

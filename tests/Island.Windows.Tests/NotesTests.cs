@@ -55,7 +55,7 @@ public class NotesTests
         Click(view.EditButton);
         Assert.Equal((1, "Edit note"), (asked, AutomationProperties.GetName(view.EditButton)));
 
-        Click(desk.Open.TasksButton);
+        Click(desk.Open.MainButton);
         Assert.Equal((0, ""), (view.List.Items.Count, view.NoteText.Text)); // Nothing private stays behind.
         desk.Notes.Apply(false);
         Assert.False(desk.Open.NotesButton.IsVisible);

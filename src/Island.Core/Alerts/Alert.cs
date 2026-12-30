@@ -11,12 +11,18 @@ public abstract record Alert(Guid EventId, DateTimeOffset OccurredAt)
     /// <summary>False for a change that only updates the counts.</summary>
     public virtual bool Interrupts => true;
 
+    /// <summary>How long it stays in sight.</summary>
+    public virtual TimeSpan Duration => AlertCoordinator.BannerDuration;
+
     public abstract string Text(PrivacyLevel privacy);
 }
 
 public sealed record TaskAlert(TaskTransition Transition) : Alert(Transition.EventId, Transition.OccurredAt)
 {
     public override bool Interrupts => Transition.Alerts;
+
+    /// <summary>A question needs an answer, so there is more time to see it.</summary>
+    public override TimeSpan Duration => base.Duration * (Transition.Task.State == TaskState.Waiting ? 2 : 1);
 
     public override string Text(PrivacyLevel privacy) =>
         privacy == PrivacyLevel.Details ? TaskText.Detailed(Transition.Task) : TaskText.Generic(Transition.Task);

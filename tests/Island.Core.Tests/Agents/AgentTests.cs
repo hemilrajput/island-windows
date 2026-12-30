@@ -27,7 +27,7 @@ public class AgentTests
         Send(AgentEvent.Started, AgentEvent.Resumed, AgentEvent.Waiting, AgentEvent.Waiting, AgentEvent.Resumed, AgentEvent.Finished);
         Assert.Equal([TaskState.Finished], States);
         Assert.Equal(2, _alerts); // Waiting once and finished once.
-        Assert.Equal("Claude-Code · Response ready", TaskText.Detailed(_reducer.Snapshot.Items[0]));
+        Assert.Equal("Claude Code · Done", TaskText.Detailed(_reducer.Snapshot.Items[0]));
     }
 
     [Fact]

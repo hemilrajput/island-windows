@@ -2,9 +2,28 @@ using Island.Core.Settings;
 
 namespace Island.Core.Presentation;
 
+/// <summary>How much a display says about a task.</summary>
+public enum TaskWording
+{
+    /// <summary>That there is something, and nothing about it. For displays others may be watching.</summary>
+    Neutral,
+
+    /// <summary>What happens and in which tool, without the name of a project.</summary>
+    States,
+
+    Names,
+}
+
 /// <summary>Explains a restricted display. Contains nothing that identifies a project or a monitor.</summary>
 public static class PrivacyText
 {
+    public static TaskWording WordingOf(PrivacyReason reason) => reason switch
+    {
+        PrivacyReason.None => TaskWording.Names,
+        PrivacyReason.Unsaved or PrivacyReason.CountsOnly => TaskWording.States,
+        _ => TaskWording.Neutral,
+    };
+
     public static string Message(PrivacyReason reason) => reason switch
     {
         PrivacyReason.None => string.Empty,
