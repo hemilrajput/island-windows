@@ -1,4 +1,5 @@
 using System.Windows.Interop;
+using Island.Core.Settings;
 using Island.Windows.Shell;
 
 namespace Island.Desktop;
@@ -16,6 +17,7 @@ internal sealed class ShellWindow : IDisposable
     private readonly HwndSource _source;
     private readonly TrayIcon _tray;
     private readonly SessionNotifications _session;
+    private readonly HotKeys _hotKeys;
 
     public ShellWindow(string tip)
     {
@@ -27,6 +29,7 @@ internal sealed class ShellWindow : IDisposable
         });
         _tray = new TrayIcon(_source.Handle, tip);
         _session = new SessionNotifications(_source.Handle);
+        _hotKeys = new HotKeys(_source.Handle);
         _source.AddHook(OnMessage);
         HasTrayIcon = _tray.Add();
     }
@@ -39,13 +42,18 @@ internal sealed class ShellWindow : IDisposable
 
     public event Action? CloseRequested;
 
+    public event Action<int>? HotKeyPressed;
+
     public bool HasTrayIcon { get; private set; }
 
     public int ShowMenu(IEnumerable<TrayMenuItem> items, nint position) => _tray.ShowMenu(items, position);
 
+    public bool RegisterHotKey(int id, Chord? chord) => _hotKeys.Register(id, chord);
+
     public void Dispose()
     {
         _source.RemoveHook(OnMessage);
+        _hotKeys.Dispose();
         _session.Dispose();
         _tray.Dispose();
         _source.Dispose();
@@ -69,6 +77,10 @@ internal sealed class ShellWindow : IDisposable
             case TrayIcon.CallbackMessage when TrayIcon.IsMenuRequest(lParam):
                 // Leave the native callback before running a modal menu loop.
                 _source.Dispatcher.BeginInvoke(() => MenuRequested?.Invoke(wParam));
+                handled = true;
+                break;
+            case HotKeys.Message:
+                HotKeyPressed?.Invoke((int)wParam);
                 handled = true;
                 break;
             case WmClose:

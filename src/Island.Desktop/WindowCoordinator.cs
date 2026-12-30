@@ -1,5 +1,6 @@
 using Island.Core.Displays;
 using Island.Core.Presentation;
+using Island.Core.Settings;
 
 namespace Island.Desktop;
 
@@ -8,20 +9,36 @@ internal sealed class WindowCoordinator : IDisposable
 {
     private readonly Dictionary<SurfaceId, IslandHost> _hosts = [];
     private IslandStatus _status = IslandStatus.Empty;
+    private Topology _topology = Topology.Empty;
+    private IslandSettings _settings = IslandSettings.Default;
+    private IReadOnlySet<SurfaceId> _occupied = new HashSet<SurfaceId>();
     private IslandHost? _expanded;
     private bool _locked;
     private bool _reliable;
 
     public int HostCount => _hosts.Count;
 
-    public bool PresentationHidden { get; private set; }
+    /// <summary>A click could not open a card because the display is too small for one.</summary>
+    public event Action<Surface>? TaskWindowRequested;
 
-    private bool Visible => _reliable && !_locked && !PresentationHidden;
+    /// <summary>Islands may be shown at all. Fullscreen hiding is decided per display.</summary>
+    public bool IsVisible => _reliable && !_locked && !_settings.PresentationHidden;
 
     internal IReadOnlyCollection<IslandHost> Hosts => _hosts.Values;
 
-    public void Apply(TopologyDiff diff)
+    /// <summary>Reconciles windows with a snapshot whose profiles were matched against these settings.</summary>
+    public void Apply(Topology topology, IslandSettings settings)
     {
+        // Only enabled surfaces get a window, so disabling one behaves like removing it.
+        Topology enabled = topology with
+        {
+            Screens = [.. topology.Screens.Where(s => DisplayPolicy.Resolve(s, settings).Enabled)],
+        };
+        TopologyDiff diff = TopologyDiff.Between(_topology, enabled);
+        bool settingsChanged = !ReferenceEquals(settings, _settings);
+        _topology = enabled;
+        _settings = settings;
+
         foreach (Surface surface in diff.Removed)
         {
             if (_hosts.Remove(surface.Id, out IslandHost? host))
@@ -36,15 +53,28 @@ internal sealed class WindowCoordinator : IDisposable
             {
                 Create(retained.Current); // Creation failed for an earlier snapshot; try again.
             }
-            else if (retained.Changed)
+            else if (retained.Changed || settingsChanged)
             {
-                host.Update(retained.Current);
+                Surface current = retained.Current;
+                Guard(host, () => host.Update(current, DisplayPolicy.Resolve(current, settings), settings));
             }
         }
 
         foreach (Surface surface in diff.Added)
         {
             Create(surface);
+        }
+
+        RefreshVisibility();
+    }
+
+    /// <summary>Surfaces currently covered by another application's fullscreen window.</summary>
+    public void SetOccupied(IReadOnlySet<SurfaceId> occupied)
+    {
+        if (!_occupied.SetEquals(occupied))
+        {
+            _occupied = occupied;
+            RefreshVisibility();
         }
     }
 
@@ -57,12 +87,6 @@ internal sealed class WindowCoordinator : IDisposable
     public void SetLocked(bool locked)
     {
         _locked = locked;
-        RefreshVisibility();
-    }
-
-    public void SetPresentationHidden(bool hidden)
-    {
-        PresentationHidden = hidden;
         RefreshVisibility();
     }
 
@@ -90,7 +114,7 @@ internal sealed class WindowCoordinator : IDisposable
     /// <summary>A passing pointer never steals an open card; only a click moves it.</summary>
     private void RequestExpand(IslandHost host, bool deliberate)
     {
-        if (!Visible || _expanded == host || (_expanded is not null && !deliberate))
+        if (!IsShown(host) || _expanded == host || (_expanded is not null && !deliberate))
         {
             return;
         }
@@ -99,6 +123,10 @@ internal sealed class WindowCoordinator : IDisposable
         if (host.TrySetExpanded(true))
         {
             _expanded = host;
+        }
+        else if (deliberate)
+        {
+            TaskWindowRequested?.Invoke(host.Surface);
         }
     }
 
@@ -116,18 +144,37 @@ internal sealed class WindowCoordinator : IDisposable
         IslandHost? host = null;
         try
         {
-            host = new IslandHost(surface);
+            host = new IslandHost(surface, DisplayPolicy.Resolve(surface, _settings), _settings);
             host.SetStatus(_status);
             host.ExpandRequested += RequestExpand;
             host.CollapseRequested += Collapse;
-            host.SetVisible(Visible);
             _hosts.Add(surface.Id, host);
         }
-        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception error) when (IsNative(error))
         {
             host?.Dispose(); // Other displays keep working; the next refresh retries this one.
         }
     }
+
+    /// <summary>Drops a host whose native window failed, without affecting the other displays.</summary>
+    private void Guard(IslandHost host, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception error) when (IsNative(error))
+        {
+            _hosts.Remove(host.SurfaceId);
+            Release(host);
+        }
+    }
+
+    private static bool IsNative(Exception error) =>
+        error is InvalidOperationException or System.ComponentModel.Win32Exception;
+
+    private bool IsShown(IslandHost host) =>
+        IsVisible && !(host.HidesForFullscreen && _occupied.Contains(host.SurfaceId));
 
     private void Release(IslandHost host)
     {
@@ -141,14 +188,14 @@ internal sealed class WindowCoordinator : IDisposable
 
     private void RefreshVisibility()
     {
-        if (!Visible)
+        if (_expanded is not null && !IsShown(_expanded))
         {
             CollapseAll();
         }
 
-        foreach (IslandHost host in _hosts.Values)
+        foreach (IslandHost host in _hosts.Values.ToArray())
         {
-            host.SetVisible(Visible);
+            Guard(host, () => host.SetVisible(IsShown(host)));
         }
     }
 }

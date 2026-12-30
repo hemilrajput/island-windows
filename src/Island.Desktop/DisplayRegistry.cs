@@ -35,7 +35,7 @@ internal sealed class DisplayRegistry : IDisposable
     /// <summary>A scan failed, so surfaces cannot be trusted until the next update.</summary>
     public event Action? Unreliable;
 
-    public event Action<Topology, TopologyDiff>? Updated;
+    public event Action? Updated;
 
     public Topology Current => _tracker.Current;
 
@@ -112,10 +112,10 @@ internal sealed class DisplayRegistry : IDisposable
                 Schedule(RetryDelays[_failures++]);
             }
         }
-        else if (_tracker.TryAccept(snapshot, out TopologyDiff? diff))
+        else if (_tracker.TryAccept(snapshot, out _))
         {
             _failures = 0;
-            Updated?.Invoke(snapshot, diff!);
+            Updated?.Invoke();
         }
     }
 }

@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
 using Island.Core.Presentation;
+using Island.Core.Settings;
 using Island.Windows.Windowing;
 
 namespace Island.Desktop;
@@ -15,23 +16,26 @@ namespace Island.Desktop;
 /// </summary>
 internal sealed class IslandHost : IDisposable
 {
-    private static readonly TimeSpan HoverOpen = TimeSpan.FromMilliseconds(220);
-    private static readonly TimeSpan HoverClose = TimeSpan.FromMilliseconds(350);
     private static readonly Dip CornerRadius = new(18);
 
     private readonly IslandWindow _window = new();
     private readonly HwndSource _source;
     private readonly DispatcherTimer _hover;
     private Surface _surface;
+    private EffectiveDisplay _display;
+    private TimeSpan _hoverOpen;
+    private TimeSpan _hoverClose;
     private bool _expanded;
     private bool _requestedVisible;
     private bool _hasRoom;
     private bool _disposed;
     private (long Width, long Height, int Dpi) _clip;
 
-    public IslandHost(Surface surface)
+    public IslandHost(Surface surface, EffectiveDisplay display, IslandSettings settings)
     {
         _surface = surface;
+        _display = display;
+        ApplyView(settings);
         _hover = new DispatcherTimer(DispatcherPriority.Input, _window.Dispatcher);
         _hover.Tick += OnHoverElapsed;
         Handle = new WindowInteropHelper(_window).EnsureHandle();
@@ -60,9 +64,19 @@ internal sealed class IslandHost : IDisposable
 
     public nint Handle { get; }
 
-    public void Update(Surface surface)
+    public SurfaceId SurfaceId => _surface.Id;
+
+    public Surface Surface => _surface;
+
+    public bool HidesForFullscreen => _display.Fullscreen == FullscreenMode.Hide;
+
+    internal bool IsShown => _window.IsVisible;
+
+    public void Update(Surface surface, EffectiveDisplay display, IslandSettings settings)
     {
         _surface = surface;
+        _display = display;
+        ApplyView(settings);
         Place();
         ApplyVisibility();
     }
@@ -110,9 +124,16 @@ internal sealed class IslandHost : IDisposable
         _window.Close();
     }
 
+    private void ApplyView(IslandSettings settings)
+    {
+        _hoverOpen = TimeSpan.FromMilliseconds(settings.HoverOpenMs);
+        _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
+        _window.SetPrivacy(_display.Privacy);
+    }
+
     private void Place()
     {
-        PanelSpec panel = _expanded ? PanelSpec.Expanded : PanelSpec.Compact;
+        PanelSpec panel = _expanded ? _display.Expanded : _display.Compact;
         PixelRect? target = PlacementPolicy.CalculateBounds(_surface.Work, _surface.Dpi, panel);
         _hasRoom = target is not null;
         if (target is null)
@@ -176,9 +197,9 @@ internal sealed class IslandHost : IDisposable
             }
         });
 
-    private void OnMouseEnter(object sender, MouseEventArgs e) => StartHover(HoverOpen, !_expanded);
+    private void OnMouseEnter(object sender, MouseEventArgs e) => StartHover(_hoverOpen, !_expanded);
 
-    private void OnMouseLeave(object sender, MouseEventArgs e) => StartHover(HoverClose, _expanded);
+    private void OnMouseLeave(object sender, MouseEventArgs e) => StartHover(_hoverClose, _expanded);
 
     private void StartHover(TimeSpan delay, bool needed)
     {

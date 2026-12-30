@@ -45,6 +45,7 @@ Run native calls in a consistent PerMonitorV2 context. See [SETUP.md](SETUP.md) 
 - For persistent matching, use an opaque local fingerprint of a unique target device path together with available model identity. Store no raw serial number or monitor path in logs. A display path can change after a dock change or driver reinstall.
 - A target path is a matching hint, not proof of ownership. Do not identify a screen by `DISPLAY1`, ordinal number, primary status, EDID model alone, resolution or last known position.
 - If two profiles collide, the path changed, a device is unknown or the session is remote, show generic content only. Offer **Identify displays** and **Assign saved profile**. Require an explicit selection and a fresh privacy choice before showing details.
+- When two connected displays report the same model, exchanging their ports can exchange their paths. Restore the saved layout but keep both generic. A display without a model identity also stays generic.
 - A clone group must not overwrite the individual members’ profiles. Restore their own preferences only after Extend mode returns and matching succeeds.
 
 ## 3. Placement and DPI

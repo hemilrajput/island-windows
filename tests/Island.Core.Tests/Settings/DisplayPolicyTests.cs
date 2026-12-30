@@ -101,6 +101,12 @@ public class DisplayPolicyTests
         DisplayProfile reset = SettingsEditor.ResetLayout(Saved).Profiles[1];
         Assert.Null(reset.Overrides.Anchor);
         Assert.Equal(PrivacyLevel.Details, reset.Overrides.Privacy);
+        IslandSettings hidden = SettingsEditor.UpdateProfile(SettingsEditor.ResetLayout(Saved), DeskId,
+            p => p with { Overrides = p.Overrides with { Privacy = PrivacyLevel.Generic } });
+        DisplayProfile undone = SettingsEditor.RestoreLayout(hidden, Saved).Profiles[1];
+        Assert.Equal(PanelAnchor.Right, undone.Overrides.Anchor);
+        Assert.Equal(PrivacyLevel.Generic, undone.Overrides.Privacy);
+
         Assert.Equal([LaptopId], SettingsEditor.ForgetProfile(Saved, DeskId).Profiles.Select(p => p.Id));
     }
 

@@ -74,7 +74,7 @@ This example represents two displays after the laptop has been confirmed by the 
 | `motion` | `system` or `off`. System follows Windows reduced-motion settings. |
 | `theme` | `system`, `dark` or `light`. High contrast overrides the chosen palette. |
 | `hoverOpenMs` / `hoverCloseMs` | Integer milliseconds in 100-1500 / 100-2000. |
-| `shortcuts` | Distinct, validated chords. Allow disabling a binding with null. A registration conflict disables that binding in this session and offers a tray alternative. |
+| `shortcuts` | Distinct, validated chords. Written as `Ctrl+Alt+I`: two or more of Ctrl, Alt, Shift and Win, then A-Z, 0-9 or F1-F24. Allow disabling a binding with null. A registration conflict disables that binding in this session and offers a tray alternative. |
 | `anchor` | `left`, `center` or `right`, always on the top edge of the work area. |
 | `topGapDip` / `offsetXDip` | Integers 8-240 / -4096 to 4096. Clamp the final rectangle after applying scale. |
 | `compactWidthDip` / `compactHeightDip` | Integers 120-400 / 32-64. Default 168 × 36 DIPs. |
@@ -83,7 +83,7 @@ This example represents two displays after the laptop has been confirmed by the 
 | `integrations` | Exact boolean flags. Missing flags are false. No producer is registered by detecting an installed tool alone. |
 | `profiles` | At most 64 saved profiles, each with a unique UUID, enabled flag, display label of 1-40 printable characters, a local fingerprint and partial overrides from the defaults object. |
 
-Treat settings as input. Cap file size at 256 KiB and JSON nesting at eight levels. Reject duplicate property names, unsupported enum values, invalid types and ambiguous overrides. Reject conflicting identifiers. Where a previously valid hardware fingerprint becomes ambiguous at runtime, withhold details and request reassignment.
+Treat settings as input. Cap file size at 256 KiB and JSON nesting at eight levels. Reject unknown keys and duplicate property names. A missing key takes its safe default, except `schemaVersion`, which is required. Reject unsupported enum values, invalid types and ambiguous overrides. Reject conflicting identifiers. Where a previously valid hardware fingerprint becomes ambiguous at runtime, withhold details and request reassignment.
 
 ## Resolve a display
 
@@ -99,7 +99,7 @@ Treat settings as input. Cap file size at 256 KiB and JSON nesting at eight leve
 
 - One writer serialises a complete immutable configuration. Debounce normal edits by 300 ms. Apply privacy restrictions immediately in memory. Flush privacy changes promptly.
 - Serialize to a fresh temporary file in the same directory. Flush, read back and validate. Replace the previous file atomically with a backup when supported. Use a same-directory move for the first write. Only one writer may commit at a time.
-- On an invalid file, keep a recoverable copy. Read a validated backup if available, force generic privacy and disable integrations until reviewed. If recovery fails, use safe defaults. Never enable more access because parsing failed.
+- On an invalid file, keep a recoverable copy. The next successful save moves it to `settings.invalid.json`, leaving the good backup in place. Read a validated backup if available, force generic privacy and disable integrations until reviewed. If recovery fails, use safe defaults. Never enable more access because parsing failed.
 - If a future schema version is opened by an older build, preserve the original untouched. Use read-only safe defaults, explain the incompatibility and offer manual export. Do not overwrite the newer file on shutdown.
 - Implement sequential migrations as pure functions. Keep one fixture for each previous schema and confirm migration is repeatable.
 - If persistence fails, keep the safer settings in memory, show a persistent save error and offer retry. Avoid claiming a preference will survive restart.

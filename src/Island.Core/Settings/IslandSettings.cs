@@ -9,7 +9,7 @@ public enum RoutingMode { SourceFirst, ForegroundFirst, PrimaryOnly }
 
 public enum MotionMode { System, Off }
 
-public enum ThemeMode { System, Dark, Light }
+public enum IslandTheme { System, Dark, Light }
 
 public enum PrivacyLevel { Generic, Details }
 
@@ -35,7 +35,7 @@ public sealed record IslandSettings
 
     public MotionMode Motion { get; init; } = MotionMode.System;
 
-    public ThemeMode Theme { get; init; } = ThemeMode.System;
+    public IslandTheme Theme { get; init; } = IslandTheme.System;
 
     public int HoverOpenMs { get; init; } = 220;
 

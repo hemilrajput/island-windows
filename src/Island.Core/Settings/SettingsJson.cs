@@ -133,7 +133,7 @@ public static class SettingsJson
             LaunchAtSignIn = o.Bool("launchAtSignIn") ?? false,
             PresentationHidden = o.Bool("presentationHidden") ?? false,
             Motion = o.Enum<MotionMode>("motion") ?? d.Motion,
-            Theme = o.Enum<ThemeMode>("theme") ?? d.Theme,
+            Theme = o.Enum<IslandTheme>("theme") ?? d.Theme,
             HoverOpenMs = o.Int("hoverOpenMs", 100, 1500) ?? d.HoverOpenMs,
             HoverCloseMs = o.Int("hoverCloseMs", 100, 2000) ?? d.HoverCloseMs,
             Shortcuts = o.Object("shortcuts") is { } s ? ReadShortcuts(s) : d.Shortcuts,

@@ -2,15 +2,117 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:ClassModifier="internal"
-        Title="Island Settings" Width="560" Height="400" WindowStartupLocation="CenterScreen">
+        Title="Island Settings" Width="820" Height="620" MinWidth="480" MinHeight="360"
+        WindowStartupLocation="CenterScreen" FontSize="14">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Width" Value="240" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Width" Value="240" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="IsSnapToTickEnabled" Value="True" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Padding" Value="0,0,0,4" />
+        </Style>
+    </Window.Resources>
     <DockPanel Margin="16">
-        <TextBlock DockPanel.Dock="Top" Text="Displays" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
-            <Button Content="_Refresh displays" Padding="12,6" MinHeight="32" Margin="0,0,8,0" Click="OnRefresh" />
-            <Button Content="_Hide or show islands" Padding="12,6" MinHeight="32" Margin="0,0,8,0" Click="OnHide" />
-            <Button Content="E_xit Island" Padding="12,6" MinHeight="32" Click="OnExit" />
-        </StackPanel>
-        <TextBox x:Name="Details" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                 AutomationProperties.Name="Display details" Padding="8" />
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,-8">
+            <Button Content="_Identify displays" Click="OnIdentify" />
+            <Button Content="_Refresh displays" Click="OnRefresh" />
+            <Button x:Name="HideButton" Click="OnHide" />
+            <Button Content="Reset _layout" Click="OnResetLayout" />
+            <Button x:Name="UndoButton" Content="_Undo layout change" Visibility="Collapsed" Click="OnUndo" />
+            <Button Content="E_xit Island" Click="OnExit" />
+        </WrapPanel>
+        <Border x:Name="NoticeBox" DockPanel.Dock="Top" BorderThickness="1" Padding="12" Margin="0,0,0,12"
+                BorderBrush="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}">
+            <DockPanel>
+                <Button x:Name="RetryButton" DockPanel.Dock="Right" Content="Re_try save" Margin="8,0,0,0" Click="OnRetry" />
+                <TextBlock x:Name="Notice" TextWrapping="Wrap" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <WrapPanel>
+                    <StackPanel Margin="0,0,24,0">
+                        <Label Content="Show islands _on" Target="{Binding ElementName=Mode}" />
+                        <ComboBox x:Name="Mode" SelectionChanged="OnGlobal">
+                            <ComboBoxItem Content="All displays" />
+                            <ComboBoxItem Content="Primary display only" />
+                            <ComboBoxItem Content="Saved displays only" />
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel>
+                        <Label Content="_Theme" Target="{Binding ElementName=ThemeChoice}" />
+                        <ComboBox x:Name="ThemeChoice" SelectionChanged="OnGlobal">
+                            <ComboBoxItem Content="Follow Windows" />
+                            <ComboBoxItem Content="Dark" />
+                            <ComboBoxItem Content="Light" />
+                        </ComboBox>
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Text="Choose a display to adjust it" Margin="0,4,0,8" />
+                <Canvas x:Name="Diagram" Height="170" SizeChanged="OnDiagramSize" />
+                <TextBlock x:Name="DisplayTitle" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,4" />
+                <TextBlock x:Name="DisplayInfo" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                <StackPanel x:Name="UnsavedPanel">
+                    <Label Content="_Name this display" Target="{Binding ElementName=NewLabel}" />
+                    <TextBox x:Name="NewLabel" MaxLength="40" Width="240" MinHeight="32" HorizontalAlignment="Left"
+                             VerticalContentAlignment="Center" Margin="0,0,0,8" />
+                    <Button Content="_Save display" HorizontalAlignment="Left" Click="OnAdd" />
+                    <StackPanel x:Name="AssignPanel">
+                        <Label Content="Or use a saved _profile" Target="{Binding ElementName=SavedProfiles}" />
+                        <ComboBox x:Name="SavedProfiles" DisplayMemberPath="Label" />
+                        <Button Content="_Assign profile" HorizontalAlignment="Left" Click="OnAssign" />
+                    </StackPanel>
+                </StackPanel>
+
+                <WrapPanel x:Name="ProfilePanel">
+                    <StackPanel Margin="0,0,24,0">
+                        <CheckBox x:Name="EnabledBox" Content="Show an island _here" MinHeight="32"
+                                  VerticalContentAlignment="Center" Click="OnProtection" />
+                        <Label Content="Project _details" Target="{Binding ElementName=Privacy}" />
+                        <ComboBox x:Name="Privacy" SelectionChanged="OnProtection">
+                            <ComboBoxItem Content="Counts only" />
+                            <ComboBoxItem Content="Show project names" />
+                        </ComboBox>
+                        <Label Content="During _fullscreen apps" Target="{Binding ElementName=Fullscreen}" />
+                        <ComboBox x:Name="Fullscreen" SelectionChanged="OnProtection">
+                            <ComboBoxItem Content="Hide the island" />
+                            <ComboBoxItem Content="Keep the island visible" />
+                        </ComboBox>
+                        <Button Content="For_get this display" HorizontalAlignment="Left" Click="OnForget" />
+                    </StackPanel>
+                    <StackPanel>
+                        <Label Content="Position on the _top edge" Target="{Binding ElementName=Anchor}" />
+                        <ComboBox x:Name="Anchor" SelectionChanged="OnLayout">
+                            <ComboBoxItem Content="Left" />
+                            <ComboBoxItem Content="Centre" />
+                            <ComboBoxItem Content="Right" />
+                        </ComboBox>
+                        <Label x:Name="GapLabel" Target="{Binding ElementName=Gap}" />
+                        <Slider x:Name="Gap" Minimum="8" Maximum="240" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
+                        <Label x:Name="OffsetLabel" Target="{Binding ElementName=Offset}" />
+                        <Slider x:Name="Offset" Minimum="-4096" Maximum="4096" TickFrequency="1" SmallChange="4" LargeChange="24" ValueChanged="OnLayout" />
+                        <Label x:Name="WidthLabel" Target="{Binding ElementName=IslandWidth}" />
+                        <Slider x:Name="IslandWidth" Minimum="120" Maximum="400" TickFrequency="1" LargeChange="8" ValueChanged="OnLayout" />
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </Window>

@@ -67,6 +67,20 @@ public static class SettingsEditor
         })],
     };
 
+    /// <summary>Undoes geometry edits only, so a privacy change made since then is never reverted.</summary>
+    public static IslandSettings RestoreLayout(IslandSettings settings, IslandSettings previous) => settings with
+    {
+        Defaults = previous.Defaults with { Fullscreen = settings.Defaults.Fullscreen },
+        Profiles = [.. settings.Profiles.Select(p =>
+            previous.Profiles.FirstOrDefault(old => old.Id == p.Id) is not { } old ? p : p with
+            {
+                Overrides = old.Overrides with
+                {
+                    Privacy = p.Overrides.Privacy, Fullscreen = p.Overrides.Fullscreen,
+                },
+            })],
+    };
+
     /// <summary>Applied to a restored backup, whose privacy choices may be out of date.</summary>
     public static IslandSettings Restrict(IslandSettings settings) => settings with
     {
