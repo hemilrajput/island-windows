@@ -311,14 +311,14 @@ public class HomeTests
     });
 
     [Fact]
-    public void Quiet_island_shows_the_time_battery_and_network_whole_or_not_at_all() => Run(() =>
+    public void Quiet_island_shows_the_time_and_network_whole_or_not_at_all() => Run(() =>
     {
         using Desk desk = WithPc(styled: true);
         IslandWindow window = desk.Open;
-        Assert.Equal(["Battery", "Clock", "Network"], Shown(168));
-        Assert.Equal(["Clock"], Shown(100));
+        Assert.Equal(["Clock", "Network"], Shown(168));
+        Assert.Equal(["Clock"], Shown(70));
         Assert.Equal("Island. No active tasks. 0 unread.", AutomationProperties.GetName(window));
-        Assert.Equal("Battery 88%", AutomationProperties.GetName(window.GlanceBatteryGlyph));
+        Assert.Equal((Visibility.Collapsed, Visibility.Collapsed), (window.CompactMark.Visibility, window.Sign.Visibility)); // The time needs no mark.
         string before = window.GlanceClock.Text;
         desk.Clock.Now += TimeSpan.FromMinutes(1);
         desk.Time.Refresh();
@@ -329,7 +329,7 @@ public class HomeTests
         Assert.False(window.Glance.IsVisible); // The song takes its place where it may be shown.
         Assert.True(window.SongWave.IsVisible);
         window = desk.Closed;
-        Assert.Equal(["Battery", "Clock", "Network", "Wave"], Shown(210)); // Elsewhere only that something plays.
+        Assert.Equal(["Clock", "Network", "Wave"], Shown(210)); // Elsewhere only that something plays.
         desk.Media.Publish(null, null);
 
         desk.Computer.Become(new PcStatus(null, false, NetworkLink.Wired));
@@ -343,7 +343,7 @@ public class HomeTests
         {
             window.SetShape(new Rect(0, 0, width, 36));
             window.UpdateLayout();
-            FrameworkElement[] parts = [window.GlanceBattery, window.GlanceClock, window.GlanceNetwork, window.GlanceWave];
+            FrameworkElement[] parts = [window.GlanceClock, window.GlanceNetwork, window.GlanceWave];
             Assert.All(parts.Where(p => p.IsVisible), p => Assert.True(p.TransformToAncestor(window.Shape).Transform(new Point(p.ActualWidth, 0)).X <= width));
             return [.. parts.Where(p => p.IsVisible).Select(p => p.Name["Glance".Length..])];
         }

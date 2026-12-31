@@ -103,6 +103,22 @@ public class SettingsJsonTests
     }
 
     [Fact]
+    public void Notifications_are_off_and_keep_back_what_slack_says()
+    {
+        Assert.False(IslandSettings.Default.Notifications);
+        Assert.Equal(["Slack"], IslandSettings.Default.NotificationsWithoutText);
+        Assert.Equal(["Slack"], Read("""{"schemaVersion":1,"notifications":true}""").Settings!.NotificationsWithoutText);
+        string plain = System.Text.Encoding.UTF8.GetString(SettingsJson.Write(IslandSettings.Default));
+        Assert.DoesNotContain("notifications", plain);
+        IslandSettings changed = SettingsJson.Read(SettingsJson.Write(IslandSettings.Default with { Notifications = true, NotificationsWithoutText = ["Slack", "Team Chat"] })).Settings!;
+        Assert.True(changed.Notifications);
+        Assert.Equal(["Slack", "Team Chat"], changed.NotificationsWithoutText);
+        Assert.Empty(SettingsJson.Read(SettingsJson.Write(changed with { NotificationsWithoutText = [] })).Settings!.NotificationsWithoutText);
+        Assert.Equal(SettingsReadStatus.Invalid, Read("""{"schemaVersion":1,"notificationsWithoutText":"Slack"}""").Status);
+        Assert.Equal(SettingsReadStatus.Invalid, Read("""{"schemaVersion":1,"notificationsWithoutText":[" "]}""").Status);
+    }
+
+    [Fact]
     public void Now_playing_is_off_by_default_and_written_only_when_used()
     {
         Assert.False(IslandSettings.Default.NowPlaying);

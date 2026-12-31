@@ -33,12 +33,10 @@
             </WrapPanel>
         </StackPanel>
         <StackPanel>
-        <!-- The card only. Claude Code before its first session, and what a watched display may say. -->
+        <!-- The card only. What a watched display may say, or that there is nothing. -->
         <Border x:Name="Tool" Style="{DynamicResource Island.Block}" Padding="7,0,9,0" Visibility="Collapsed">
             <DockPanel MinHeight="52">
-                <local:StatusMark x:Name="ToolMark" DockPanel.Dock="Left" Glyph="&#xE99A;" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Claude Code" />
-                <Button x:Name="ConnectButton" DockPanel.Dock="Right" Style="{DynamicResource Island.SmallPrimaryButton}" Content="Connect" Margin="10,0,0,0" VerticalAlignment="Center"
-                        AutomationProperties.Name="Connect Claude Code" ToolTip="Adds Island to Claude Code's settings. You can undo it in Island's settings." Click="OnConnect" />
+                <local:StatusMark x:Name="ToolMark" DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Tasks" />
                 <StackPanel VerticalAlignment="Center" Margin="0,6,0,7">
                     <TextBlock x:Name="ToolNote" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>

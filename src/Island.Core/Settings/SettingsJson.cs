@@ -72,7 +72,7 @@ public static class SettingsJson
             {
                 ("nowPlaying", settings.NowPlaying), ("songsEverywhere", settings.SongsEverywhere), ("musicPlayer", settings.MusicPlayer), ("blockAds", settings.BlockAds), ("lyrics", settings.Lyrics), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
                 ("quickControls", settings.QuickControls), ("shelf", settings.Shelf), ("clipboardHistory", settings.ClipboardHistory),
-                ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("notes", settings.Notes), ("capture", settings.Capture),
+                ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("notes", settings.Notes), ("notifications", settings.Notifications), ("capture", settings.Capture),
             })
             {
                 if (on)
@@ -145,6 +145,17 @@ public static class SettingsJson
                 foreach (string site in settings.Sites)
                 {
                     w.WriteStringValue(site);
+                }
+
+                w.WriteEndArray();
+            }
+
+            if (!settings.NotificationsWithoutText.SequenceEqual(IslandSettings.UsualQuietApps))
+            {
+                w.WriteStartArray("notificationsWithoutText"); // As above.
+                foreach (string app in settings.NotificationsWithoutText)
+                {
+                    w.WriteStringValue(app);
                 }
 
                 w.WriteEndArray();
@@ -238,6 +249,8 @@ public static class SettingsJson
             Reminders = o.Bool("reminders") ?? false,
             Calendar = o.Bool("calendar") ?? false,
             Notes = o.Bool("notes") ?? false,
+            Notifications = o.Bool("notifications") ?? false,
+            NotificationsWithoutText = ReadQuietApps(o.Take("notificationsWithoutText")),
             Capture = o.Bool("capture") ?? false,
             PresentationHidden = o.Bool("presentationHidden") ?? false,
             Motion = o.Enum<MotionMode>("motion") ?? d.Motion,
@@ -314,6 +327,19 @@ public static class SettingsJson
         return zones is not null && zones.Distinct(StringComparer.Ordinal).Count() == zones.Length
             && zones.All(z => SettingsEditor.IsPrintable(z, WorldClock.MaximumId))
                 ? zones : throw new SettingsFormatException("worldClocks must be an array of at most 4 distinct time zones.");
+    }
+
+    private static IReadOnlyList<string> ReadQuietApps(JsonElement? value)
+    {
+        if (value is not { } array)
+        {
+            return IslandSettings.UsualQuietApps;
+        }
+
+        string[]? names = array.ValueKind == JsonValueKind.Array && array.GetArrayLength() <= IslandSettings.MaximumQuietApps
+            ? [.. array.EnumerateArray().Select(n => n.ValueKind == JsonValueKind.String ? n.GetString()! : string.Empty)] : null;
+        return names is not null && names.All(n => SettingsEditor.IsPrintable(n, IslandSettings.MaximumAppName))
+            ? names : throw new SettingsFormatException("notificationsWithoutText must be an array of at most 20 app names.");
     }
 
     private static string[] ReadSites(JsonElement? value)

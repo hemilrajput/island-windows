@@ -33,6 +33,8 @@ public class PlayerTests
         Assert.False(desk.Open.Media.IsVisible);
 
         desk.Media.OfferPlayers(true);
+        Click(desk.Open.MusicButton);
+        Click(desk.Closed.MusicButton);
         foreach ((IslandWindow window, IslandHost host) in new[] { (desk.Open, desk.Details), (desk.Closed, desk.Counts) })
         {
             Settle(desk);

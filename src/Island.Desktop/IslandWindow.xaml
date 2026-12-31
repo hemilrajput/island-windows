@@ -86,12 +86,8 @@
                 <!-- Only while something plays. -->
                 <local:Waveform x:Name="SongWave" DockPanel.Dock="Right" Bar="2" Width="24" Height="16" Margin="8,0,2,0" VerticalAlignment="Center" Visibility="Collapsed" />
                 <Grid>
-                    <!-- Nothing to report: the state of the PC at a glance. -->
+                    <!-- Nothing to report: the time and the network. -->
                     <local:SpreadRow x:Name="Glance" Margin="0,0,3,0" Visibility="Collapsed">
-                        <StackPanel x:Name="GlanceBattery" local:SpreadRow.Rank="1" Orientation="Horizontal">
-                            <ContentControl x:Name="GlanceBatteryGlyph" Style="{DynamicResource Island.Glyph}" FontSize="16" />
-                            <TextBlock x:Name="GlanceBatteryText" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,1" />
-                        </StackPanel>
                         <TextBlock x:Name="GlanceClock" local:SpreadRow.Rank="0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" />
                         <ContentControl x:Name="GlanceNetwork" local:SpreadRow.Rank="2" Style="{DynamicResource Island.Glyph}" FontSize="14" />
                         <local:Waveform x:Name="GlanceWave" local:SpreadRow.Rank="3" Bar="1.5" Width="17" Height="14" VerticalAlignment="Center" AutomationProperties.Name="Media playing" />
@@ -105,6 +101,7 @@
             </DockPanel>
             <DockPanel x:Name="Banner" Visibility="Collapsed" Margin="15,0,13,0">
                 <local:StatusMark x:Name="BannerSymbol" DockPanel.Dock="Left" Width="36" Height="36" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <Image x:Name="BannerLogo" DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0" VerticalAlignment="Center" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
                 <Button x:Name="BannerOpen" DockPanel.Dock="Right" Style="{DynamicResource Island.IconButton}" FontSize="15" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
                         Content="&#xE8A7;" AutomationProperties.Name="Go to it" ToolTip="Go to it" Click="OnBannerOpen" />
                 <StackPanel VerticalAlignment="Center">
@@ -122,7 +119,8 @@
                     <!-- The accessible names of the tabs are set in code, because the open one reads differently. -->
                     <Border x:Name="Tabs" DockPanel.Dock="Left" Style="{DynamicResource Island.Strip}" Visibility="Collapsed">
                         <StackPanel x:Name="TabStrip" Orientation="Horizontal">
-                            <local:GlyphButton x:Name="MainButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE80F;" Content="Island" Click="OnTab" />
+                            <local:GlyphButton x:Name="MusicButton" Style="{DynamicResource Island.Tab}" Glyph="&#xEC4F;" Content="Music" Visibility="Collapsed" Click="OnTab" />
+                            <local:GlyphButton x:Name="MainButton" Style="{DynamicResource Island.Tab}" Glyph="&#xEC4A;" Content="Overview" Click="OnTab" />
                             <local:GlyphButton x:Name="TimeButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE916;" Content="Time" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="NotesButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE70B;" Content="Notes" Visibility="Collapsed" Click="OnTab" />
                             <local:GlyphButton x:Name="ShelfButton" Style="{DynamicResource Island.Tab}" Glyph="&#xE8F1;" Content="Shelf" Visibility="Collapsed" Click="OnTab" />
@@ -172,16 +170,15 @@
                     <ScrollViewer x:Name="OtherPages" Style="{DynamicResource Island.Scroll}" VerticalScrollBarVisibility="Auto" Focusable="False"
                                   Margin="0,0,-14,0" Padding="0,0,14,0">
                         <Grid>
-                            <!-- Everything at once: the song, what is going on, and the overview. A question comes before the song. -->
+                            <local:NowPlayingView x:Name="Media" Visibility="Collapsed" />
+                            <!-- What is going on, if anything, and the state of the PC. -->
                             <Grid x:Name="Main">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
-                                <local:NowPlayingView x:Name="Media" Visibility="Collapsed" />
-                                <local:TaskListView x:Name="Tasks" Grid.Row="1" ShowsTimelines="True" />
-                                <local:HomeView x:Name="Home" Grid.Row="2" Visibility="Collapsed" />
+                                <local:TaskListView x:Name="Tasks" ShowsTimelines="True" />
+                                <local:HomeView x:Name="Home" Grid.Row="1" Visibility="Collapsed" />
                             </Grid>
                             <local:TimeView x:Name="Time" Visibility="Collapsed" />
                             <local:NotesView x:Name="Notes" Visibility="Collapsed" />

@@ -30,6 +30,9 @@ public sealed record IslandSettings
     public const int CurrentSchema = 1;
     public const int MaximumProfiles = 64;
 
+    /// <summary>Before the default settings, which use it.</summary>
+    public static IReadOnlyList<string> UsualQuietApps { get; } = ["Slack"];
+
     public static IslandSettings Default { get; } = new();
 
     public DisplayMode DisplayMode { get; init; } = DisplayMode.All;
@@ -77,6 +80,14 @@ public sealed record IslandSettings
 
     /// <summary>Screenshots, recordings and the colour picker.</summary>
     public bool Capture { get; init; }
+
+    /// <summary>Shows what other apps tell Windows' notifications.</summary>
+    public bool Notifications { get; init; }
+
+    public const int MaximumQuietApps = 20, MaximumAppName = 60;
+
+    /// <summary>Apps of which the island only says that they have something.</summary>
+    public IReadOnlyList<string> NotificationsWithoutText { get; init; } = UsualQuietApps;
 
     public bool PresentationHidden { get; init; }
 

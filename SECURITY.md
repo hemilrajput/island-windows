@@ -4,7 +4,7 @@
 
 The user’s Windows account, the desktop application, each local sender, the external displays and optional coding tools are separate trust decisions. A user who can see one monitor might be a client or an audience. Even a process owned by the same user can report false status. Treat incoming reports as informational.
 
-Island V1 needs no administrator rights, cloud account, database credentials, SSH keys or publicly listening service. Do not collect clipboard history, notification contents, microphone audio or global keystrokes. Read the screen only when the user presses the screenshot or colour shortcut.
+Island V1 needs no administrator rights, cloud account, database credentials, SSH keys or publicly listening service. Do not collect clipboard history or notification contents without the user's choice, and never microphone audio or global keystrokes. Read the screen only when the user presses the screenshot or colour shortcut.
 
 ## Failure cases to design for
 
@@ -58,6 +58,7 @@ Island V1 needs no administrator rights, cloud account, database credentials, SS
 | Weather | Off until the user picks a city. Island never asks Windows where the PC is. The typed city goes to open-meteo.com once, then its position to about a kilometre at most every half hour, and only while a Home page is open. No account, cookies, app name or redirects. As with any website, it sees the address of the PC. The city is in the settings file, readable like the rest of it. |
 | Notes | The list and the note in one file, encrypted for this Windows account and saved after each change. Never in the log or the settings file. A line that was typed but not added stays in memory only, and leaves the window with the page. Turning the feature off keeps the file. |
 | Calendar | The .ics link in one file, encrypted for this Windows account. Events stay in memory. See below. |
+| Notifications | Off unless the user turns them on. The app's name, picture and text of a new notification, read through Windows' own interface and in memory only while it waits or shows. Older ones are not read, only counted past. Never logged, saved or sent, and never dismissed. The text is a detail, and for apps on a list, Slack by default, it is never shown. |
 | Clipboard history | Off unless the user turns it on. See below. |
 | Diagnostic logs | Rotate at 1 MiB. Keep at most three files and remove records older than seven days. Include counters, error categories and timings only. |
 | Diagnostic export | User-initiated, local, previewable. Exclude task text, file paths, account details, raw EDIDs and sender payloads. |

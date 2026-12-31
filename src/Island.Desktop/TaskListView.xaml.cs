@@ -23,7 +23,6 @@ internal partial class TaskListView : UserControl
     private readonly ObservableCollection<TaskRow> _rows = [];
     private TaskHub? _hub;
     private TaskOrigin? _origin;
-    private ClaudeHub? _claude;
     private PrivacyReason? _card; // Set on a card, which has no filter and names projects only where they may appear.
     private bool _all, _alone;
 
@@ -41,7 +40,7 @@ internal partial class TaskListView : UserControl
                 Refreshes++;
                 if (_card is { } reason)
                 {
-                    UpdateCard(hub, reason, _claude, _alone);
+                    UpdateCard(hub, reason, _alone);
                 }
                 else
                 {
@@ -122,9 +121,9 @@ internal partial class TaskListView : UserControl
     /// names still say what happens, and one that others may be watching only that something does.
     /// </summary>
     /// <param name="alone">Nothing else is on the card, so an empty part says so.</param>
-    public void UpdateCard(TaskHub hub, PrivacyReason reason, ClaudeHub? claude, bool alone = false)
+    public void UpdateCard(TaskHub hub, PrivacyReason reason, bool alone = false)
     {
-        (_hub, _card, _claude, _alone) = (hub, reason, claude, alone);
+        (_hub, _card, _alone) = (hub, reason, alone);
         TaskWording wording = PrivacyText.WordingOf(reason);
         TaskSnapshot snapshot = hub.Snapshot;
         IReadOnlyList<TaskItem> items = wording == TaskWording.Neutral ? [] : TaskGroups.Arrange(snapshot.Items);
@@ -134,29 +133,21 @@ internal partial class TaskListView : UserControl
         MoreButton.Visibility = Show(rest > 0);
         MoreButton.Content = _all ? "Show fewer" : $"Show {rest} more";
         bool neutral = wording == TaskWording.Neutral && snapshot.Items.Count > 0;
-        bool tool = wording != TaskWording.Neutral && claude is not null
-            && (claude.State == ClaudeState.Off || (claude.State == ClaudeState.On && items.Count == 0));
-        bool quiet = alone && !neutral && !tool && items.Count == 0;
-        Tool.Visibility = Show(neutral || tool || quiet);
-        ConnectButton.Visibility = Show(tool && claude!.State == ClaudeState.Off);
-        ConnectButton.IsEnabled = claude?.IsBusy != true;
-        Tool.Margin = new Thickness(0, 0, 0, items.Count > 0 ? 8 : 0);
+        bool quiet = alone && !neutral && items.Count == 0;
+        Tool.Visibility = Show(neutral || quiet);
         List.Margin = new Thickness(0, 0, 0, -6); // A card has no headings, so the first row starts right at the top.
-        ToolNote.Text = tool ? claude!.Note : neutral ? snapshot.Status.GenericText : quiet ? "Nothing is going on" : string.Empty;
-        ToolMark.Glyph = tool ? StatusMark.Claude : quiet ? "\uE73E" : "\uE9D5";
-        AutomationProperties.SetName(ToolMark, tool ? "Claude Code" : "Tasks");
-        Visibility = Show(neutral || tool || quiet || items.Count > 0);
+        ToolNote.Text = neutral ? snapshot.Status.GenericText : quiet ? "Nothing is going on" : string.Empty;
+        ToolMark.Glyph = quiet ? "\uE73E" : "\uE9D5";
+        Visibility = Show(neutral || quiet || items.Count > 0);
         ScheduleAges();
     }
-
-    private void OnConnect(object sender, RoutedEventArgs e) => _claude?.Connect();
 
     private void OnMore(object sender, RoutedEventArgs e)
     {
         _all = !_all;
         if (_hub is { } hub && _card is { } reason)
         {
-            UpdateCard(hub, reason, _claude, _alone);
+            UpdateCard(hub, reason, _alone);
             Grown?.Invoke();
         }
     }

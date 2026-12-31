@@ -213,6 +213,19 @@
                                 <CheckBox x:Name="Sound" Content="Play a so_und" MinHeight="32" VerticalContentAlignment="Center" Checked="OnSound" Unchecked="OnSound" />
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <CheckBox x:Name="NoticesBox" Content="Show _notifications of other apps" MinHeight="32" VerticalContentAlignment="Center" Checked="OnNotices" Unchecked="OnNotices" />
+                                    <TextBlock x:Name="NoticesNote" Style="{DynamicResource Island.Note}" TextWrapping="Wrap" />
+                                    <StackPanel x:Name="QuietPanel">
+                                        <local:SettingRow>
+                                            <Label Content="Never show the _text of" Target="{Binding ElementName=QuietBox}" />
+                                            <TextBox x:Name="QuietBox" MaxLength="600" Width="200" MinHeight="32" VerticalContentAlignment="Center" LostKeyboardFocus="OnQuiet" KeyDown="OnQuietKey" />
+                                        </local:SettingRow>
+                                        <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,0,4" Text="App names, with commas between them. The island then only says that there is a new message." />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
                                 <local:SettingRow>
                                     <TextBlock Text="See how an alert looks" TextWrapping="Wrap" />
                                     <Button Style="{DynamicResource Island.Button}" Content="Send test alert" MinHeight="32" Click="OnTest" />

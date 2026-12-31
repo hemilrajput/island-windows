@@ -14,6 +14,9 @@ public abstract record Alert(Guid EventId, DateTimeOffset OccurredAt)
     /// <summary>How long it stays in sight.</summary>
     public virtual TimeSpan Duration => AlertCoordinator.BannerDuration;
 
+    /// <summary>How old it may get before it is no longer worth an interruption.</summary>
+    public virtual TimeSpan Freshness => AlertCoordinator.Freshness;
+
     public abstract string Text(PrivacyLevel privacy);
 }
 

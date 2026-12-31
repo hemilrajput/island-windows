@@ -84,6 +84,9 @@ internal partial class SettingsWindow : Window
     /// <summary>Whether no app, including this one, has registered a shortcut.</summary>
     public Func<Chord, bool> IsShortcutFree { get; init; } = _ => true;
 
+    /// <summary>Whether Windows keeps notifications from Island.</summary>
+    public Func<bool> AreNoticesRefused { get; init; } = () => false;
+
     /// <summary>Whether Windows refused the shortcut chosen for an action.</summary>
     public Func<ShortcutAction, bool> IsShortcutTaken { get; init; } = _ => false;
 
@@ -130,6 +133,16 @@ internal partial class SettingsWindow : Window
             ShapeChoice.SelectedIndex = (int)settings.Shape;
             Routing.SelectedIndex = (int)settings.Routing;
             Sound.IsChecked = settings.SoundEnabled;
+            NoticesBox.IsChecked = settings.Notifications;
+            NoticesNote.Text = settings.Notifications && AreNoticesRefused()
+                ? "Windows does not let Island see them. Allow it in Windows Settings under Privacy & security, Notifications."
+                : "Who it is from, and what it says where names may be shown. Nothing is kept. Windows still shows its own.";
+            QuietPanel.Visibility = settings.Notifications ? Visibility.Visible : Visibility.Collapsed;
+            if (!QuietBox.IsKeyboardFocused)
+            {
+                QuietBox.Text = string.Join(", ", settings.NotificationsWithoutText);
+            }
+
             Startup.IsChecked = settings.LaunchAtSignIn;
             NowPlaying.IsChecked = settings.NowPlaying;
             MusicPlayerBox.IsChecked = settings.MusicPlayer;
@@ -397,6 +410,36 @@ internal partial class SettingsWindow : Window
         {
             bool enabled = LyricsBox.IsChecked == true;
             _service.Update(s => s with { Lyrics = enabled });
+        }
+    }
+
+    private void OnNotices(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = NoticesBox.IsChecked == true;
+            _service.Update(s => s with { Notifications = enabled });
+        }
+    }
+
+    private void OnQuietKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            SaveQuiet();
+        }
+    }
+
+    private void OnQuiet(object sender, KeyboardFocusChangedEventArgs e) => SaveQuiet();
+
+    private void SaveQuiet()
+    {
+        string[] names = [.. QuietBox.Text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(n => SettingsEditor.IsPrintable(n, IslandSettings.MaximumAppName))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(IslandSettings.MaximumQuietApps)];
+        if (!names.SequenceEqual(_service.Current.NotificationsWithoutText))
+        {
+            _service.Update(s => s with { NotificationsWithoutText = names }, prompt: true);
         }
     }
 

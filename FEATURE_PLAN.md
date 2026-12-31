@@ -79,13 +79,14 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 
 ### I-37 · Windows notifications (L)
 - **You see:** notifications in the island, one list, and rules per app.
-- **Limits:** Windows gives notification access only to apps with package identity (**check**). This needs a signed MSIX or similar package, so decide it together with I-24.
+- **Limits:** checked on Windows 11 build 26300: an app without a package may read notifications, and only the event for new ones is missing. A change of Windows' notification file is the sign instead.
+- **Built so far:** new ones on the island, and a list of apps whose text stays hidden. Still open: one list of past ones, and more rules per app.
 - **Privacy:** notification text is a detail and stays in memory only.
 
 ### I-38 · Lyrics and web drawer (L)
 - **You see:** synced lyrics under the song, and pinned sites in a drawer.
 - **Built with:** LRCLIB for lyrics and WebView2 for sites.
-- **Built so far:** YouTube Music and Spotify on the card itself. The music goes on after it closes, and the main page controls it. Synced lyrics follow the song under it. Up to six sites the user chooses open the same way.
+- **Built so far:** YouTube Music and Spotify on the card itself. The music goes on after it closes, and the music page controls it. Synced lyrics follow the song under it. Up to six sites the user chooses open the same way.
 - **Privacy:** lyrics send the title and artist to LRCLIB, so they have their own switch.
 
 ## M9 · Games and streaming
@@ -130,7 +131,7 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 
 1. I-27 music, I-30 shortcuts, I-29 microphone, I-28 quick controls, I-31 looks.
 2. I-32 shelf, I-34 timer and reminders, I-33 clipboard, I-35 capture.
-3. Decide the package type (I-24 and I-37), then I-36, I-37 and I-38.
+3. I-37 and I-38, then the package type (I-24) and I-36.
 4. I-39, I-40, I-41, I-43.
 5. I-45, I-44 and I-42 last, because they carry the most risk.
 

@@ -166,9 +166,9 @@ internal sealed class IslandHost : IDisposable
         {
             bool busy = _window.IsBusy;
             (bool, PrivacyLevel) song = (_feeds.Media.Current is not null, _feeds.SongPrivacy(Reason));
-            if (_page == CardPage.Main && _song != song)
+            if (_page == CardPage.Music && _song != song)
             {
-                _cardHeight = 0; // The largest part of the page came or went, so it takes the height it needs.
+                _cardHeight = 0; // The page changes a lot, so it takes the height it needs.
             }
 
             _song = song;
@@ -193,7 +193,7 @@ internal sealed class IslandHost : IDisposable
             _window.SetControls(_feeds.Controls); // Often while a slider moves.
             Grow();
         }
-        else if (_page == CardPage.Main && _feeds.Controls.IsEnabled && _window.Offers(CardPage.Controls))
+        else if (_page == CardPage.Music && _feeds.Controls.IsEnabled && _window.Offers(CardPage.Controls))
         {
             _window.Media.ShowVolume(); // The same.
         }
@@ -293,7 +293,7 @@ internal sealed class IslandHost : IDisposable
 
         _page = page;
         _cardHeight = page == CardPage.Controls ? _controlsHeight : 0;
-        _window.ShowPage(page, tasksFirst: _feeds.Tasks.Snapshot.Status.Waiting > 0);
+        _window.ShowPage(page);
         Fill();
         Measure();
     }
@@ -340,7 +340,12 @@ internal sealed class IslandHost : IDisposable
         });
     }
 
-    private bool CanOpen(Alert alert) => alert is TaskAlert task && _feeds.Tasks.CanOpen(task.Transition.Task.Key);
+    private bool CanOpen(Alert alert) => alert switch
+    {
+        TaskAlert task => _feeds.Tasks.CanOpen(task.Transition.Task.Key),
+        AppAlert app => app.Notice.AppId.Length > 0,
+        _ => false,
+    };
 
     public void HideAlert()
     {
@@ -793,7 +798,7 @@ internal sealed class IslandHost : IDisposable
             CollapseRequested?.Invoke(this);
             if (_view == IslandView.Expanded)
             {
-                ShowPage(CardPage.Main);
+                ShowPage(CardPages.First(_feeds.Offers(Reason)));
                 Place();
             }
         }
@@ -962,6 +967,10 @@ internal sealed class IslandHost : IDisposable
         if (_alert is TaskAlert task)
         {
             _feeds.Tasks.Open(task.Transition.Task.Key);
+        }
+        else if (_alert is AppAlert app)
+        {
+            NoticeHub.OpenApp(app.Notice);
         }
     }
 

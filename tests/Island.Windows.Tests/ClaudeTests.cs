@@ -86,7 +86,7 @@ public sealed class ClaudeTests : IDisposable
     }
 
     [Fact]
-    public void One_click_on_the_card_connects_and_switches_the_status_on() => Run(() =>
+    public void One_click_connects_and_switches_the_status_on() => Run(() =>
     {
         string file = Folder(".claude", Existing), program = Path.Combine(_home, "island.exe");
         var claude = new ClaudeHub(() => ClaudeSettings.Find(_home, null), program);
@@ -102,9 +102,9 @@ public sealed class ClaudeTests : IDisposable
 
         using var tasks = new TaskHub(TimeProvider.System, System.Windows.Threading.Dispatcher.CurrentDispatcher);
         var list = new TaskListView();
-        list.UpdateCard(tasks, PrivacyReason.Unsaved, claude);
-        Assert.Equal((Visibility.Visible, Visibility.Visible), (list.Visibility, list.ConnectButton.Visibility));
-        Click(list.ConnectButton);
+        list.UpdateCard(tasks, PrivacyReason.Unsaved);
+        Assert.Equal(Visibility.Collapsed, list.Visibility); // Connecting belongs to Settings, not to the card.
+        claude.Connect();
         Desk.Finish(claude.Work);
         Assert.StartsWith("A part of Island is missing", claude.Note); // The program that Claude Code would start.
         Assert.Equal((Existing, 0), (File.ReadAllText(file), wanted.Count));
@@ -116,17 +116,15 @@ public sealed class ClaudeTests : IDisposable
         Assert.Equal([true], wanted);
         Assert.Equal((ClaudeState.On, false), (claude.State, claude.OffersMore));
         Assert.True(HookConfiguration.IsConnected(File.ReadAllText(file)));
-        list.UpdateCard(tasks, PrivacyReason.Unsaved, claude);
-        Assert.Equal(Visibility.Collapsed, list.ConnectButton.Visibility);
-        Assert.StartsWith("Claude is connected.", list.ToolNote.Text);
+        Assert.StartsWith("Claude is connected.", claude.Note);
 
         tasks.Report(new TaskReport(Guid.NewGuid(), Guid.NewGuid(), 1, TaskSource.ClaudeCode, "claude-code", TaskActivity.AgentTurn, TaskState.Running, tasks.Now));
-        list.UpdateCard(tasks, PrivacyReason.Unsaved, claude);
+        list.UpdateCard(tasks, PrivacyReason.Unsaved);
         Assert.Equal(Visibility.Collapsed, list.Tool.Visibility); // The session itself says enough.
         var row = (TaskRow)list.List.Items[0]!;
         Assert.Equal(("Claude Code · Working", StatusMark.Claude, "", "Working"), (row.Text, row.ToolGlyph, row.Project, row.State));
-        list.UpdateCard(tasks, PrivacyReason.Mirrored, claude);
-        Assert.Equal((0, "1 task active", Visibility.Collapsed), (list.RowCount, list.ToolNote.Text, list.ConnectButton.Visibility));
+        list.UpdateCard(tasks, PrivacyReason.Mirrored);
+        Assert.Equal((0, "1 task active"), (list.RowCount, list.ToolNote.Text));
 
         Folder(".claude-work", "{}");
         claude.Look();

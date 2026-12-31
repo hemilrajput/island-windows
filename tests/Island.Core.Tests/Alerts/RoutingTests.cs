@@ -343,6 +343,49 @@ public class RoutingTests
         Assert.Equal(2, _presented.Count); // Locked: nothing bursts out later.
     }
 
+    [Fact]
+    public void Notifications_of_apps_wait_longer_and_let_tasks_go_first()
+    {
+        AppAlert[] apps = [.. Enumerable.Range(0, 5).Select(i => new AppAlert(AppNotice.Create($"app{i}", null, ["words"]), false, _clock.GetUtcNow()))];
+        foreach (AppAlert app in apps)
+        {
+            _alerts.Submit(app);
+        }
+
+        Fail(B);
+        Assert.Equal([apps[0].EventId], _events);
+        _clock.Advance(apps[0].Duration);
+        _alerts.Advance();
+        Assert.Equal(2, _presented.Count);
+        Assert.DoesNotContain(_events[1], apps.Select(a => a.EventId)); // The task, although it came last.
+        for (int i = 0; i < 5; i++)
+        {
+            _clock.Advance(apps[0].Duration);
+            _alerts.Advance();
+        }
+
+        Assert.Equal([apps[1].EventId, apps[2].EventId], _events.Skip(2)); // Three fit in the queue, and the task took a place.
+    }
+
+    [Fact]
+    public void Notification_text_is_short_plain_and_kept_back_for_chosen_apps()
+    {
+        AppNotice notice = AppNotice.Create(" Team\tChat ", null, ["Anna\r\nB", "", "\u202Eabc\u200B", new string('x', 500), "4", "5"]);
+        Assert.Equal(("Team Chat", 4), (notice.App, notice.Lines.Count));
+        Assert.Equal(["Anna B", "abc", new string('x', 200) + "…", "4"], notice.Lines);
+        Assert.Equal("Another app", AppNotice.Create(null, null, []).App);
+
+        Assert.True(AppNotice.Create("slack", null, ["words"]).IsFrom(["Slack"]));
+        Assert.True(AppNotice.Create("Chrome", null, ["Anna", "words", "app.slack.com"]).IsFrom(["Slack"]));
+        Assert.False(AppNotice.Create("Chrome", null, ["Anna", "see app.slack.com please", "example.org"]).IsFrom(["Slack"]));
+        Assert.False(AppNotice.Create("Mail", null, ["Slack"]).IsFrom(["Slack"]));
+
+        var hidden = new AppAlert(AppNotice.Create("Slack", null, ["private words"]), true, _clock.GetUtcNow());
+        Assert.Equal("Slack: New message", hidden.Text(PrivacyLevel.Details));
+        Assert.Equal("New notification", hidden.Text(PrivacyLevel.Generic));
+        Assert.Equal("Mail: a · b", new AppAlert(AppNotice.Create("Mail", null, ["a", "b"]), false, _clock.GetUtcNow()).Text(PrivacyLevel.Details));
+    }
+
     /// <summary>I-16: random events, topology loss and time. No event may alert or sound twice.</summary>
     [Fact]
     public void Stress_never_repeats_an_alert()

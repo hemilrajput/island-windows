@@ -16,7 +16,7 @@ public enum ScreenEdge { None, Top, Left, Right }
 /// What the open card shows. The main page has the song, what is going on and the overview. The others go into one
 /// thing. The tabs have this order.
 /// </summary>
-public enum CardPage { Main, Time, Notes, Shelf, Clipboard, Controls }
+public enum CardPage { Music, Main, Time, Notes, Shelf, Clipboard, Controls }
 
 /// <summary>
 /// Requested panel layout. All lengths are DIPs. The gap is measured from the edge the panel sits on. The offset

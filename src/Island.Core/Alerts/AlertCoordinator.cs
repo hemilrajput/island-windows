@@ -35,7 +35,7 @@ public sealed class AlertCoordinator(
     {
         null => null,
         { Shown: { } shown } => Remaining(shown, _active.Alert.Content.Duration),
-        _ => Remaining(_active.Alert.Received, Freshness - _active.Alert.Age),
+        _ => Remaining(_active.Alert.Received, _active.Alert.Content.Freshness - _active.Alert.Age),
     };
 
     /// <summary>The source is resolved again for each routing attempt, because its window may move or close.</summary>
@@ -43,7 +43,7 @@ public sealed class AlertCoordinator(
     {
         ArgumentNullException.ThrowIfNull(content);
         TimeSpan age = clock.GetUtcNow() - content.OccurredAt;
-        if (!content.Interrupts || age > Freshness || !isCurrent(content))
+        if (!content.Interrupts || age > content.Freshness || !isCurrent(content))
         {
             return;
         }
@@ -60,9 +60,15 @@ public sealed class AlertCoordinator(
         {
             Start(alert);
         }
-        else if (_queue.Count < MaximumQueued)
+        else
         {
-            _queue.Add(alert); // Anything beyond this stays in the unread count only.
+            // Island's own alerts come before those of other apps, which can be many.
+            int place = content is AppAlert ? _queue.Count : _queue.TakeWhile(p => p.Content is not AppAlert).Count();
+            if (place < MaximumQueued)
+            {
+                _queue.Insert(place, alert);
+                _queue.RemoveRange(Math.Min(MaximumQueued, _queue.Count), Math.Max(0, _queue.Count - MaximumQueued));
+            } // Anything beyond this stays in the unread count, or in Windows' own list.
         }
     }
 
@@ -153,7 +159,7 @@ public sealed class AlertCoordinator(
     }
 
     private bool IsFresh(Pending alert) =>
-        alert.Age + clock.GetElapsedTime(alert.Received) <= Freshness && isCurrent(alert.Content);
+        alert.Age + clock.GetElapsedTime(alert.Received) <= alert.Content.Freshness && isCurrent(alert.Content);
 
     private TimeSpan Remaining(long since, TimeSpan total)
     {

@@ -68,6 +68,8 @@ public partial class App : Application
 #endif
 
     private readonly StartupEntry _startup = new(Environment.ProcessPath!);
+    private NoticeHub? _notices;
+    private Alert? _presented;
     private bool _startupFailed, _clipboardFailed;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -137,9 +139,8 @@ public partial class App : Application
         _claude.ReceiveRequested += on =>
             _settings.Update(s => s with { Integrations = s.Integrations with { ClaudeCode = on } }, prompt: true);
         _windows = new WindowCoordinator(
-            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather, _notes, _sites, _claude));
+            new IslandFeeds(_tasks, _media, _microphone, _sensors, _controls, _time, _shelf, _clips, _calendar, _wallpaper, _pc, _recording, _lyrics, _weather, _notes, _sites));
         _sites.Changed += _windows.Refresh;
-        _claude.Changed += _windows.Refresh;
         _claude.Changed += UpdateSettingsWindow;
         _notes.Changed += _windows.Refresh;
         _weather.Changed += _windows.Refresh;
@@ -155,6 +156,9 @@ public partial class App : Application
             WithoutIslands = _windows.WithoutIslands,
         };
         _capture.Finished += OnCaptured;
+        _notices = new NoticeHub(WindowsNotices.OpenAsync, Dispatcher);
+        _notices.Arrived += n => OnAlert(new AppAlert(n, n.IsFrom(_settings.Current.NotificationsWithoutText), TimeProvider.System.GetUtcNow()));
+        _notices.Changed += UpdateSettingsWindow;
         _controls.Changed += _windows.RefreshControls;
         _controls.PageRequested += OpenWindowsPage;
         _sensors.Changed += _windows.Refresh;
@@ -231,7 +235,7 @@ public partial class App : Application
         _alerts.Withdraw += _windows.HideAlert;
         _alerts.Delivered += () =>
         {
-            if (_settings.Current.SoundEnabled)
+            if (_settings.Current.SoundEnabled && _presented is not AppAlert) // Windows already played that one's own.
             {
                 SystemSounds.Asterisk.Play();
             }
@@ -302,6 +306,7 @@ public partial class App : Application
         _microphone?.Dispose();
         _sensors?.Dispose();
         _pc?.Dispose();
+        _notices?.Dispose();
         _controls?.Dispose();
         _time?.Dispose();
         _clips?.Dispose();
@@ -366,6 +371,7 @@ public partial class App : Application
 
         _microphone!.Apply(settings.Microphone);
         _sensors!.Apply(settings.SensorUse);
+        _notices!.Apply(settings.Notifications);
         _pc!.Apply(
             settings.Home && (settings.Shape != IslandShape.TaskStrip || settings.DesktopWidget != WidgetCorner.None), // The strip only counts tasks.
             settings.GameStrip != WidgetCorner.None);
@@ -559,6 +565,7 @@ public partial class App : Application
         TaskAlert task => _tasks!.Snapshot.IsCurrent(task.Transition),
         DueAlert due => _time!.IsDue(due.Reminder),
         NoticeAlert => true,
+        AppAlert => _notices!.IsEnabled,
         _ => false,
     };
 
@@ -603,6 +610,7 @@ public partial class App : Application
     private void PresentAlert(Alert alert, RouteDecision route) =>
         _windows!.ShowAlert(route.Target, alert, route.Inline, () =>
         {
+            _presented = alert;
             _alerts!.Confirm(alert.EventId);
             ScheduleAlerts();
         });
@@ -861,6 +869,7 @@ public partial class App : Application
         {
             _settingsWindow = new SettingsWindow(_settings!)
             {
+                AreNoticesRefused = () => _notices!.IsRefused,
                 IsShortcutFree = _shell!.IsHotKeyFree, IsShortcutTaken = IsShortcutTaken, SaveCalendarLink = _calendar!.SetLinkAsync, FindPlaces = _weather!.SearchAsync,
                 ForgetPlayer = ForgetPlayerAsync,
             };

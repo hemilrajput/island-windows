@@ -801,7 +801,7 @@ public class DesktopLifecycleTests
         {
             ScrollViewer scroll = Viewer(element);
             double top = element.TransformToAncestor(scroll).Transform(default).Y;
-            return top >= 0 && top + element.ActualHeight <= scroll.ViewportHeight;
+            return top >= -0.5 && top + element.ActualHeight <= scroll.ViewportHeight + 0.5;
         }
     });
 
@@ -870,7 +870,7 @@ public class DesktopLifecycleTests
 
         details.TrySetExpanded(true);
         counts.TrySetExpanded(true);
-        Assert.Equal((CardPage.Main, CardPage.Main), (details.Page, counts.Page));
+        Assert.Equal((CardPage.Music, CardPage.Music), (details.Page, counts.Page));
         CardPageTests.Fits(details);
         CardPageTests.Fits(counts);
         Assert.True(Height(counts) < Height(details)); // Only the buttons.

@@ -1,6 +1,6 @@
 # Implementation status
 
-**30 December 2026.**
+**31 December 2026.**
 
 ## Issue #2 · Notch, task strip and shared board
 
@@ -205,6 +205,16 @@ Release build, Core i7-1185G7, 60 Hz, two extended displays, plugged in, High pe
 - Tests: the place of every mark in two time zones, what lies outside the ring, the mark under the pointer, a pull that goes too far in either direction, letting go and giving up, what each kind of display says, squares beside and below the day, water that settles, numbers above or under it, and lights that stop when hidden or when animation is off. Pictures with made-up content were reviewed in dark, light and high contrast at 460 and 280.
 - Cost with a song playing, a task working and the card open, drawn by a debug build off the screen for 6 seconds: 7% of one core once settled, and below 1% with animation off.
 - Not run: pulling by hand in the running app, Narrator on the clock face, and a real high contrast theme.
+
+## Music first and notifications (I-37, in part)
+
+The song has the first page and the overview the second. Pages open by resting on a symbol. The small island at rest shows only time and network. The Connect row left the card and stays in Settings. New Windows notifications come up as banners, without their text for Slack.
+
+- Modules: `AppNotice`, `AlertCoordinator`, `CardPages` and the settings in Core; `NoticeHub`, `WindowsNotices`, `IslandWindow`, `IslandHost`, `TaskListView` and `SettingsWindow` in Desktop.
+- 681 core and 263 Windows tests passed. Pictures of the card, the small island and the banners were drawn off screen with made-up content and reviewed.
+- With four made-up silent notifications on Windows 11 build 26300, each arrived once within 0.25 seconds. In six quiet seconds the process used no measurable processor time.
+- Windows announces new notifications only to packaged apps. Island watches the change time of Windows' notification file and then asks for the next numbers. If a change brought no new number, one full look follows, at most every 30 seconds.
+- Not run: resting on the symbols with a real pointer, a real Slack message, **Go to it** for an app, Windows' do not disturb, and the banner in the running app. Whether each browser names the website in a line of its own was not checked, so Slack in a browser can show its text there.
 
 ## Writing on the card
 

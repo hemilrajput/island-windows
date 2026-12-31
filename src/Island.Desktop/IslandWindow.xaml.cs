@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -6,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Island.Core.Alerts;
 using Island.Core.Audio;
@@ -58,6 +60,13 @@ internal partial class IslandWindow : Window
     private Size _stage;
     private Func<Rgb, ImageSource?>? _backdrop;
 
+    /// <summary>Long enough to pass over a symbol on the way to another one.</summary>
+    private readonly DispatcherTimer _tabPause = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(130) };
+    private GlyphButton? _tab;
+    private long? _openedAt; // Until the pointer met the first symbol.
+
+    private static readonly TimeSpan TabGrace = TimeSpan.FromMilliseconds(600);
+
     private static readonly TimeSpan TurnTime = TimeSpan.FromMilliseconds(260);
 
     // Pure black, with a faint line around it only while it is larger than the small island.
@@ -77,6 +86,13 @@ internal partial class IslandWindow : Window
         foreach (UIElement part in TurnParts)
         {
             part.RenderTransform = _rise;
+        }
+
+        _tabPause.Tick += (_, _) => OnTabRested();
+        foreach (GlyphButton tab in TabButtons)
+        {
+            tab.MouseEnter += OnTabEntered;
+            tab.MouseLeave += (_, _) => _tabPause.Stop();
         }
 
         Shine.Follow(Card);
@@ -263,7 +279,7 @@ internal partial class IslandWindow : Window
         AllowDrop = feeds.Shelf.IsEnabled && !IsStrip;
         PrivacyLevel song = IsStrip ? PrivacyLevel.Generic : feeds.SongPrivacy(reason);
         Media.Update(
-            feeds.Media, song, feeds.OffersPlayers(reason), IsOpen(CardPage.Main) ? feeds.Lyrics : null, feeds.Controls, IslandFeeds.MayNameSongs(reason));
+            feeds.Media, song, feeds.OffersPlayers(reason), IsOpen(CardPage.Music) ? feeds.Lyrics : null, feeds.Controls, IslandFeeds.MayNameSongs(reason));
         _cover = song == PrivacyLevel.Details ? feeds.Media.Artwork : null; // Its colours would reveal what is playing.
         ShowLook();
         SetControls(feeds.Controls);
@@ -359,11 +375,10 @@ internal partial class IslandWindow : Window
     private void ShowMain(IslandFeeds feeds, PrivacyReason reason)
     {
         bool open = IsOpen(CardPage.Main);
-        Media.Visibility = Show(_content.Music);
         Home.Visibility = Show(_content.Home);
         if (open)
         {
-            Tasks.UpdateCard(feeds.Tasks, reason, feeds.Claude, alone: !_content.Music && !_content.Home);
+            Tasks.UpdateCard(feeds.Tasks, reason, alone: !_content.Home);
         }
         else
         {
@@ -380,11 +395,7 @@ internal partial class IslandWindow : Window
         }
 
         // A gap only between two parts that are there.
-        UIElement[] parts = [.. new UIElement[] { Media, Tasks, Home }.Where(p => p.Visibility == Visibility.Visible).OrderBy(Grid.GetRow)];
-        foreach (FrameworkElement part in parts.Cast<FrameworkElement>())
-        {
-            part.Margin = new Thickness(0, part == parts[0] ? 0 : 14, 0, 0);
-        }
+        Home.Margin = new Thickness(0, Tasks.Visibility == Visibility.Visible ? 14 : 0, 0, 0);
 
         bool hidden = reason is not (PrivacyReason.None or PrivacyReason.Unverified);
         _hidesNames = hidden;
@@ -518,7 +529,7 @@ internal partial class IslandWindow : Window
         return tools.Length == 1 ? tools[0] : "\uE9F5";
     }
 
-    /// <summary>The time, battery and network take the place of "Idle". None of them is personal.</summary>
+    /// <summary>The time and the network take the place of "Idle". None of them is personal.</summary>
     private void ShowGlance(IslandFeeds? feeds)
     {
         _glancing = feeds?.Time;
@@ -527,15 +538,9 @@ internal partial class IslandWindow : Window
         if (feeds is not null)
         {
             PcStatus status = feeds.Pc.Status;
-            Dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Island.Good");
-            Dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Island.Good");
-            GlanceBatteryGlyph.Content = PcGlyphs.Battery(status);
-            GlanceBatteryGlyph.SetResourceReference(ForegroundProperty, PcGlyphs.BatteryBrush(status));
-            GlanceBatteryText.Text = status.Battery is { } percent ? $"{percent}%" : string.Empty;
-            AutomationProperties.SetName(GlanceBatteryGlyph, status.DescribeBattery());
+            CompactMark.Visibility = Visibility.Collapsed; // The time needs no mark.
             GlanceNetwork.Content = PcGlyphs.Network(status.Network);
             AutomationProperties.SetName(GlanceNetwork, status.DescribeNetwork());
-            SpreadRow.SetRank(GlanceBattery, status.Battery is null ? -1 : 1);
             SpreadRow.SetRank(GlanceWave, feeds.Media.Current is null ? -1 : 3);
             GlanceWave.Update(feeds.Media.Current?.Playing == true, Media.AllowsMotion ? feeds.Media.Meter : null);
             ShowClock();
@@ -624,10 +629,8 @@ internal partial class IslandWindow : Window
     /// Call <see cref="Update"/> afterwards, because only the open page is filled. A question comes before the song. The
     /// order is chosen here, so nothing changes places under the pointer.
     /// </summary>
-    public void ShowPage(CardPage page, bool tasksFirst = false)
+    public void ShowPage(CardPage page)
     {
-        Grid.SetRow(Tasks, tasksFirst ? 0 : 1);
-        Grid.SetRow(Media, tasksFirst ? 1 : 0);
         _page = page;
         _showsSite = false;
         SiteArea.Visibility = Visibility.Collapsed;
@@ -635,6 +638,7 @@ internal partial class IslandWindow : Window
         Clips.Visibility = Show(page == CardPage.Clipboard);
         OtherPages.Visibility = Show(page is not (CardPage.Shelf or CardPage.Clipboard));
         OtherPages.ScrollToTop();
+        Media.Visibility = Show(page == CardPage.Music);
         Main.Visibility = Show(page == CardPage.Main);
         Time.Visibility = Show(page == CardPage.Time);
         Notes.Visibility = Show(page == CardPage.Notes);
@@ -687,7 +691,7 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private GlyphButton[] TabButtons => [MainButton, TimeButton, NotesButton, ShelfButton, ClipboardButton, ControlsButton];
+    private GlyphButton[] TabButtons => [MusicButton, MainButton, TimeButton, NotesButton, ShelfButton, ClipboardButton, ControlsButton];
 
     /// <summary>
     /// Takes out what a display does not offer. Windows tells assistive technology about hidden parts too, so hiding
@@ -764,7 +768,7 @@ internal partial class IslandWindow : Window
 
     public void RefreshBackdrop() => ShowLook();
 
-    /// <summary>The main page takes the colours of the cover, whatever the surface is otherwise.</summary>
+    /// <summary>The music page takes the colours of the cover, whatever the surface is otherwise.</summary>
     private void ShowLook()
     {
         bool black = _black && !SystemParameters.HighContrast;
@@ -774,7 +778,7 @@ internal partial class IslandWindow : Window
         ImageSource? frost = null;
         if (!SystemParameters.HighContrast)
         {
-            cover = _view == IslandView.Expanded && _page == CardPage.Main && !_showsSite ? CoverLook.For(_cover, surface) : null;
+            cover = _view == IslandView.Expanded && _page == CardPage.Music && !_showsSite ? CoverLook.For(_cover, surface) : null;
             frost = !_black && cover is null ? _backdrop?.Invoke(tone) : null;
         }
 
@@ -893,7 +897,38 @@ internal partial class IslandWindow : Window
         }
     }
 
-    private void OnTab(object sender, RoutedEventArgs e) => PageRequested?.Invoke(PageOf(sender));
+    private void OnTab(object sender, RoutedEventArgs e)
+    {
+        _tabPause.Stop();
+        PageRequested?.Invoke(PageOf(sender));
+    }
+
+    /// <summary>
+    /// Resting on a symbol is enough to open its page. The card opens under the pointer, so the symbol that happens to be
+    /// there does not count until the pointer comes back to it. A website and half-written words need a click.
+    /// </summary>
+    private void OnTabEntered(object sender, MouseEventArgs e)
+    {
+        _tabPause.Stop();
+        if (_openedAt is { } opened && Stopwatch.GetElapsedTime(opened) < TabGrace)
+        {
+            _openedAt = null;
+            return;
+        }
+
+        _openedAt = null;
+        _tab = (GlyphButton)sender;
+        _tabPause.Start();
+    }
+
+    internal void OnTabRested()
+    {
+        _tabPause.Stop();
+        if (_tab is { } tab && IsExpanded && !_showsSite && !IsText(Keyboard.FocusedElement) && !tab.IsOn)
+        {
+            PageRequested?.Invoke(PageOf(tab));
+        }
+    }
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
@@ -904,6 +939,8 @@ internal partial class IslandWindow : Window
     {
         bool was = IsExpanded;
         _view = view;
+        _tabPause.Stop();
+        _openedAt = IsExpanded ? was ? _openedAt : Stopwatch.GetTimestamp() : null;
         if (was != IsExpanded && UIElementAutomationPeer.FromElement(this) is IslandPeer peer)
         {
             peer.Report(IsExpanded);
@@ -1032,6 +1069,17 @@ internal partial class IslandWindow : Window
         string text = task is not null ? TaskText.Detailed(task, wording)
             : alert?.Text(wording == TaskWording.Names ? PrivacyLevel.Details : PrivacyLevel.Generic) ?? string.Empty;
         (string title, string note) = task is not null ? TaskText.Notice(task, wording) : (text, string.Empty);
+        if (alert is AppAlert { Notice: var from } app && wording != TaskWording.Neutral)
+        {
+            // Every display that others don't share says who, and only one that shows names says what.
+            (title, note) = (from.App, wording == TaskWording.Names || app.HidesText ? app.Message : "New notification");
+            text = $"{title}: {note}";
+        }
+
+        ImageSource? logo = !inline && alert is AppAlert { Notice.Logo: { } bytes } && wording != TaskWording.Neutral ? Decode(bytes) : null;
+        BannerLogo.Source = logo;
+        BannerLogo.Visibility = Show(logo is not null);
+        BannerSymbol.Visibility = Show(logo is null);
         bool done = alert is NoticeAlert { Succeeded: true };
         (string glyph, Tone tone) = task is not null ? StatusMark.For(task) : done ? ("\uE73E", Tone.Active) : ("\uEA8F", Tone.Waiting); // The same bell for every kind, so it reveals nothing.
         BannerText.Text = inline ? string.Empty : title;
@@ -1052,6 +1100,26 @@ internal partial class IslandWindow : Window
         if (alert is not null)
         {
             Announce(inline ? Inline : BannerText);
+        }
+    }
+
+    private static BitmapImage? Decode(byte[] picture)
+    {
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelHeight = 64;
+            image.StreamSource = new System.IO.MemoryStream(picture);
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception error) when (error is NotSupportedException or System.IO.IOException or ArgumentException or InvalidOperationException
+            or System.Runtime.InteropServices.COMException)
+        {
+            return null;
         }
     }
 

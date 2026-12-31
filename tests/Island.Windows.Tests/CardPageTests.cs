@@ -34,7 +34,7 @@ namespace Island.Windows.Tests;
 public class CardPageTests
 {
     [Fact]
-    public void One_page_has_the_song_what_is_going_on_and_the_overview() => Run(() =>
+    public void Card_opens_on_the_song_and_the_overview_is_one_page_on() => Run(() =>
     {
         using var desk = new Desk(styled: true);
         desk.Expand(true);
@@ -46,25 +46,73 @@ public class CardPageTests
         desk.Report("one");
         Settle(desk);
         Fits(desk.Details);
-        Assert.Equal((CardPage.Main, 1), (desk.Details.Page, desk.Open.Tasks.RowCount));
-        Assert.True(Top(desk.Open.Media) < Top(desk.Open.Tasks) && Top(desk.Open.Tasks) < Top(desk.Open.Home));
-        Report(desk.Tasks, "two", TaskState.Waiting);
-        Assert.True(Top(desk.Open.Media) < Top(desk.Open.Tasks)); // Nothing changes places under the pointer.
+        Assert.Equal((CardPage.Main, 1), (desk.Details.Page, desk.Open.Tasks.RowCount)); // A song does not take the page away.
+        Assert.False(desk.Open.Media.IsVisible);
+        Assert.True(Top(desk.Open.Tasks) < Top(desk.Open.Home));
 
         desk.Expand(false);
-        Assert.Equal(0, desk.Open.Tasks.RowCount);
         desk.Expand(true);
-        Assert.True(Top(desk.Open.Tasks) < Top(desk.Open.Media)); // The question comes first now.
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.Equal(CardPage.Music, desk.Details.Page);
+        Assert.Same(desk.Open.MusicButton, desk.Open.TabStrip.Children[0]);
+        Assert.True(desk.Open.Media.IsVisible);
+        Assert.False(desk.Open.Tasks.IsVisible || desk.Open.Home.IsVisible); // The song has it to itself.
+        Assert.Equal(0, desk.Open.Tasks.RowCount);
         desk.Media.Publish(null, null);
         Settle(desk);
         Fits(desk.Details);
-        Assert.False(desk.Open.Media.IsVisible);
+        Assert.Equal((CardPage.Main, false), (desk.Details.Page, desk.Open.MusicButton.IsVisible));
+
+        desk.Expand(false);
+        desk.Play(null);
+        Report(desk.Tasks, "two", TaskState.Waiting);
+        desk.Expand(true);
+        Assert.Equal(CardPage.Main, desk.Details.Page); // A question comes before the song.
 
         double Top(FrameworkElement part)
         {
             desk.Open.UpdateLayout();
             return part.TranslatePoint(default, desk.Open).Y;
         }
+    });
+
+    [Fact]
+    public void Resting_on_a_symbol_opens_its_page() => Run(() =>
+    {
+        using var desk = new Desk();
+        desk.Play(null);
+        desk.Pc.Apply(true);
+        desk.Notes.Apply(true);
+        desk.Shelf.Apply(true);
+        desk.Windows.Refresh();
+        desk.Expand(true);
+        Enter(desk.Open.ShelfButton); // The card opened under the pointer.
+        WritingTests.Wait(250);
+        Assert.Equal(CardPage.Music, desk.Details.Page);
+        Enter(desk.Open.MainButton);
+        Assert.Equal(CardPage.Music, desk.Details.Page); // Only passing.
+        WritingTests.Wait(250);
+        Assert.Equal(CardPage.Main, desk.Details.Page);
+        Enter(desk.Open.ShelfButton);
+        Leave(desk.Open.ShelfButton);
+        WritingTests.Wait(250);
+        Assert.Equal(CardPage.Main, desk.Details.Page);
+        Enter(desk.Open.ShelfButton);
+        WritingTests.Wait(250);
+        Assert.Equal(CardPage.Shelf, desk.Details.Page);
+        Enter(desk.Open.NotesButton);
+        desk.Expand(false);
+        WritingTests.Wait(250);
+        desk.Expand(true);
+        Assert.Equal(CardPage.Music, desk.Details.Page);
+
+        static void Enter(Button tab) => Raise(tab, System.Windows.Input.Mouse.MouseEnterEvent);
+
+        static void Leave(Button tab) => Raise(tab, System.Windows.Input.Mouse.MouseLeaveEvent);
+
+        static void Raise(Button tab, RoutedEvent what) =>
+            tab.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = what });
     });
 
     [Fact]
@@ -105,10 +153,10 @@ public class CardPageTests
 
         desk.Controls.Apply(true);
         Assert.True(desk.Open.Tabs.IsVisible);
-        Assert.Equal("Island", AutomationProperties.GetName(desk.Open.MainButton));
+        Assert.Equal("Overview", AutomationProperties.GetName(desk.Open.MainButton));
         Assert.Equal("Show controls", AutomationProperties.GetName(desk.Open.ControlsButton));
         Click(desk.Open.ControlsButton);
-        Assert.Equal("Show island", AutomationProperties.GetName(desk.Open.MainButton));
+        Assert.Equal("Show overview", AutomationProperties.GetName(desk.Open.MainButton));
         Assert.Equal("Controls", AutomationProperties.GetName(desk.Open.ControlsButton));
         Assert.Equal("Selected", AutomationProperties.GetItemStatus(desk.Open.ControlsButton));
         Assert.Equal("Controls", desk.Open.ControlsButton.ToolTip);
@@ -150,7 +198,8 @@ public class CardPageTests
         }
 
         // Proves that the check above could have found them.
-        Assert.All((string[])["secret-project", "secret-reminder", "secret-song"], w => Assert.Contains(w, seen[CardPage.Main]));
+        Assert.All((string[])["secret-project", "secret-reminder"], w => Assert.Contains(w, seen[CardPage.Main]));
+        Assert.Contains("secret-song", seen[CardPage.Music]);
         Assert.Contains("secret-reminder", seen[CardPage.Time]);
         Assert.Contains("secret-event", seen[CardPage.Time]);
         Assert.Contains("secret-thing", seen[CardPage.Notes]);
@@ -237,7 +286,8 @@ public class CardPageTests
         int asked = 0;
         desk.Windows.SongNamesRequested += () => asked++;
         desk.Expand(true);
-        Click(desk.Open.MainButton); // It opened on what is due.
+        Click(desk.Open.MusicButton); // It opened on what is due.
+        Click(desk.Closed.MusicButton);
         Settle(desk);
         Fits(desk.Details);
         Assert.True(desk.Open.Media.NamesRow.IsVisible);
@@ -253,7 +303,7 @@ public class CardPageTests
         Assert.True(desk.Open.Media.Cover.IsVisible && desk.Open.Media.Seek.IsVisible);
         Assert.False(desk.Open.Media.NamesRow.IsVisible);
         Assert.DoesNotContain("secret", Tree(desk.Closed));
-        foreach (CardPage page in (CardPage[])[CardPage.Main, CardPage.Time, CardPage.Shelf])
+        foreach (CardPage page in (CardPage[])[CardPage.Music, CardPage.Main, CardPage.Time, CardPage.Shelf])
         {
             Click(Tab(desk.Open, page));
             string words = Words(desk.Open);
@@ -268,7 +318,7 @@ public class CardPageTests
     });
 
     [Fact]
-    public void Only_the_open_main_page_with_details_takes_the_covers_colours() => Run(() =>
+    public void Only_the_open_music_page_with_details_takes_the_covers_colours() => Run(() =>
     {
         using var desk = new Desk();
         desk.Play(Cover());
@@ -286,6 +336,9 @@ public class CardPageTests
         Click(desk.Open.ControlsButton);
         Assert.False(desk.Open.IsTinted);
         Click(desk.Open.MainButton);
+        Assert.False(desk.Open.IsTinted);
+        Click(desk.Open.MusicButton);
+        Assert.Equal(!SystemParameters.HighContrast, desk.Open.IsTinted);
         desk.Play(null);
         Assert.False(desk.Open.IsTinted); // This song has no cover.
     });
@@ -316,7 +369,7 @@ public class CardPageTests
 
         desk.Play(Cover());
         desk.Controls.Apply(true);
-        foreach (CardPage page in (CardPage[])[CardPage.Main, CardPage.Controls])
+        foreach (CardPage page in (CardPage[])[CardPage.Music, CardPage.Main, CardPage.Controls])
         {
             Click(Tab(desk.Open, page));
             Click(Tab(desk.Closed, page));
@@ -411,7 +464,7 @@ public class CardPageTests
 
     internal static GlyphButton Tab(IslandWindow window, CardPage page) => page switch
     {
-        CardPage.Time => window.TimeButton, CardPage.Notes => window.NotesButton, CardPage.Shelf => window.ShelfButton,
+        CardPage.Music => window.MusicButton, CardPage.Time => window.TimeButton, CardPage.Notes => window.NotesButton, CardPage.Shelf => window.ShelfButton,
         CardPage.Clipboard => window.ClipboardButton, CardPage.Controls => window.ControlsButton, _ => window.MainButton,
     };
 

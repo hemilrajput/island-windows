@@ -38,6 +38,7 @@ public class TimeFilesClipsTests
         desk.Time.Apply(true);
         desk.Shelf.Apply(true);
         desk.Clips.Apply(true);
+        desk.Notes.Apply(true);
         desk.Windows.Refresh(); // Switching an empty feed on is a change of settings, not of the feed.
         desk.Expand(true);
         FitAll(); // Empty.

@@ -84,6 +84,8 @@ This example represents two displays after the laptop has been confirmed by the 
 | `desktopWidget` | `none`, `topLeft`, `topRight`, `bottomLeft` or `bottomRight`. Default none. Puts that overview on the desktop of every display with an island. Nothing is shown while `home` is false. Written only when not the default. |
 | `gameStrip` | Same values as `desktopWidget`. Default none. Shows how busy the PC is over full-screen apps, and turns on the `shortcuts.gameStrip` binding. Does not need `home`. Written only when not the default. |
 | `shelf`, `clipboardHistory`, `reminders`, `calendar`, `notes` | Booleans. Default false. Each turns on one feature. Written only when true, like `nowPlaying`. Their content is never in this file. The rules are in [SECURITY.md](SECURITY.md). |
+| `notifications` | Boolean. Default false. Shows new notifications of other apps on the island. Written only when true, like `nowPlaying`. |
+| `notificationsWithoutText` | Up to 20 app names of 60 characters. Default `["Slack"]`. The island says only that these apps have a new message. Upper and lower case are the same, and a name also covers its website in a browser that names it. Written only when changed. |
 | `capture` | Boolean. Default false. Turns on screenshots, recordings and the colour picker, with their tiles and the `shortcuts.screenshot`, `shortcuts.colorPicker` and `shortcuts.record` bindings. Written only when true, like `nowPlaying`. |
 | `motion` | `system` or `off`. System follows Windows reduced-motion settings. |
 | `theme` | `system`, `dark` or `light`. High contrast overrides the chosen palette. |
