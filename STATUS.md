@@ -226,6 +226,8 @@ The overview then lost 20 more DIPs, and lists only tasks that wait or failed. R
 - 674 core and 267 Windows tests passed. The new checks cover the size, that no part of the player overlaps another at two widths, and that no power mode is cut.
 - Every page was drawn off screen at the usual and the narrowest width and reviewed. Not run: other pointer or display checks in the running app.
 
+Version 0.3.0 and its setup file contain this and the power mode. The setup was built and its hash checked, but it was not installed. The development copy runs as 0.3.0 on both displays.
+
 ## Power mode and the Time page (I-28, I-34)
 
 Controls shows which power mode Windows uses and changes it. The Time page has three blocks that look alike, and the world clocks are gone from the card and from Settings.
