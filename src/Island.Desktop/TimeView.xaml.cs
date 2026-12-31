@@ -22,6 +22,7 @@ internal partial class TimeView : UserControl
     private TimeHub? _time;
     private CalendarHub? _calendar;
     private bool _details;
+    private bool? _narrow;
     private int _limit = FirstRows;
 
     public TimeView()
@@ -68,6 +69,14 @@ internal partial class TimeView : UserControl
     {
         bool narrow = constraint.Width < 360; // As in the task list.
         SetValue(TaskListView.IsNarrowProperty, narrow);
+        DockPanel.SetDock(TimerName, narrow ? Dock.Top : Dock.Left);
+        Presets.Margin = narrow ? new Thickness(-1, 0, -3, 8) : new Thickness(24, 0, -3, 0);
+        if (_narrow != narrow)
+        {
+            _narrow = narrow;
+            ControlsView.Remeasure(TimerName, this);
+        }
+
         return base.MeasureOverride(constraint);
     }
 

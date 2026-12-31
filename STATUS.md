@@ -217,6 +217,13 @@ The song has the first page and the overview the second. Pages open by resting o
 - Windows announces new notifications only to packaged apps. Island watches the change time of Windows' notification file and then asks for the next numbers. If a change brought no new number, one full look follows, at most every 30 seconds.
 - Not run: resting on the symbols with a real pointer, a real Slack message, **Go to it** for an app, and Windows' do not disturb. Whether each browser names the website in a line of its own was not checked, so Slack in a browser can show its text there.
 
+## A wider and lower card
+
+The card is 580 DIPs wide instead of 460, and its pages use the width: the player has one line for the song, times and volume, the overview has lower tiles, and Controls has fewer rows. The music page went from about 230 to 175 DIPs high.
+
+- 674 core and 263 Windows tests passed. The new checks cover the size, that no part of the player overlaps another at two widths, and that no power mode is cut.
+- Every page was drawn off screen at the usual and the narrowest width and reviewed. Not run: other pointer or display checks in the running app.
+
 ## Power mode and the Time page (I-28, I-34)
 
 Controls shows which power mode Windows uses and changes it. The Time page has three blocks that look alike, and the world clocks are gone from the card and from Settings.

@@ -52,5 +52,5 @@ public sealed record PanelSpec(Dip Width, Dip Height, PanelAnchor Anchor, Dip Of
 
     /// <summary>Room for the tallest page. An open card is as tall as its content, up to this.</summary>
     public static PanelSpec Expanded { get; } =
-        Compact with { Width = new Dip(460), Height = new Dip(720) };
+        Compact with { Width = new Dip(580), Height = new Dip(720) };
 }

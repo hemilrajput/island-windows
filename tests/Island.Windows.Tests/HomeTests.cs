@@ -76,7 +76,7 @@ public class HomeTests
     [Theory]
     [InlineData(1920)]
     [InlineData(360)]
-    public void Levels_are_square_beside_or_below_the_day(int width) => Run(() =>
+    public void Levels_are_low_beside_the_day_or_square_below_it(int width) => Run(() =>
     {
         using var desk = new Desk(width, styled: true, IslandShape.Attached);
         desk.Pc.Apply(true);
@@ -86,13 +86,13 @@ public class HomeTests
         Settle(desk);
         Rect[] places = [.. desk.Open.Home.Hero.Children.Cast<FrameworkElement>().Select(t => t.TransformToAncestor(desk.Open.Home.Hero).TransformBounds(new Rect(t.RenderSize)))];
         Assert.Equal(5, places.Length);
-        Assert.All(places[1..], p => Assert.Equal(p.Width, p.Height, 1.0));
+        Assert.All(places[1..], p => Assert.Equal(width == 1920 ? 92 : p.Width, p.Height, 1.0));
         Assert.All(places, p => Assert.All(places.Where(o => o != p), o => Assert.False(Rect.Inflate(p, -1, -1).IntersectsWith(o))));
         Assert.Equal(desk.Open.Home.Hero.ActualWidth, places.Max(p => p.Right), 1.0);
         Assert.Equal(width == 1920 ? places[0].Bottom : places[1].Bottom, places[^1].Bottom, 1.0);
         if (width == 1920)
         {
-            Assert.Equal(places[0].Width, places[0].Height, 1.0);
+            Assert.Equal(192, places[0].Height, 1.0); // As low as the clock face allows.
         }
 
         FreeRing(desk.Open.Home);

@@ -56,6 +56,16 @@ public class PlayerTests
         Fits(desk.Counts);
         Assert.True(desk.Open.Media.Block.IsVisible && desk.Open.Media.SongPlayers.IsVisible && desk.Closed.Media.SongPlayers.IsVisible);
         Assert.False(desk.Open.Media.Invitation.IsVisible);
+        if (width == 1920)
+        {
+            Assert.InRange(desk.Open.Destination.Height, 100, 190); // Wide and low.
+            Assert.Equal(PanelSpec.Expanded.Width.Value, desk.Open.Destination.Width);
+        }
+
+        FrameworkElement[] parts = [.. new FrameworkElement[] { desk.Open.Media.Words, desk.Open.Media.SongPlayers, desk.Open.Media.Transport, desk.Open.Media.Elapsed, desk.Open.Media.Seek, desk.Open.Media.Total }];
+        Rect[] places = [.. parts.Select(p => p.TransformToAncestor(desk.Open.Media).TransformBounds(new Rect(p.RenderSize)))];
+        Assert.All(places, p => Assert.True(p.Left >= -1 && p.Right <= desk.Open.Media.ActualWidth + 1, $"{p} at {width}"));
+        Assert.All(places.SelectMany((p, i) => places.Skip(i + 1).Select(q => Rect.Intersect(p, q))), o => Assert.True(o.IsEmpty || o.Width * o.Height < 1, $"{o} at {width}"));
 
         desk.Media.OfferPlayers(false);
         Assert.False(desk.Open.Media.SongPlayers.IsVisible);
@@ -265,7 +275,7 @@ public class PlayerTests
         Assert.Equal(screen, desk.Windows.Expanded);
         LiesOnThePage();
         Assert.Equal((desk.Open, true, false), (window.Owner, window.Topmost, window.IsActive));
-        Assert.True(width == 360 || Math.Abs(desk.Open.Destination.Width - 512) < 1); // Wider than the other pages.
+        Assert.True(width == 360 || Math.Abs(desk.Open.Destination.Width - PanelSpec.Expanded.Width.Value) < 1, $"{desk.Open.Destination.Width}"); // It fits as it is.
         Assert.False(desk.Open.Home.IsVisible || desk.Open.MainButton.IsOn);
         Assert.Equal([desk.Details.Handle, window.Handle], desk.Details.Handles);
 
@@ -276,7 +286,7 @@ public class PlayerTests
         Assert.True(desk.Windows.OpenSite(screen, window, other));
         Assert.Equal([music, other], made[0].Opened);
         LiesOnThePage();
-        Assert.True(width == 360 || Math.Abs(desk.Open.Destination.Width - 752) < 1);
+        Assert.True(width == 360 || Math.Abs(desk.Open.Destination.Width - 752) < 1); // Wider than the other pages.
 
         Report(desk.Tasks, "one", TaskState.Waiting);
         desk.Details.ShowAlert(Alert(desk.Tasks.Snapshot.Items.Single()), true, () => { });

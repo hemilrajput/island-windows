@@ -139,8 +139,8 @@ internal partial class HomeView : UserControl
     {
         WeatherDays.Visibility = Show(!narrow);
         Hero.IsNarrow = narrow;
-        Day.Margin = new Thickness(narrow ? 9 : IsWidget ? 16 : 12); // Clear of the corners.
-        DayCentre.Width = DayCentre.Height = IsWidget ? 112 : 136; // And the ring clear of the middle, so it can be pulled.
+        Day.Margin = new Thickness(IsWidget && !narrow ? 16 : 9); // Clear of the corners.
+        DayCentre.Width = DayCentre.Height = IsWidget ? 112 : 132; // And the ring clear of the middle, so it can be pulled.
         foreach ((_, _, ContentControl mark, TextBlock text) in Numbers)
         {
             (mark.FontSize, text.FontSize) = narrow ? (15, 13) : (20, 18); // The symbol stands for the name.

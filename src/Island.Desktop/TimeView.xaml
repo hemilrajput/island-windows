@@ -7,13 +7,13 @@
         <StackPanel x:Name="ReminderPart">
             <Border x:Name="TimerBox" Style="{DynamicResource Island.Block}" Padding="7,0,9,0" MinHeight="48">
                 <Grid>
-                    <StackPanel x:Name="Idle">
-                        <StackPanel Orientation="Horizontal" Margin="0,7,0,8">
+                    <DockPanel x:Name="Idle">
+                        <StackPanel x:Name="TimerName" DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,7">
                             <local:StatusMark Glyph="&#xE916;" />
                             <TextBlock Text="Timer" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,1" />
                         </StackPanel>
-                        <UniformGrid x:Name="Presets" Rows="1" Margin="-1,0,-3,8" />
-                    </StackPanel>
+                        <UniformGrid x:Name="Presets" Rows="1" VerticalAlignment="Center" />
+                    </DockPanel>
                     <local:SettingRow x:Name="Running" Margin="0,7">
                         <StackPanel Orientation="Horizontal">
                             <local:StatusMark x:Name="RunningMark" />

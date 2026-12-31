@@ -82,6 +82,7 @@ internal partial class NowPlayingView : UserControl
         TitleText.ToolTip = details ? media!.Title : null; // A long one is cut.
         ArtistText.Visibility = Show(ArtistText.Text.Length > 0);
         Cover.Visibility = Show(details);
+        _hasPosition = details && media!.Duration > TimeSpan.Zero;
         NamesRow.Visibility = Show(media is not null && !details && offersNames);
         Arrange();
         ImageSource? art = details ? hub.Artwork : null;
@@ -91,7 +92,6 @@ internal partial class NowPlayingView : UserControl
         }
 
         NoCover.Visibility = Show(art is null);
-        _hasPosition = details && media!.Duration > TimeSpan.Zero;
         Seek.Visibility = Elapsed.Visibility = Total.Visibility = Show(_hasPosition);
         WaveLine.SetIsWavy(Seek, media?.Playing == true);
         Wave.Update(details && media!.Playing, AllowsMotion ? hub.Meter : null);
@@ -142,6 +142,13 @@ internal partial class NowPlayingView : UserControl
         }
     }
 
+    private static void Place(UIElement part, int row, int column, int columns)
+    {
+        Grid.SetRow(part, row);
+        Grid.SetColumn(part, column);
+        Grid.SetColumnSpan(part, columns);
+    }
+
     private void Arrange()
     {
         bool details = _details, stacked = details && !_wide;
@@ -151,17 +158,25 @@ internal partial class NowPlayingView : UserControl
         }
 
         Neutral.Visibility = Show(!details && _wide);
-        Cover.Width = Cover.Height = stacked ? 72 : 92;
+        bool players = SongPlayers.Visibility == Visibility.Visible, below = !details && !_wide;
         Wave.Visibility = Show(details && _wide);
-        Extras.Visibility = Show(Wave.Visibility == Visibility.Visible || SongPlayers.Visibility == Visibility.Visible);
-        Extras.Margin = new Thickness(0, details ? 8 : 3, 0, 0);
+        Second.Visibility = Show(Wave.Visibility == Visibility.Visible || ArtistText.Visibility == Visibility.Visible);
         TitleText.FontSize = !details ? 16 : stacked ? 17 : 19;
-        Grid.SetColumnSpan(Words, stacked ? 2 : 1);
-        Grid.SetRow(Transport, stacked ? 1 : 0);
-        Grid.SetColumn(Transport, stacked ? 0 : 2);
-        Grid.SetColumnSpan(Transport, stacked ? 3 : 1);
-        Transport.Margin = new Thickness(stacked ? 0 : 8, stacked ? 12 : 0, 0, 0);
-        VolumeSlider.Width = stacked ? 96 : 130;
+        Grid.SetColumnSpan(Words, stacked ? 3 : 1);
+        Place(SongPlayers, stacked || below ? 1 : 0, below ? 1 : stacked ? 3 : 2, 1);
+        SongPlayers.Margin = new Thickness(below ? 0 : 8, stacked ? 10 : below ? 3 : 0, 0, 0);
+        SongPlayers.HorizontalAlignment = below ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        Place(Transport, stacked ? 1 : 0, stacked ? 0 : 3, stacked ? players ? 3 : 4 : 1);
+        Grid.SetRowSpan(Transport, below ? 2 : 1);
+        Transport.HorizontalAlignment = stacked && players ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        Transport.Margin = new Thickness(stacked ? 0 : 10, stacked ? 10 : 0, 0, 0);
+
+        // Everything about the time and the volume in one line, or the song above the rest.
+        Place(Elapsed, _wide ? 0 : 1, 0, 1);
+        Place(Seek, 0, _wide ? 1 : 0, _wide ? 1 : 4);
+        Place(Total, _wide ? 0 : 1, _wide ? 2 : 3, 1);
+        Place(VolumePart, _wide || !_hasPosition ? 0 : 1, !_hasPosition ? 0 : _wide ? 3 : 1, !_hasPosition ? 4 : 1);
+        VolumePart.Margin = new Thickness(_wide && _hasPosition ? 14 : 0, 0, 0, 0);
         Block.Height = details ? double.NaN : 64;
         Block.Padding = new Thickness(details ? 0 : 12, 0, details ? 0 : 12, 0);
         Block.BorderThickness = new Thickness(details ? 0 : 1);

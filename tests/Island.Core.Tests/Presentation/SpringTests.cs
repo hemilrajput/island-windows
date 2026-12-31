@@ -23,7 +23,7 @@ public class SpringTests
     [Theory]
     [InlineData(168, 216)]
     [InlineData(400, 448)]
-    [InlineData(440, 460)] // Never wider than the card.
+    [InlineData(560, 580)] // Never wider than the card.
     public void Live_signs_get_a_little_more_room(int width, int expected)
     {
         var display = new EffectiveDisplay(true, PanelSpec.Compact with { Width = new Dip(width) }, PrivacyReason.None, FullscreenMode.Hide);

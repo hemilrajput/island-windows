@@ -435,6 +435,7 @@ public class TimeFilesClipsTests
             {
                 Click(choice); // The chosen one is bold, which is wider.
                 desk.Open.UpdateLayout();
+                Assert.Null(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(desk.Open.Controls.Modes));
                 TextBlock word = Find(choice).OfType<TextBlock>().Single(t => t.Text == choice.Label);
                 Assert.True(choice.IsOn && word.TranslatePoint(default, choice).X >= 1 && word.TranslatePoint(new Point(word.ActualWidth, 0), choice).X <= choice.ActualWidth - 1, $"{choice.Label} is cut at {width}.");
             }

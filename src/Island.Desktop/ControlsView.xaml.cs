@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Island.Core.Capture;
 using Island.Core.Controls;
 
@@ -15,6 +16,7 @@ internal partial class ControlsView : UserControl
     private static readonly string[] Symbols = ["\uE8BE", "\uEC49", "\uEC4A"];
 
     private bool _wide = true;
+    private bool? _widest;
 
     public ControlsView() => InitializeComponent();
 
@@ -71,18 +73,34 @@ internal partial class ControlsView : UserControl
         InvalidateMeasure();
     }
 
-    /// <summary>Three columns only where the longest name fits. Four tiles look better as a square.</summary>
+    /// <summary>More columns only where the longest name fits.</summary>
     protected override Size MeasureOverride(Size constraint)
     {
         bool wide = constraint.Width >= 420;
-        Tiles.Columns = wide && Tiles.Children.Cast<UIElement>().Count(t => t.Visibility == Visibility.Visible) != 4 ? 3 : 2;
+        bool widest = constraint.Width >= 520;
+        int tiles = Seen(Tiles);
+        Tiles.Columns = widest && tiles is 4 or 7 or 8 ? 4 : wide && tiles != 4 ? 3 : 2; // As few rows as possible, and full ones.
+        Levels.Columns = widest ? Math.Max(1, Seen(Levels)) : 1;
+        DockPanel.SetDock(ModeWords, widest ? Dock.Left : Dock.Top);
+        DockPanel.SetDock(ModeName, widest ? Dock.Top : Dock.Left);
+        ModeNote.HorizontalAlignment = widest ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        ModeNote.Margin = new Thickness(widest ? 0 : 8, 0, 0, 0);
+        ModeWords.Margin = widest ? new Thickness(0, 0, 18, 0) : new Thickness(0, 2, 3, 8);
+        ModeWords.MaxWidth = widest ? 170 : double.PositiveInfinity;
+        if (_widest != widest)
+        {
+            _widest = widest;
+            Remeasure(ModeWords, this);
+        }
         if (_wide != wide)
         {
             _wide = wide;
+            ModeRow.Padding = wide ? new Thickness(12, 7, 9, 7) : new Thickness(9, 7, 6, 7);
+            Modes.Margin = wide ? new Thickness(-6, 0, -3, 0) : new Thickness(-2, 0, -2, 0);
             foreach (GlyphButton choice in Modes.Children)
             {
                 choice.Glyph = wide ? Symbols[Modes.Children.IndexOf(choice)] : string.Empty; // The words matter more.
-                (choice.FontSize, choice.Padding) = wide ? (12, new Thickness(4, 0, 4, 0)) : (11, new Thickness(0));
+                (choice.FontSize, choice.Padding, choice.Margin) = wide ? (12, new Thickness(4, 0, 4, 0), new Thickness(3, 0, 3, 0)) : (11, new Thickness(0), new Thickness(2, 0, 2, 0));
             }
 
             foreach (Control tile in Tiles.Children)
@@ -101,6 +119,17 @@ internal partial class ControlsView : UserControl
         }
 
         return base.MeasureOverride(constraint);
+
+        static int Seen(Panel panel) => panel.Children.Cast<UIElement>().Count(c => c.Visibility == Visibility.Visible);
+    }
+
+    /// <summary>A change deep inside, made while its page is measured, must count in that same measurement.</summary>
+    internal static void Remeasure(UIElement from, UIElement below)
+    {
+        for (DependencyObject? part = from; part is not null && part != below; part = VisualTreeHelper.GetParent(part))
+        {
+            (part as UIElement)?.InvalidateMeasure();
+        }
     }
 
     /// <summary>A level arriving late must not pull the slider out of the user's hand.</summary>

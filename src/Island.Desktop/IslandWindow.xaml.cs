@@ -673,7 +673,7 @@ internal partial class IslandWindow : Window
     {
         var room = new Size(width - 2, double.PositiveInfinity);
         bool narrow = width < 360;
-        Media.SetWide(width >= 420);
+        Media.SetWide(width >= 480);
         Home.SetNarrow(narrow);
         Card.Margin = narrow ? new Thickness(11, 11, 11, 15) : new Thickness(15, 11, 15, 15);
         FitTabs(room.Width - Card.Margin.Left - Card.Margin.Right, narrow ? 28 : 34);
