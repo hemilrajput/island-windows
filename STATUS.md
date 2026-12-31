@@ -212,9 +212,10 @@ The song has the first page and the overview the second. Pages open by resting o
 
 - Modules: `AppNotice`, `AlertCoordinator`, `CardPages` and the settings in Core; `NoticeHub`, `WindowsNotices`, `IslandWindow`, `IslandHost`, `TaskListView` and `SettingsWindow` in Desktop.
 - 681 core and 263 Windows tests passed. Pictures of the card, the small island and the banners were drawn off screen with made-up content and reviewed.
+- In the running app a made-up silent notification came up on one of two displays, with its app name and text, and the active window stayed active.
 - With four made-up silent notifications on Windows 11 build 26300, each arrived once within 0.25 seconds. In six quiet seconds the process used no measurable processor time.
 - Windows announces new notifications only to packaged apps. Island watches the change time of Windows' notification file and then asks for the next numbers. If a change brought no new number, one full look follows, at most every 30 seconds.
-- Not run: resting on the symbols with a real pointer, a real Slack message, **Go to it** for an app, Windows' do not disturb, and the banner in the running app. Whether each browser names the website in a line of its own was not checked, so Slack in a browser can show its text there.
+- Not run: resting on the symbols with a real pointer, a real Slack message, **Go to it** for an app, and Windows' do not disturb. Whether each browser names the website in a line of its own was not checked, so Slack in a browser can show its text there.
 
 ## Writing on the card
 
