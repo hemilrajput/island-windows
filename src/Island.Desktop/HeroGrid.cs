@@ -4,15 +4,15 @@ using System.Windows.Controls;
 namespace Island.Desktop;
 
 /// <summary>
-/// One large tile with four small ones beside it: squares, or lower where there is a lot of width. A narrow card has the large one across its width and the small ones
-/// in a row below.
+/// One large tile with four small ones beside it: squares, or lower where there is a lot of width. A narrow card has
+/// the large one across its width and the small ones in a row below.
 /// </summary>
 internal sealed class HeroGrid : Panel
 {
     public static readonly DependencyProperty IsNarrowProperty = DependencyProperty.Register(
         nameof(IsNarrow), typeof(bool), typeof(HeroGrid), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
-    private const double Gap = 8, NarrowHeight = 196, Tallest = 92;
+    private const double Gap = 8, NarrowHeight = 196, Low = 82;
 
     public bool IsNarrow
     {
@@ -44,7 +44,7 @@ internal sealed class HeroGrid : Panel
 
     private IEnumerable<(UIElement Tile, Rect Place)> Lay(double width)
     {
-        double side = Math.Max(0, (width - (Gap * 3)) / 4), step = side + Gap, height = Math.Min(side, Tallest), down = height + Gap;
+        double side = Math.Max(0, (width - (Gap * 3)) / 4), step = side + Gap, height = side > 100 ? Low : side, down = height + Gap;
         for (int i = 0; i < InternalChildren.Count; i++)
         {
             int small = i - 1;

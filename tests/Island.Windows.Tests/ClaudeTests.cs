@@ -119,11 +119,11 @@ public sealed class ClaudeTests : IDisposable
         Assert.StartsWith("Claude is connected.", claude.Note);
 
         tasks.Report(new TaskReport(Guid.NewGuid(), Guid.NewGuid(), 1, TaskSource.ClaudeCode, "claude-code", TaskActivity.AgentTurn, TaskState.Running, tasks.Now));
-        list.UpdateCard(tasks, PrivacyReason.Unsaved);
+        list.UpdateCard(tasks, PrivacyReason.Unsaved, alone: true);
         Assert.Equal(Visibility.Collapsed, list.Tool.Visibility); // The session itself says enough.
         var row = (TaskRow)list.List.Items[0]!;
         Assert.Equal(("Claude Code · Working", StatusMark.Claude, "", "Working"), (row.Text, row.ToolGlyph, row.Project, row.State));
-        list.UpdateCard(tasks, PrivacyReason.Mirrored);
+        list.UpdateCard(tasks, PrivacyReason.Mirrored, alone: true);
         Assert.Equal((0, "1 task active"), (list.RowCount, list.ToolNote.Text));
 
         Folder(".claude-work", "{}");

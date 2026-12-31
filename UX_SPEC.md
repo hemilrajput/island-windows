@@ -121,7 +121,7 @@ On by default, because it holds nothing personal of its own. It can be switched 
 
 ## Expanded task list
 
-1. The card shows three rows. **Show more** opens the rest in place. The Tasks window has chips with how many wait, run and are unread.
+1. The overview lists only tasks that need someone: a live request, or a failure nobody has read. Running and finished ones are in the Tasks window. Without the overview, the card lists every task. It shows three rows. **Show more** opens the rest in place. The Tasks window has chips with how many wait, run and are unread.
 2. Rows that need review (live requests and unread failures) come first, then running, then recent ones. The Tasks window has headings for them. A task that went quiet is recent, because its real state is unknown. Keep keyboard focus on the same task when new items arrive.
 3. Each row displays the state as a symbol, the tool as a small one, an approved project alias, what happens and relative time. Optional progress requires measured progress from a producer.
 4. The Tasks window can show only tasks from its own display, decided by the verified source window. Others are **Unassigned** and never dropped. Offer **Open source** only for an internally verified live window. Otherwise say “Review in original tool”. **Mark read** and **Dismiss** only update the local inbox.

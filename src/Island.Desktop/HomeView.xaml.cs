@@ -140,7 +140,9 @@ internal partial class HomeView : UserControl
         WeatherDays.Visibility = Show(!narrow);
         Hero.IsNarrow = narrow;
         Day.Margin = new Thickness(IsWidget && !narrow ? 16 : 9); // Clear of the corners.
-        DayCentre.Width = DayCentre.Height = IsWidget ? 112 : 132; // And the ring clear of the middle, so it can be pulled.
+        DayCentre.Width = DayCentre.Height = narrow && !IsWidget ? 132 : 112; // And the ring clear of the middle, so it can be pulled.
+        ClockText.FontSize = ClockSize;
+        NextText.MaxWidth = narrow && !IsWidget ? 116 : 98; // The ring is close at that height.
         foreach ((_, _, ContentControl mark, TextBlock text) in Numbers)
         {
             (mark.FontSize, text.FontSize) = narrow ? (15, 13) : (20, 18); // The symbol stands for the name.
@@ -148,6 +150,8 @@ internal partial class HomeView : UserControl
             text.Margin = narrow ? new Thickness(8, 0, 2, 5) : new Thickness(11, 0, 4, 8);
         }
     }
+
+    private double ClockSize => ClockText.Text.Length > 5 ? 26 : Hero.IsNarrow && !IsWidget ? 34 : 30;
 
     private void ShowClock()
     {
@@ -228,7 +232,7 @@ internal partial class HomeView : UserControl
         }
 
         DateText.SetResourceReference(ForegroundProperty, time.IsTimerOver && _pull is null ? "Island.Waiting" : "Island.Secondary");
-        ClockText.FontSize = ClockText.Text.Length > 5 ? 26 : IsWidget ? 30 : 34;
+        ClockText.FontSize = ClockSize;
         (NextText.Text, NextWhen.Text) = (next.Text ?? string.Empty, next.When ?? string.Empty);
         NextText.SetResourceReference(ForegroundProperty, next.IsDue ? "Island.Waiting" : "Island.Text");
         NextPart.Visibility = Show(NextText.Text.Length > 0);

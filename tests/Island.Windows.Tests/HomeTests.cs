@@ -86,13 +86,13 @@ public class HomeTests
         Settle(desk);
         Rect[] places = [.. desk.Open.Home.Hero.Children.Cast<FrameworkElement>().Select(t => t.TransformToAncestor(desk.Open.Home.Hero).TransformBounds(new Rect(t.RenderSize)))];
         Assert.Equal(5, places.Length);
-        Assert.All(places[1..], p => Assert.Equal(width == 1920 ? 92 : p.Width, p.Height, 1.0));
+        Assert.All(places[1..], p => Assert.Equal(width == 1920 ? 82 : p.Width, p.Height, 1.0));
         Assert.All(places, p => Assert.All(places.Where(o => o != p), o => Assert.False(Rect.Inflate(p, -1, -1).IntersectsWith(o))));
         Assert.Equal(desk.Open.Home.Hero.ActualWidth, places.Max(p => p.Right), 1.0);
         Assert.Equal(width == 1920 ? places[0].Bottom : places[1].Bottom, places[^1].Bottom, 1.0);
         if (width == 1920)
         {
-            Assert.Equal(192, places[0].Height, 1.0); // As low as the clock face allows.
+            Assert.Equal(172, places[0].Height, 1.0); // As low as the clock face allows.
         }
 
         FreeRing(desk.Open.Home);

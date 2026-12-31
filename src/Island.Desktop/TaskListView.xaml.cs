@@ -120,19 +120,20 @@ internal partial class TaskListView : UserControl
     /// The part of a card about what is going on. It takes no room when there is nothing to say. Displays that hide
     /// names still say what happens, and one that others may be watching only that something does.
     /// </summary>
-    /// <param name="alone">Nothing else is on the card, so an empty part says so.</param>
+    /// <param name="alone">Nothing else is on the card, so it lists every task and says when there is none. Otherwise only what needs someone takes room.</param>
     public void UpdateCard(TaskHub hub, PrivacyReason reason, bool alone = false)
     {
         (_hub, _card, _alone) = (hub, reason, alone);
         TaskWording wording = PrivacyText.WordingOf(reason);
         TaskSnapshot snapshot = hub.Snapshot;
-        IReadOnlyList<TaskItem> items = wording == TaskWording.Neutral ? [] : TaskGroups.Arrange(snapshot.Items);
+        TaskItem[] worth = [.. snapshot.Items.Where(i => alone || TaskGroups.Of(i) == TaskGroup.NeedsReview)];
+        IReadOnlyList<TaskItem> items = wording == TaskWording.Neutral ? [] : TaskGroups.Arrange(worth);
         int rest = items.Count - PanelSpec.VisibleRows;
         _all &= rest > 0;
         Synchronise(hub, _all || rest <= 0 ? items : [.. items.Take(PanelSpec.VisibleRows)], wording);
         MoreButton.Visibility = Show(rest > 0);
         MoreButton.Content = _all ? "Show fewer" : $"Show {rest} more";
-        bool neutral = wording == TaskWording.Neutral && snapshot.Items.Count > 0;
+        bool neutral = wording == TaskWording.Neutral && worth.Length > 0;
         bool quiet = alone && !neutral && items.Count == 0;
         Tool.Visibility = Show(neutral || quiet);
         List.Margin = new Thickness(0, 0, 0, -6); // A card has no headings, so the first row starts right at the top.

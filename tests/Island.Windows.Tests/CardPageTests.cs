@@ -77,6 +77,28 @@ public class CardPageTests
         }
     });
 
+    [Theory]
+    [InlineData(TaskState.Succeeded, false)]
+    [InlineData(TaskState.Finished, false)]
+    [InlineData(TaskState.Running, false)]
+    [InlineData(TaskState.Waiting, true)]
+    [InlineData(TaskState.Failed, true)]
+    public void Overview_makes_room_only_for_a_task_that_needs_someone(TaskState state, bool shown) => Run(() =>
+    {
+        using var desk = new Desk(styled: true);
+        desk.Pc.Apply(true);
+        desk.Expand(true);
+        Report(desk.Tasks, "one", state);
+        desk.Windows.Refresh();
+        Settle(desk);
+        Fits(desk.Details);
+        Assert.Equal((CardPage.Main, shown, shown ? 1 : 0), (desk.Details.Page, desk.Open.Tasks.IsVisible, desk.Open.Tasks.RowCount));
+        Assert.True(desk.Open.Home.IsVisible);
+        Assert.Single(desk.Tasks.Snapshot.Items); // The Tasks window still has it.
+        desk.Windows.SetRedacted(true);
+        Assert.Equal(shown, desk.Open.Tasks.IsVisible);
+    });
+
     [Fact]
     public void Resting_on_a_symbol_opens_its_page() => Run(() =>
     {
