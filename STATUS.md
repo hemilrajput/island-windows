@@ -217,6 +217,15 @@ The song has the first page and the overview the second. Pages open by resting o
 - Windows announces new notifications only to packaged apps. Island watches the change time of Windows' notification file and then asks for the next numbers. If a change brought no new number, one full look follows, at most every 30 seconds.
 - Not run: resting on the symbols with a real pointer, a real Slack message, **Go to it** for an app, and Windows' do not disturb. Whether each browser names the website in a line of its own was not checked, so Slack in a browser can show its text there.
 
+## Messages that never came up, and a banner in the app's colours
+
+A user saw Slack's sample notification on the island but not real messages. One fault was found: after a change without a new notification, Island listed all of them, which takes about 2.6 s here, and then threw away every sign of a change from that time. A message in that gap was lost. Now each change after a look gets a look of its own, the slow list waits five seconds, and 40 numbers ahead are tried instead of 12.
+
+- A test with a made-up slow list covers it. The old and the new code then listened side by side on this PC for nine minutes. Two notifications came: the new code had both at once, the old one missed the first and had the second 16 s late.
+- The banner has the colours of the app's picture: a glow, spreading rings and a ring that runs down. It was drawn off screen in the black and the dark look and reviewed.
+- 678 core and 269 Windows tests passed. One player test failed once while the PC was busy and passed three times after.
+- In the running app a silent made-up message came up in the new look on one display, and the active window stayed the same. Not run: a real Slack message, a real pointer and high contrast.
+
 ## A wider and lower card
 
 The card is 580 DIPs wide instead of 460, and its pages use the width: the player has one line for the song, times and volume, the overview has lower tiles, and Controls has fewer rows. The music page went from about 230 to 175 DIPs high.

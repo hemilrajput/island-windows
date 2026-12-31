@@ -99,9 +99,14 @@
                     </local:FirstFit>
                 </Grid>
             </DockPanel>
+            <local:Herald x:Name="BannerHerald" />
             <DockPanel x:Name="Banner" Visibility="Collapsed" Margin="15,0,13,0">
                 <local:StatusMark x:Name="BannerSymbol" DockPanel.Dock="Left" Width="36" Height="36" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center" />
-                <Image x:Name="BannerLogo" DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0" VerticalAlignment="Center" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Image x:Name="BannerLogo" DockPanel.Dock="Left" Width="36" Height="36" Margin="4,0,20,0" VerticalAlignment="Center" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality">
+                    <Image.Clip>
+                        <EllipseGeometry Center="18,18" RadiusX="18" RadiusY="18" />
+                    </Image.Clip>
+                </Image>
                 <Button x:Name="BannerOpen" DockPanel.Dock="Right" Style="{DynamicResource Island.IconButton}" FontSize="15" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
                         Content="&#xE8A7;" AutomationProperties.Name="Go to it" ToolTip="Go to it" Click="OnBannerOpen" />
                 <StackPanel VerticalAlignment="Center">

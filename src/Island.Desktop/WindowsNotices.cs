@@ -29,6 +29,7 @@ internal sealed class WindowsNotices : INoticeSource
             NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size,
         };
         _file.Changed += (_, _) => Touched?.Invoke();
+        _file.Error += (_, _) => Touched?.Invoke(); // Too many at once to tell them apart.
         _file.EnableRaisingEvents = true;
     }
 

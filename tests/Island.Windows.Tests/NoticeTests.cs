@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Island.Core.Alerts;
 using Island.Core.Presentation;
@@ -18,7 +20,7 @@ public class NoticeTests
     {
         var source = new FakeNotices { [7] = Notice("old") };
         List<string> arrived = [];
-        using var hub = new NoticeHub(() => Task.FromResult<INoticeSource?>(source), Dispatcher.CurrentDispatcher) { Pauses = (TimeSpan.FromMilliseconds(5), TimeSpan.FromMilliseconds(400)) };
+        using var hub = new NoticeHub(() => Task.FromResult<INoticeSource?>(source), Dispatcher.CurrentDispatcher) { Pauses = (TimeSpan.FromMilliseconds(5), TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100)) };
         hub.Arrived += n => arrived.Add(n.App);
         hub.Apply(true);
         Until(() => source.IsWatched);
@@ -35,7 +37,7 @@ public class NoticeTests
         source.Add(500, Notice("far")); // Out of reach, so all are listed once.
         Until(() => arrived.Count == 4);
         Assert.Equal(2, source.FullLooks);
-        source.Add(501, Notice("next"));
+        source.Add(531, Notice("next")); // Thirty numbers went to something else.
         Until(() => arrived.Count == 5);
 
         hub.Apply(false);
@@ -44,6 +46,70 @@ public class NoticeTests
         Pause(50);
         Assert.Equal(["one", "three", "four", "far", "next"], arrived);
     });
+
+    [Fact]
+    public void Message_right_after_another_change_is_not_lost() => Run(() =>
+    {
+        // Slack changes the number on its icon first, and the message came while Island still looked for the reason.
+        var source = new FakeNotices { [7] = Notice("old") };
+        List<string> arrived = [];
+        using var hub = new NoticeHub(() => Task.FromResult<INoticeSource?>(source), Dispatcher.CurrentDispatcher) { Pauses = (TimeSpan.FromMilliseconds(5), TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero) };
+        hub.Arrived += n => arrived.Add(n.App);
+        hub.Apply(true);
+        Until(() => source.IsWatched);
+        Pause(20);
+        source.Slow = TimeSpan.FromMilliseconds(400);
+        source.Add(8);
+        Until(() => source.FullLooks == 2);
+        source.Add(8, Notice("message"));
+        Until(() => arrived.Count == 1);
+    });
+
+    [Fact]
+    public void Banner_takes_the_colours_of_the_app_and_stops_with_it() => Run(() =>
+    {
+        var window = new IslandWindow { ShowActivated = false, Left = 0, Top = 0, Width = 400, Height = 100 };
+        window.SetView(IslandView.Banner);
+        window.Show();
+        byte[] logo = Logo(Colors.Red, Colors.Blue);
+        foreach (PrivacyReason reason in (PrivacyReason[])[PrivacyReason.None, PrivacyReason.Mirrored])
+        {
+            window.SetAlert(new AppAlert(AppNotice.Create("Mail", "id", ["Anna"], logo), true, DateTimeOffset.UtcNow), reason, inline: false, canOpen: true);
+            window.UpdateLayout();
+            bool shown = reason == PrivacyReason.None; // Colours would tell which app it is.
+            Assert.Equal((shown, shown), (window.BannerHerald.IsVisible, window.BannerLogo.IsVisible));
+            if (shown)
+            {
+                Assert.Equal(2, window.BannerHerald.Colours.Count);
+                Assert.Equal(IslandHost.SystemAllowsMotion(), window.BannerHerald.IsMoving);
+            }
+        }
+
+        window.SetAlert(null, PrivacyReason.None, inline: false);
+        Assert.False(window.BannerHerald.IsVisible || window.BannerHerald.IsMoving);
+        window.Close();
+    });
+
+    /// <summary>A made-up picture with these colours next to each other.</summary>
+    internal static byte[] Logo(params Color[] colours)
+    {
+        var drawing = new DrawingVisual();
+        using (DrawingContext context = drawing.RenderOpen())
+        {
+            context.DrawRectangle(Brushes.White, null, new Rect(0, 0, 64, 64));
+            for (int i = 0; i < colours.Length; i++)
+            {
+                context.DrawRoundedRectangle(new SolidColorBrush(colours[i]), null, new Rect(14 + (i % 2 * 19), 14 + (i / 2 * 19), 16, 16), 5, 5);
+            }
+        }
+
+        var picture = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);
+        picture.Render(drawing);
+        var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
+        using var stream = new System.IO.MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
+    }
 
     [Fact]
     public void Refusal_is_said_and_asked_again_only_when_switched_on_again() => Run(() =>
@@ -114,7 +180,7 @@ public class NoticeTests
         while (Stopwatch.GetElapsedTime(start).TotalMilliseconds < milliseconds);
     }
 
-    /// <summary>Made-up notifications. As with Windows, reading them raises a change too.</summary>
+    /// <summary>Made-up notifications. As with Windows, reading one that is there raises a change too.</summary>
     private sealed class FakeNotices : INoticeSource
     {
         private readonly Dictionary<uint, AppNotice> _all = [];
@@ -124,6 +190,9 @@ public class NoticeTests
         public AppNotice this[uint number] { set => _all[number] = value; }
 
         public int FullLooks { get; private set; }
+
+        /// <summary>How long a full look takes. It misses what comes meanwhile.</summary>
+        public TimeSpan Slow { get; set; }
 
         public uint Last { get { lock (_all) { return _all.Keys.Max(); } } }
 
@@ -144,23 +213,34 @@ public class NoticeTests
             Touched?.Invoke();
         }
 
-        public Task<IReadOnlyList<uint>> ReadNumbersAsync()
+        public async Task<IReadOnlyList<uint>> ReadNumbersAsync()
         {
-            FullLooks++;
-            Touched?.Invoke();
+            uint[] all;
             lock (_all)
             {
-                return Task.FromResult<IReadOnlyList<uint>>([.. _all.Keys]);
+                all = [.. _all.Keys];
             }
+
+            FullLooks++;
+            Touched?.Invoke();
+            await Task.Delay(Slow);
+            return all;
         }
 
         public Task<AppNotice?> ReadAsync(uint number)
         {
-            Touched?.Invoke();
+            AppNotice? found;
             lock (_all)
             {
-                return Task.FromResult(_all.GetValueOrDefault(number));
+                found = _all.GetValueOrDefault(number);
             }
+
+            if (found is not null)
+            {
+                Touched?.Invoke();
+            }
+
+            return Task.FromResult(found);
         }
 
         public void Dispose() => IsDisposed = true;

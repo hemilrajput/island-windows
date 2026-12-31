@@ -245,6 +245,7 @@ internal partial class IslandWindow : Window
 
         Shape.CornerRadius = new CornerRadius(
             top || left ? 0 : radius, top || right ? 0 : radius, right ? 0 : radius, left ? 0 : radius);
+        BannerHerald.Corners = Shape.CornerRadius;
         Shape.BorderThickness = new Thickness(left ? 0 : 1, top ? 0 : 1, right ? 0 : 1, 1);
     }
 
@@ -1094,7 +1095,20 @@ internal partial class IslandWindow : Window
         BannerTool.Visibility = Show(BannerTool.Text.Length > 0);
         BannerOpen.Visibility = Show(canOpen && !inline);
         BannerSymbol.Glyph = glyph;
-        BannerSymbol.Tone = tone;
+        bool herald = alert is AppAlert && !inline && wording != TaskWording.Neutral;
+        BannerSymbol.Tone = herald ? Tone.Active : tone; // Like the ring around it.
+        BannerSymbol.Margin = herald ? new Thickness(4, 0, 20, 0) : new Thickness(0, 0, 12, 0);
+        if (herald)
+        {
+            BannerHerald.Show(
+                logo is null ? BannerSymbol : BannerLogo, logo, _black ? Theme.Black.Surface : (GetValue(SurfaceProperty) as SolidColorBrush)?.Color ?? Theme.Dark.Surface,
+                (TryFindResource("Island.Active") as SolidColorBrush)?.Color ?? Theme.Dark.Active, alert!.Duration);
+        }
+        else
+        {
+            BannerHerald.Hide();
+        }
+
         AutomationProperties.SetName(
             BannerSymbol, alert is null ? string.Empty : task is not null ? TaskText.Symbol(task) : done ? "✓" : "!");
         Inline.Text = inline ? text : string.Empty;

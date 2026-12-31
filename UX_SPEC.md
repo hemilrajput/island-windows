@@ -132,6 +132,7 @@ On by default, because it holds nothing personal of its own. It can be switched 
 
 Off until turned on in Settings. Each new notification that Windows receives comes up once, as a banner of four and a half seconds: the app's picture and name, then what it says. **Go to it** opens the app. With the card open it is one line at the bottom.
 
+- **In the app’s colours.** Up to four strong colours of the app’s picture make a glow, rings that spread from the picture once, and a ring around it that runs down with the time left. A small speech bubble has three dots that move for a moment. Without animation the ring stays whole and nothing spreads. High contrast shows only the picture and the words, and a display that says only “New notification” keeps the plain bell, because colours would tell the app.
 - **Who and what.** Displays that show names show the text. Other displays of the user show the app's name and “New notification”. Mirrored displays, and displays that Island cannot tell apart, say only “New notification”.
 - **Without text.** For chosen apps the island says only “New message”, on every display. Slack is on this list from the start, in its app and in a browser that names the website.
 - Task alerts go first. At most three wait, for up to 30 seconds. Island adds no sound, because Windows plays the app's own.
