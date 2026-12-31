@@ -32,6 +32,8 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     /// <summary>Someone wants to change what this display shows.</summary>
     public event Action<SurfaceId>? SettingsRequested;
 
+    public event Action? CalendarRequested;
+
     /// <summary>Someone wants to see project names on this display.</summary>
     public event Action<Surface>? PrivacyRequested;
 
@@ -387,6 +389,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
                     TaskWindowRequested?.Invoke(h.Surface);
                 }
             };
+            host.CalendarRequested += () => CalendarRequested?.Invoke();
             host.SettingsRequested += h => SettingsRequested?.Invoke(h.SurfaceId);
             host.PrivacyRequested += h => PrivacyRequested?.Invoke(h.Surface);
             host.PlayerRequested += (surface, site) => PlayerRequested?.Invoke(surface, site);

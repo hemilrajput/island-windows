@@ -400,6 +400,35 @@
         </Style.Triggers>
     </Style>
 
+    <!-- One of a few choices next to each other. The chosen one is filled and bold. -->
+    <Style x:Key="Island.Segment" TargetType="local:GlyphButton" BasedOn="{StaticResource Island.ControlTile}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="Margin" Value="3,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:GlyphButton">
+                    <Border CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="Symbol" Text="{TemplateBinding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center" Margin="0,0,7,0" />
+                            <TextBlock x:Name="Word" Text="{TemplateBinding Label}" VerticalAlignment="Center" Margin="0,0,0,1" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Glyph" Value="">
+                            <Setter TargetName="Symbol" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsOn" Value="True">
+                            <Setter TargetName="Word" Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- One line on the Home page: a symbol, a word and what there is to know. -->
     <Style x:Key="Island.InfoTile" TargetType="local:GlyphButton">
         <Setter Property="FocusVisualStyle" Value="{DynamicResource Island.Focus}" />

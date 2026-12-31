@@ -128,17 +128,6 @@ public static class SettingsJson
                 w.WriteEndObject();
             }
 
-            if (settings.WorldClocks.Count > 0)
-            {
-                w.WriteStartArray("worldClocks"); // As above.
-                foreach (string zone in settings.WorldClocks)
-                {
-                    w.WriteStringValue(zone);
-                }
-
-                w.WriteEndArray();
-            }
-
             if (settings.Sites.Count > 0)
             {
                 w.WriteStartArray("sites"); // As above.
@@ -261,7 +250,6 @@ public static class SettingsJson
             GameStrip = o.Enum<WidgetCorner>("gameStrip") ?? d.GameStrip,
             CornerRadiusDip = o.Int("cornerRadiusDip", 0, IslandSettings.RoundestCorner) ?? d.CornerRadiusDip,
             Weather = o.Object("weather") is { } w ? ReadWeather(w) : null,
-            WorldClocks = ReadWorldClocks(o.Take("worldClocks")),
             Sites = ReadSites(o.Take("sites")),
             HoverOpenMs = o.Int("hoverOpenMs", 100, 1500) ?? d.HoverOpenMs,
             HoverCloseMs = o.Int("hoverCloseMs", 100, 2000) ?? d.HoverCloseMs,
@@ -270,6 +258,7 @@ public static class SettingsJson
             Integrations = o.Object("integrations") is { } i ? ReadIntegrations(i) : d.Integrations,
             Profiles = ReadProfiles(o.Take("profiles")),
         };
+        _ = o.Take("worldClocks"); // Versions up to 0.2.0 wrote it. It goes away with the next change.
         o.RejectUnknown();
         return settings;
     }
@@ -312,21 +301,6 @@ public static class SettingsJson
         var place = new WeatherPlace(o.Text("name", WeatherPlace.MaximumName), o.Number("latitude", 90), o.Number("longitude", 180));
         o.RejectUnknown();
         return place;
-    }
-
-    private static string[] ReadWorldClocks(JsonElement? value)
-    {
-        if (value is not { } array)
-        {
-            return [];
-        }
-
-        // Zones this PC does not know are left out where they are shown, because the file may come from another one.
-        string[]? zones = array.ValueKind == JsonValueKind.Array && array.GetArrayLength() <= WorldClock.Maximum
-            ? [.. array.EnumerateArray().Select(z => z.ValueKind == JsonValueKind.String ? z.GetString()! : string.Empty)] : null;
-        return zones is not null && zones.Distinct(StringComparer.Ordinal).Count() == zones.Length
-            && zones.All(z => SettingsEditor.IsPrintable(z, WorldClock.MaximumId))
-                ? zones : throw new SettingsFormatException("worldClocks must be an array of at most 4 distinct time zones.");
     }
 
     private static IReadOnlyList<string> ReadQuietApps(JsonElement? value)

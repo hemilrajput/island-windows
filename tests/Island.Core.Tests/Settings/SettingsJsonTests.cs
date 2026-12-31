@@ -103,6 +103,14 @@ public class SettingsJsonTests
     }
 
     [Fact]
+    public void World_clocks_of_older_versions_are_dropped_without_a_fuss()
+    {
+        SettingsReadResult read = Read("""{"schemaVersion":1,"notes":true,"worldClocks":["Asia/Tokyo"]}""");
+        Assert.True(read.Settings!.Notes);
+        Assert.DoesNotContain("worldClocks", System.Text.Encoding.UTF8.GetString(SettingsJson.Write(read.Settings)));
+    }
+
+    [Fact]
     public void Notifications_are_off_and_keep_back_what_slack_says()
     {
         Assert.False(IslandSettings.Default.Notifications);

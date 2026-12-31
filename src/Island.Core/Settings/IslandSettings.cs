@@ -125,9 +125,6 @@ public sealed record IslandSettings
     /// <summary>Null while the weather is off.</summary>
     public WeatherPlace? Weather { get; init; }
 
-    /// <summary>Zones for the Time page, in the order they are shown.</summary>
-    public IReadOnlyList<string> WorldClocks { get; init; } = [];
-
     /// <summary>Puts the Home page on the desktop as well.</summary>
     public WidgetCorner DesktopWidget { get; init; }
 

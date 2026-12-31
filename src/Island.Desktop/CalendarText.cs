@@ -6,13 +6,13 @@ internal static class CalendarText
     /// <summary>For the card. Null when the events speak for themselves.</summary>
     public static string? OnCard(CalendarState state, bool hasEvents) => state switch
     {
-        CalendarState.NoLink => "No calendar yet. Add its link in Settings, under Time.",
+        CalendarState.NoLink => "See what comes next in your day",
         CalendarState.Loading => "Loading your calendar…",
         CalendarState.Unreachable when hasEvents => "Island can't reach your calendar right now, so this may be out of date.",
         CalendarState.Unreachable => "Island can't reach your calendar right now. It will try again.",
         CalendarState.Refused => "Your calendar refused the link. Get a new one and save it in Settings.",
         CalendarState.NotACalendar => "The saved link doesn't lead to a calendar. Check it in Settings.",
-        _ => hasEvents ? null : "Nothing in the next 7 days.",
+        _ => hasEvents ? null : "Nothing in the next 7 days",
     };
 
     public static string InSettings(CalendarState state, string? server) => state switch

@@ -22,6 +22,19 @@
                         AutomationProperties.Name="Brightness of this display" ValueChanged="OnBrightness" />
             </DockPanel>
         </Border>
+        <Border x:Name="ModeRow" DockPanel.Dock="Top" Style="{DynamicResource Island.Block}" Margin="0,0,0,8" Padding="12,9,9,9">
+            <StackPanel>
+                <DockPanel Margin="0,0,3,8">
+                    <TextBlock Text="Power mode" FontWeight="SemiBold" />
+                    <TextBlock x:Name="ModeNote" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0,0,0" Foreground="{DynamicResource Island.Secondary}" />
+                </DockPanel>
+                <UniformGrid x:Name="Modes" Rows="1" Margin="-6,0,-3,0">
+                    <local:GlyphButton Style="{DynamicResource Island.Segment}" Glyph="&#xE8BE;" Label="Efficiency" ToolTip="Best power efficiency" Click="OnMode" />
+                    <local:GlyphButton Style="{DynamicResource Island.Segment}" Glyph="&#xEC49;" Label="Balanced" ToolTip="Balanced" Click="OnMode" />
+                    <local:GlyphButton Style="{DynamicResource Island.Segment}" Glyph="&#xEC4A;" Label="Performance" ToolTip="Best performance" Click="OnMode" />
+                </UniformGrid>
+            </StackPanel>
+        </Border>
         <UniformGrid x:Name="Tiles" DockPanel.Dock="Top" Margin="-4">
             <local:GlyphButton x:Name="WifiButton" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE701;" Label="Wi-Fi" Margin="4" Click="OnWifi" />
             <local:GlyphButton x:Name="BluetoothButton" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE702;" Label="Bluetooth" Margin="4" Click="OnBluetooth" />

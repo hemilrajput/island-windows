@@ -13,6 +13,9 @@ internal sealed unsafe partial class PowerSettingWatcher : IDisposable
     /// <summary>Documented: changes with the active power plan.</summary>
     public static readonly Guid PowerPlan = new("245D8541-3943-4422-B025-13A784F679B7");
 
+    /// <summary>Documented: battery or charger.</summary>
+    public static readonly Guid PowerSource = new("5D3E9A59-E9D5-4B00-A6BD-FF34FF516548");
+
     /// <summary>In the Windows SDK headers but not on the documentation page: brightness of the built-in panel.</summary>
     public static readonly Guid PanelBrightness = new("8FFEE2C6-2D01-46BE-ADB9-398ADDC5B4FF");
 

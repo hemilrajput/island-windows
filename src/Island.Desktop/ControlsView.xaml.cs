@@ -12,6 +12,8 @@ internal partial class ControlsView : UserControl
     private ControlsHub? _hub;
     private bool _updating;
 
+    private static readonly string[] Symbols = ["\uE8BE", "\uEC49", "\uEC4A"];
+
     private bool _wide = true;
 
     public ControlsView() => InitializeComponent();
@@ -49,6 +51,18 @@ internal partial class ControlsView : UserControl
 
         ShowRadio(WifiButton, "Wi-Fi", hub.Radios.Wifi);
         ShowRadio(BluetoothButton, "Bluetooth", hub.Radios.Bluetooth);
+        ModeRow.Visibility = Show(hub.Mode is not null);
+        if (hub.Mode is { } mode)
+        {
+            ModeNote.Text = mode.Describe();
+            foreach (GlyphButton choice in Modes.Children)
+            {
+                choice.IsOn = mode.Mode == (PowerMode)Modes.Children.IndexOf(choice);
+                choice.Content = $"Power mode: {choice.Label}";
+                AutomationProperties.SetItemStatus(choice, choice.IsOn ? "Selected" : string.Empty);
+            }
+        }
+
         PlanButton.Visibility = Show(PowerPlan.Next(hub.Plans) is not null);
         string plan = hub.Plans.FirstOrDefault(p => p.Active)?.Name ?? string.Empty;
         PlanButton.State = plan;
@@ -65,6 +79,12 @@ internal partial class ControlsView : UserControl
         if (_wide != wide)
         {
             _wide = wide;
+            foreach (GlyphButton choice in Modes.Children)
+            {
+                choice.Glyph = wide ? Symbols[Modes.Children.IndexOf(choice)] : string.Empty; // The words matter more.
+                (choice.FontSize, choice.Padding) = wide ? (12, new Thickness(4, 0, 4, 0)) : (11, new Thickness(0));
+            }
+
             foreach (Control tile in Tiles.Children)
             {
                 if (wide)
@@ -128,6 +148,8 @@ internal partial class ControlsView : UserControl
     private void OnBluetooth(object sender, RoutedEventArgs e) => _hub?.ToggleRadio(RadioKind.Bluetooth);
 
     private void OnPlan(object sender, RoutedEventArgs e) => _hub?.NextPlan();
+
+    private void OnMode(object sender, RoutedEventArgs e) => _hub?.SetMode((PowerMode)Modes.Children.IndexOf((UIElement)sender));
 
     private void OnScreenshot(object sender, RoutedEventArgs e) => CaptureRequested?.Invoke(CaptureKind.Picture);
 

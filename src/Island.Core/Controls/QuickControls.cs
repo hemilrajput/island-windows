@@ -25,6 +25,15 @@ public sealed record PowerPlan(Guid Id, string Name, bool Active)
     }
 }
 
+public enum PowerMode { Efficiency, Balanced, Performance }
+
+/// <param name="Mode">Null when the maker of the PC added one that Island does not know.</param>
+/// <param name="IsSaving">Energy saver is on, which holds the PC back whatever the mode.</param>
+public sealed record PowerModeState(PowerMode? Mode, bool OnBattery, bool IsSaving)
+{
+    public string Describe() => $"{(OnBattery ? "On battery" : "Plugged in")}{(IsSaving ? " · Energy saver on" : string.Empty)}";
+}
+
 /// <summary>Windows pages for settings no app has a supported way to change.</summary>
 public enum WindowsPage { Sound, NightLight, Focus }
 

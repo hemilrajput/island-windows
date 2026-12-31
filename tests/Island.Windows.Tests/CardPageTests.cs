@@ -561,7 +561,7 @@ public class CardPageTests
             IslandHost.PointerIsIn = _ => false; // Nor does it depend on where the pointer happens to be.
             Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
             Tasks = new TaskHub(TimeProvider.System, dispatcher);
-            Controls = new ControlsHub(new ControlSources(() => new Volume(), _ => new Level(), () => new Radio(), () => new Plans(Plan)), dispatcher);
+            Controls = new ControlsHub(new ControlSources(() => new Volume(), _ => new Level(), () => new Radio(), () => new Plans(Plan), () => new Modes()), dispatcher);
             var sensors = new SensorHub(() => Sensors, dispatcher);
             sensors.Apply(true);
             Time = new TimeHub(Clock, dispatcher, new ProtectedFile(Path.Combine(_folder, "time")));
@@ -877,6 +877,21 @@ public class CardPageTests
         public Task<RadioStates> ReadAsync() => Task.FromResult(new RadioStates(RadioStatus.On, RadioStatus.Off));
 
         public Task SetAsync(RadioKind kind, bool on) => throw new InvalidOperationException("Nobody asked for this.");
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class Modes : IPowerModes
+    {
+        private Island.Core.Controls.PowerMode _mode = Island.Core.Controls.PowerMode.Efficiency;
+
+        public event Action? Changed { add { } remove { } }
+
+        public PowerModeState? Read() => new(_mode, false, false);
+
+        public void Activate(Island.Core.Controls.PowerMode mode) => _mode = mode;
 
         public void Dispose()
         {

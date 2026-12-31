@@ -170,6 +170,8 @@ public class TimeFilesClipsTests
         Assert.Equal("secret-event one", desk.Open.Time.NextTitle.Text);
         Assert.Equal("in 28 min", desk.Open.Time.NextUntil.Text);
 
+        Assert.Equal("1 due now", desk.Open.Time.NoReminders.Text);
+
         Click(Named(desk.Closed.Time, "Snooze Reminder for 10 minutes"));
         Assert.False(desk.Time.HasDue);
         Assert.Equal("2 reminders", desk.Closed.Time.NoReminders.Text);
@@ -429,6 +431,14 @@ public class TimeFilesClipsTests
             Click(desk.Open.ControlsButton);
             Settle(desk);
             Fits(desk.Details);
+            foreach (GlyphButton choice in desk.Open.Controls.Modes.Children)
+            {
+                Click(choice); // The chosen one is bold, which is wider.
+                desk.Open.UpdateLayout();
+                TextBlock word = Find(choice).OfType<TextBlock>().Single(t => t.Text == choice.Label);
+                Assert.True(choice.IsOn && word.TranslatePoint(default, choice).X >= 1 && word.TranslatePoint(new Point(word.ActualWidth, 0), choice).X <= choice.ActualWidth - 1, $"{choice.Label} is cut at {width}.");
+            }
+
             GlyphButton tile = desk.Open.Controls.PlanButton;
             Assert.Equal((plan, $"Power: {plan}"), (tile.ToolTip, AutomationProperties.GetName(tile) is { Length: > 0 } name ? name : tile.Content));
             TextBlock text = Find(tile).OfType<TextBlock>().Single(t => t.Text == plan);

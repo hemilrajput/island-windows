@@ -118,6 +118,7 @@ internal partial class IslandWindow : Window
             }
         };
         Home.PageRequested += page => PageRequested?.Invoke(page);
+        Time.CalendarRequested += () => CalendarRequested?.Invoke();
         Home.SettingsRequested += () => SettingsRequested?.Invoke();
         Clips.CaptureRequested += () => CaptureRequested?.Invoke(CaptureKind.Picture);
         Controls.CaptureRequested += kind => CaptureRequested?.Invoke(kind);
@@ -251,6 +252,8 @@ internal partial class IslandWindow : Window
     public event Action<CardPage>? PageRequested;
 
     public event Action? SettingsRequested;
+
+    public event Action? CalendarRequested;
 
     /// <summary>The strip only.</summary>
     public event Action? BoardRequested;

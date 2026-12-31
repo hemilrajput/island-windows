@@ -72,6 +72,7 @@ internal sealed class IslandHost : IDisposable
         _window.CardRequested += OnCard;
         _window.PageRequested += OnPage;
         _window.SettingsRequested += OnSettings;
+        _window.CalendarRequested += OnCalendar;
         _window.BoardRequested += OnBoard;
         _window.CaptureRequested += OnCapture;
         _window.RecordingRequested += OnRecording;
@@ -105,6 +106,8 @@ internal sealed class IslandHost : IDisposable
     public event Action<IslandHost, bool>? ExpandRequested;
 
     public event Action<IslandHost>? SettingsRequested;
+
+    public event Action? CalendarRequested;
 
     public event Action<IslandHost>? BoardRequested;
 
@@ -411,6 +414,7 @@ internal sealed class IslandHost : IDisposable
         _window.CardRequested -= OnCard;
         _window.PageRequested -= OnPage;
         _window.SettingsRequested -= OnSettings;
+        _window.CalendarRequested -= OnCalendar;
         _window.BoardRequested -= OnBoard;
         _window.CaptureRequested -= OnCapture;
         _window.RecordingRequested -= OnRecording;
@@ -431,6 +435,7 @@ internal sealed class IslandHost : IDisposable
         _window.Tasks.Grown -= Grow;
         ExpandRequested = null;
         SettingsRequested = null;
+        CalendarRequested = null;
         BoardRequested = null;
         CaptureRequested = null;
         RecordingRequested = null;
@@ -956,6 +961,8 @@ internal sealed class IslandHost : IDisposable
     private void OnCapture(CaptureKind kind) => CaptureRequested?.Invoke(this, kind);
 
     private void OnRecording() => RecordingRequested?.Invoke(_surface);
+
+    private void OnCalendar() => CalendarRequested?.Invoke();
 
     private void OnSettings() => SettingsRequested?.Invoke(this);
 

@@ -8,7 +8,8 @@ using Island.Windows.Shell;
 namespace Island.Desktop;
 
 internal sealed record ControlSources(
-    Func<IOutputVolume> Volume, Func<nint, IBrightness> Brightness, Func<IRadios> Radios, Func<IPowerPlans> Plans);
+    Func<IOutputVolume> Volume, Func<nint, IBrightness> Brightness, Func<IRadios> Radios, Func<IPowerPlans> Plans,
+    Func<IPowerModes>? Modes = null);
 
 /// <summary>
 /// State behind the Controls page. It connects to Windows when a page opens and lets go when it closes, so it
@@ -19,6 +20,7 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
     private IOutputVolume? _volume;
     private IRadios? _radios;
     private IPowerPlans? _plans;
+    private IPowerModes? _modes;
     private BrightnessLink? _brightness;
     private readonly HashSet<object> _listeners = [];
     private bool _open;
@@ -37,6 +39,9 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
     public RadioStates Radios { get; private set; } = RadioStates.None;
 
     public IReadOnlyList<PowerPlan> Plans { get; private set; } = [];
+
+    /// <summary>Null when this PC has no power modes.</summary>
+    public PowerModeState? Mode { get; private set; }
 
     public void Apply(bool enabled)
     {
@@ -63,6 +68,13 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
         _plans = sources.Plans();
         _plans.Changed += OnPlans;
         Plans = _plans.Read();
+        _modes = sources.Modes?.Invoke();
+        if (_modes is not null)
+        {
+            _modes.Changed += OnModes;
+            Mode = _modes.Read();
+        }
+
         FollowVolume();
         _radios = sources.Radios();
         _radios.Changed += OnRadios;
@@ -89,6 +101,9 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
         _brightness = null;
         _plans?.Dispose();
         _plans = null;
+        _modes?.Dispose();
+        _modes = null;
+        Mode = null;
         Radios = RadioStates.None;
         Plans = [];
     }
@@ -132,6 +147,12 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
 
             ReadRadios();
         }
+    }
+
+    public void SetMode(PowerMode mode)
+    {
+        _modes?.Activate(mode);
+        ReadModes(); // Shows what is true, also when Windows refused.
     }
 
     public void NextPlan()
@@ -197,6 +218,17 @@ internal sealed class ControlsHub(ControlSources? sources, Dispatcher dispatcher
         if (_plans is not null)
         {
             Plans = _plans.Read();
+            Raise();
+        }
+    }
+
+    private void OnModes() => dispatcher.BeginInvoke(ReadModes);
+
+    private void ReadModes()
+    {
+        if (_modes is not null && _modes.Read() is var mode && mode != Mode)
+        {
+            Mode = mode;
             Raise();
         }
     }

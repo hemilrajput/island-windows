@@ -30,7 +30,7 @@ internal partial class TimeView : UserControl
         List.ItemsSource = _rows;
         foreach (int minutes in (int[])[5, 15, 25, 45])
         {
-            var preset = new Button { Content = $"{minutes} min", Width = 54, Padding = new Thickness(0, 0, 0, 1), Margin = new Thickness(0, 0, 6, 0), Tag = TimeSpan.FromMinutes(minutes) };
+            var preset = new Button { Content = $"{minutes} min", Height = 32, Padding = new Thickness(0, 0, 0, 1), Margin = new Thickness(3, 0, 3, 0), Tag = TimeSpan.FromMinutes(minutes) };
             preset.SetResourceReference(StyleProperty, "Island.SmallButton");
             AutomationProperties.SetName(preset, $"Start a {minutes} minute timer");
             preset.Click += (_, _) => _time?.StartTimer((TimeSpan)preset.Tag);
@@ -54,6 +54,9 @@ internal partial class TimeView : UserControl
 
     public event Action? WritingFinished;
 
+    /// <summary>Someone wants to add a calendar, which is done in Settings.</summary>
+    public event Action? CalendarRequested;
+
     /// <summary>More rows are shown, so the card may need more room.</summary>
     public event Action? Grown;
 
@@ -61,21 +64,10 @@ internal partial class TimeView : UserControl
 
     internal int RowCount => _rows.Count;
 
-    public static readonly DependencyProperty WorldColumnsProperty =
-        DependencyProperty.Register(nameof(WorldColumns), typeof(int), typeof(TimeView), new PropertyMetadata(2));
-
-    /// <summary>One below the other on a narrow card.</summary>
-    public int WorldColumns
-    {
-        get => (int)GetValue(WorldColumnsProperty);
-        set => SetValue(WorldColumnsProperty, value);
-    }
-
     protected override Size MeasureOverride(Size constraint)
     {
         bool narrow = constraint.Width < 360; // As in the task list.
         SetValue(TaskListView.IsNarrowProperty, narrow);
-        WorldColumns = narrow ? 1 : 2;
         return base.MeasureOverride(constraint);
     }
 
@@ -148,7 +140,6 @@ internal partial class TimeView : UserControl
         {
             ShowReminders(_time);
             ShowCalendar(_time);
-            ShowWorld(_time);
         }
     }
 
@@ -165,9 +156,9 @@ internal partial class TimeView : UserControl
         MoreButton.Content = $"Show {Math.Min(hidden, MoreRows)} more";
         bool counted = !_details && later > 0;
         string more = due > 0 ? "more " : string.Empty;
-        NoReminders.Text = counted ? $"{later} {more}{(later == 1 ? "reminder" : "reminders")}" : "Nothing to remind you of.";
-        NoReminders.Margin = new Thickness(0, due > 0 ? 8 : 2, 0, 0);
-        NoReminders.Visibility = Show(counted || (all.Length == 0 && !Form.IsOpen));
+        NoReminders.Text = counted ? $"{later} {more}{(later == 1 ? "reminder" : "reminders")}"
+            : due > 0 ? $"{due} due now" : later > 0 ? $"{later} coming up" : "Nothing to remind you of";
+        List.Visibility = Show(_rows.Count > 0);
     }
 
     private void ShowCalendar(TimeHub time)
@@ -185,7 +176,7 @@ internal partial class TimeView : UserControl
         CalendarHub calendar = _calendar!;
         CalendarEvent? next = calendar.Next;
         CalendarEvent[] rest = [.. calendar.Events.Where(e => e != next && e.End > now && TimeText.Day(e.Start, time.Zone) <= today)];
-        CalendarHeading.Margin = new Thickness(0, time.IsEnabled ? 14 : 0, 0, 8);
+        CalendarPart.Margin = new Thickness(0, time.IsEnabled ? 8 : 0, 0, 0);
         NextRow.Visibility = Show(next is not null);
         if (next is not null)
         {
@@ -207,20 +198,10 @@ internal partial class TimeView : UserControl
         EventBox.Visibility = Show(next is not null || rest.Length > 0);
         CalendarNote.Text = CalendarText.OnCard(calendar.State, EventBox.Visibility == Visibility.Visible)
             ?? (rest.Length > LaterRows ? $"{rest.Length - LaterRows} more today" : string.Empty);
-        CalendarNote.Visibility = Show(CalendarNote.Text.Length > 0);
-        CalendarNote.Margin = new Thickness(0, EventBox.Visibility == Visibility.Visible ? 8 : 0, 0, 0);
-    }
-
-    /// <summary>A place on Earth is nothing personal, so every display shows them.</summary>
-    private void ShowWorld(TimeHub time)
-    {
-        WorldPart.Visibility = Show(time.Clocks.Count > 0);
-        WorldHeading.Margin = new Thickness(0, time.IsEnabled || CalendarPart.Visibility == Visibility.Visible ? 14 : 0, 0, 8);
-        WorldRow[] rows = [.. time.Clocks.Select(c => new WorldRow(c.City, TimeText.Clock(time.Now, c.Zone), c.Describe(time.Now, time.Zone)))];
-        if (World.ItemsSource is not WorldRow[] old || !old.SequenceEqual(rows))
-        {
-            World.ItemsSource = rows;
-        }
+        bool empty = EventBox.Visibility != Visibility.Visible;
+        CalendarNote.Visibility = Show(CalendarNote.Text.Length > 0 && !empty);
+        CalendarRow.Visibility = Show(empty);
+        CalendarButton.Visibility = Show(calendar.State == CalendarState.NoLink);
     }
 
     /// <summary>The titles start at the same place, whichever way this PC writes the time.</summary>
@@ -248,14 +229,14 @@ internal partial class TimeView : UserControl
     /// <summary>Until "in 25 min" is wrong, an event starts or ends, or tomorrow becomes today.</summary>
     private TimeSpan? NextWords()
     {
-        if (_time is not { } time || (_rows.Count == 0 && time.Clocks.Count == 0 && CalendarPart.Visibility != Visibility.Visible))
+        if (_time is not { } time || (_rows.Count == 0 && CalendarPart.Visibility != Visibility.Visible))
         {
             return null;
         }
 
         DateTimeOffset now = time.Now;
         DateTime local = TimeZoneInfo.ConvertTime(now, time.Zone).DateTime;
-        TimeSpan wait = time.Clocks.Count > 0 ? TimeText.UntilNextMinute(now) : local.Date.AddDays(1) - local;
+        TimeSpan wait = local.Date.AddDays(1) - local;
         if (CalendarPart.Visibility == Visibility.Visible)
         {
             CalendarEvent? next = NextUntil.Text.Length > 0 ? _calendar!.Next : null;
@@ -289,6 +270,8 @@ internal partial class TimeView : UserControl
         }
     }
 
+    private void OnCalendar(object sender, RoutedEventArgs e) => CalendarRequested?.Invoke();
+
     private void OnMore(object sender, RoutedEventArgs e)
     {
         _limit += MoreRows;
@@ -316,11 +299,6 @@ internal partial class TimeView : UserControl
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
-}
-
-internal sealed record WorldRow(string City, string Time, string Note)
-{
-    public string Name => $"{City} {Time}, {Note}";
 }
 
 internal sealed record EventRow(string Time, string Title, double TimeWidth);

@@ -22,7 +22,7 @@ internal sealed record IslandFeeds(
         {
             Home = Pc.IsEnabled,
             Music = Media.Current is not null || OffersPlayers(reason),
-            Time = Time.IsEnabled || Time.Clocks.Count > 0 || (details && Calendar.IsEnabled),
+            Time = Time.IsEnabled || (details && Calendar.IsEnabled),
             Notes = details && Notes?.IsEnabled == true,
             Shelf = Shelf.IsEnabled,
             Clipboard = details && Clips.IsEnabled,

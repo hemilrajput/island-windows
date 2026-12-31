@@ -107,7 +107,8 @@ public partial class App : Application
         _sensors = new SensorHub(() => new SensorWatcher(), Dispatcher);
         _controls = new ControlsHub(
             new ControlSources(
-                () => new SystemVolume(), monitor => new MonitorBrightness(monitor), () => new WindowsRadios(), () => new PowerPlans()),
+                () => new SystemVolume(), monitor => new MonitorBrightness(monitor), () => new WindowsRadios(), () => new PowerPlans(),
+                () => new PowerModes()),
             Dispatcher);
         _time = new TimeHub(TimeProvider.System, Dispatcher, Protected("reminders.bin"));
         _shelf = new ShelfHub();
@@ -191,6 +192,12 @@ public partial class App : Application
         {
             _windows.CollapseAll();
             ShowSettingsFor(surface);
+        };
+        _windows.CalendarRequested += () =>
+        {
+            _windows.CollapseAll();
+            ShowSettings();
+            _settingsWindow!.ShowCalendar();
         };
         _windows.SongNamesRequested += () => _settings!.Update(s => s with { SongsEverywhere = true });
         _windows.PlayerRequested += (surface, site) => (site.Kind is null ? _sitesDoor! : _players!).Open(surface, site);
@@ -352,7 +359,6 @@ public partial class App : Application
         }
 
         _weather!.Apply(settings.Home ? settings.Weather : null);
-        _time!.SetClocks(settings.WorldClocks);
         _lyrics!.Apply(settings.Lyrics && settings.NowPlaying);
         _media!.OfferPlayers(settings.MusicPlayer);
         _media.NameEverywhere(settings.SongsEverywhere);

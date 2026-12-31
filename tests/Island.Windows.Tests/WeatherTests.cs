@@ -117,36 +117,8 @@ public class WeatherTests
         }
     });
 
-    [Theory]
-    [InlineData(1920, 2)]
-    [InlineData(360, 1)]
-    public void World_clocks_need_nothing_else_and_show_on_every_display(int width, int columns) => Run(() =>
-    {
-        using var desk = new Desk(width, styled: true, IslandShape.Attached);
-        desk.Expand(true);
-        Assert.False(desk.Closed.TimeButton.IsVisible);
-        desk.Time.SetClocks(["Asia/Tokyo", "Mars/Base_One", "Etc/UTC"]);
-        desk.Windows.Refresh();
-        foreach (IslandWindow window in (IslandWindow[])[desk.Open, desk.Closed])
-        {
-            Click(window.TimeButton);
-            Settle(desk);
-            Assert.True(window.Time.WorldPart.IsVisible && window.Time.IsTicking);
-            Assert.False(window.Time.ReminderPart.IsVisible);
-            Assert.Equal(columns, window.Time.WorldColumns);
-            Assert.Equal(["Tokyo", "UTC"], window.Time.World.Items.Cast<WorldRow>().Select(r => r.City));
-            Assert.Equal("Same time", window.Time.World.Items.Cast<WorldRow>().Last().Note); // This made-up PC is on UTC.
-        }
-
-        Fits(desk.Details);
-        Fits(desk.Counts);
-        desk.Time.SetClocks([]);
-        desk.Windows.Refresh();
-        Assert.False(desk.Open.TimeButton.IsVisible);
-    });
-
     [Fact]
-    public void Settings_find_a_city_and_keep_four_clocks() => Run(() =>
+    public void Settings_find_a_city() => Run(() =>
     {
         string folder = Path.Combine(Path.GetTempPath(), $"island-test-{Guid.NewGuid():N}");
         try
@@ -171,19 +143,6 @@ public class WeatherTests
             Assert.Equal(("Weather for Secret-town", 0), (window.WeatherStatus.Text, window.PlaceList.Children.Count));
             Click(window.RemoveWeather);
             Assert.Null(service.Current.Weather);
-
-            for (int i = 0; i < 5; i++)
-            {
-                window.CityChoice.SelectedIndex = i;
-                window.AddCity.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); // Even without the button being enabled.
-            }
-
-            Assert.Equal(4, service.Current.WorldClocks.Count);
-            Assert.False(window.AddCity.IsEnabled);
-            Assert.Equal("Remove Adelaide", AutomationProperties.GetName(window.ClockList.Children[0]));
-            Click((Button)window.ClockList.Children[0]);
-            Assert.Equal(3, service.Current.WorldClocks.Count);
-            Assert.True(window.AddCity.IsEnabled);
 
             void Show() => window.Update(new Topology(1, []), null);
         }

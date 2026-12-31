@@ -52,7 +52,7 @@ Windows 11 Pro 10.0.26300 x64, .NET SDK 10.0.405, Intel Iris Xe. Two extended di
 | I-33 Clipboard history | Implemented, with a page and a switch in Settings. Not tried with the real clipboard, a password manager or a picture from a browser. |
 | I-34 Timer, reminders and calendar | Implemented, with a page, a window for new reminders and a Settings section. No real calendar link has been tried, and the reminder window has not been opened in the running app. |
 | I-35 Screenshot, recording and colour picker | Screenshot and colour picker implemented and tested with made-up pictures. Neither has been checked on a real screen, by mouse or by shortcut. Recording is implemented with a sign on every island, tiles, a shortcut and a tray entry. No real display has been recorded yet. |
-| I-36 Widgets | Part built: the Home page and the resting island with clock, battery, network and PC load. Weather, world clocks, to-do, notes and the desktop widget are built. Device batteries are not. |
+| I-36 Widgets | Part built: the Home page and the resting island with clock, battery, network and PC load. Weather, to-do, notes and the desktop widget are built. Device batteries are not. |
 | I-38 Lyrics and web drawer | Part built: YouTube Music and Spotify in a window of Island's own, and synced lyrics. Other sites are not built. |
 | I-39 Game strip | Part built: processor, graphics, memory, temperature where offered, and network speed over full-screen apps. No frame rate, and not tried with a real game. |
 | I-43 Agent sessions | Part built: timelines and totals of time. Usage is not built, and replies or stopping a session need a new security decision. |
@@ -217,6 +217,16 @@ The song has the first page and the overview the second. Pages open by resting o
 - Windows announces new notifications only to packaged apps. Island watches the change time of Windows' notification file and then asks for the next numbers. If a change brought no new number, one full look follows, at most every 30 seconds.
 - Not run: resting on the symbols with a real pointer, a real Slack message, **Go to it** for an app, and Windows' do not disturb. Whether each browser names the website in a line of its own was not checked, so Slack in a browser can show its text there.
 
+## Power mode and the Time page (I-28, I-34)
+
+Controls shows which power mode Windows uses and changes it. The Time page has three blocks that look alike, and the world clocks are gone from the card and from Settings.
+
+- Modules: `PowerModeState` in Core, `PowerModes` in Windows, `ControlsHub`, `ControlsView`, `TimeView` and `SettingsWindow` in Desktop.
+- On Windows 11 build 26300, plugged in, each of the three modes was set once and read back, and the first one was put back. Island heard each change within 0.7 seconds.
+- 674 core and 263 Windows tests passed.
+- Both pages were drawn off screen at the usual and the narrowest width and reviewed.
+- Not run: the mode on battery, with energy saver on, on an older Windows 11, and with a mode of the PC's maker.
+
 ## Writing on the card
 
 - To-dos, the note and new reminders are written on the card. The two windows for that are gone. The shortcut `Ctrl+Alt+I` and **Open island** in the tray menu open the card for the keyboard instead of the Tasks window, which remains for the fixed task strip and displays without room for a card.
@@ -255,9 +265,9 @@ The song has the first page and the overview the second. Pages open by resting o
 - Tests: order, limits and cleaning of texts, the file at its largest, damaged files refused and set aside, nothing private in the file or on a counts-only display, saving while typing and on closing, eight tabs on the widest and narrowest card. Pictures were reviewed at 460 and 280 DIPs.
 - Not run: see "Writing on the card".
 
-## Weather and world clocks
+## Weather
 
-- Home shows the weather for a city from Settings (`weather`), the Time page up to four other cities (`worldClocks`).
+- Home shows the weather for a city from Settings (`weather`). The world clocks that came with it were removed on 31 December.
 - Tests use a made-up service: what the questions contain and that they have no headers, one question for both displays, none while nobody looks, half an hour between questions and five minutes after a failure, old weather dropped after three hours, broken and impossible answers, no city name without details, a row that keeps its height. Clocks: every offered city against this PC's zones, summer time, day changes, half-hour zones. Settings: search, choosing, removing and the limit of four. Pictures were reviewed at 460 and 280 DIPs and in Settings at two widths.
 - The real service answered Island's own code for London: six places, then a report with four days.
 - Not run: the row in the running app over a whole day, a PC set to Fahrenheit, Narrator.

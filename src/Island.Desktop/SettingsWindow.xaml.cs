@@ -161,7 +161,6 @@ internal partial class SettingsWindow : Window
             RemindersBox.IsChecked = settings.Reminders;
             CalendarBox.IsChecked = settings.Calendar;
             CalendarPanel.Visibility = settings.Calendar ? Visibility.Visible : Visibility.Collapsed;
-            ShowClocks(settings.WorldClocks);
             ShowSites(settings.Sites);
             WeatherStatus.Text = settings.Weather is { } place ? $"Weather for {place.Name}" : "Off. Search for a city to turn it on.";
             RemoveWeather.Visibility = settings.Weather is null ? Visibility.Collapsed : Visibility.Visible;
@@ -235,6 +234,13 @@ internal partial class SettingsWindow : Window
     {
         IntegrationsPanel.BringIntoView();
         BuildCli.Focus();
+    });
+
+    /// <summary>Scrolls to the calendar and puts the keyboard on its link.</summary>
+    public void ShowCalendar() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+    {
+        CalendarPanel.BringIntoView();
+        CalendarLink.Focus();
     });
 
     private void ShowDisplay(IslandSettings settings)
@@ -671,41 +677,6 @@ internal partial class SettingsWindow : Window
         {
             bool enabled = NotesBox.IsChecked == true;
             _service.Update(s => s with { Notes = enabled });
-        }
-    }
-
-    private void ShowClocks(IReadOnlyList<string> zones)
-    {
-        ClockList.Children.Clear();
-        foreach (string zone in zones)
-        {
-            string city = WorldClock.Find(zone)?.City ?? zone;
-            var remove = new Button { Content = $"{city}  ✕", MinHeight = 32, Margin = new Thickness(0, 4, 8, 4) };
-            remove.SetResourceReference(StyleProperty, "Island.Button");
-            AutomationProperties.SetName(remove, $"Remove {city}");
-            remove.Click += (_, _) => _service.Update(s => s with { WorldClocks = [.. s.WorldClocks.Where(z => z != zone)] });
-            ClockList.Children.Add(remove);
-        }
-
-        if (CityChoice.Items.Count == 0)
-        {
-            foreach ((string id, string city, string country) in WorldClock.Cities.OrderBy(c => c.City, StringComparer.InvariantCulture))
-            {
-                CityChoice.Items.Add(new ComboBoxItem { Content = $"{city}, {country}", Tag = id });
-            }
-
-            CityChoice.SelectedIndex = 0;
-        }
-
-        AddCity.IsEnabled = zones.Count < WorldClock.Maximum;
-        ClocksNote.Text = AddCity.IsEnabled ? "Up to four cities on the Time page." : "That is all four. Remove one to add another.";
-    }
-
-    private void OnAddCity(object sender, RoutedEventArgs e)
-    {
-        if (CityChoice.SelectedItem is ComboBoxItem { Tag: string zone })
-        {
-            _service.Update(s => s.WorldClocks.Count >= WorldClock.Maximum || s.WorldClocks.Contains(zone) ? s : s with { WorldClocks = [.. s.WorldClocks, zone] });
         }
     }
 

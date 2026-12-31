@@ -515,21 +515,6 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
-                            <Border Style="{DynamicResource Island.Row}">
-                                <StackPanel>
-                                    <local:SettingRow>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="World clocks" />
-                                            <TextBlock x:Name="ClocksNote" Style="{DynamicResource Island.Note}" Text="Up to four cities on the Time page." />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ComboBox x:Name="CityChoice" Width="220" MinHeight="32" AutomationProperties.Name="City" />
-                                            <Button x:Name="AddCity" Style="{DynamicResource Island.Button}" Content="Add" MinHeight="32" Margin="8,0,0,0" AutomationProperties.Name="Add world clock" Click="OnAddCity" />
-                                        </StackPanel>
-                                    </local:SettingRow>
-                                    <WrapPanel x:Name="ClockList" Margin="0,4,0,0" />
-                                </StackPanel>
-                            </Border>
                         </StackPanel>
                     </Border>
                 </StackPanel>

@@ -179,7 +179,8 @@ Off until turned on in Settings, which adds the Controls page. It shows nothing 
 
 - **Volume** of the device Windows plays through, with a button that turns the sound off. Moving the slider turns it on again, as in Windows.
 - **Brightness** of the display the card is on.
-- **Wi-Fi, Bluetooth and power plan.** The label always says the state, so colour is never the only sign. The power button moves to the next plan that already exists.
+- **Power mode.** Efficiency, Balanced and Performance next to each other, as in Windows Settings under Power & battery. The one in use is filled and bold. Windows keeps one for the battery and one for the charger: the row says which of the two is in use, and a click changes only that one. It also says when energy saver is on. A PC without power modes does not have the row.
+- **Wi-Fi, Bluetooth and power plan.** The label always says the state, so colour is never the only sign. The power button moves to the next plan that already exists, and is there only with more than one.
 - **Sound output, night light and focus** open their page in Windows Settings, because Windows has no documented way for an app to change them.
 
 Island connects to these when the page opens and lets go when it closes. A control this PC or display does not support is left out. Changes made elsewhere show at once, with one exception: a monitor cannot report its own buttons, so its level is read again each time the page opens.
@@ -190,8 +191,8 @@ Timer and reminders are one switch in Settings, the calendar another. Both are o
 
 - **Timer.** Start 5, 15, 25 or 45 minutes with one click, add 5, pause or stop. The digits run in the small island too, and redraw only while someone can see them.
 - **Reminders.** The next ones, each with its day and repeat. A due one can be snoozed for 10 minutes or marked done. The plus opens a form in the same place: what, date, time and how often. It reads “tomorrow”, “Friday” or “2:30 pm” and says what it understood before saving. When others can see the display, the form closes and does not offer the words again there.
-- **Calendar.** The next event with the time left, then what follows. A calendar that cannot be reached says so.
-- **World clocks.** Up to four cities, each with its time and how far it is from here, such as "Tomorrow, +9 h". They need none of the other two and show on every display, because they say nothing about the user's plans.
+- **Calendar.** The next event with the time left, then what follows. A calendar that cannot be reached says so. Without one, **Add** opens its place in Settings.
+- Timer, reminders and calendar are three blocks that look alike, each with its symbol, its name and one line that says how things stand.
 - With counts only, the timer stays, reminders become a number and the calendar is left out.
 
 ## Notes

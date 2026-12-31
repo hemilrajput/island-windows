@@ -132,6 +132,40 @@ public class ControlsTests
     });
 
     [Fact]
+    public void Power_mode_shows_what_windows_uses_and_changes_with_one_click() => Run(() =>
+    {
+        var pc = new FakePc { Modes = new FakeModes() };
+        ControlsHub hub = pc.Hub();
+        hub.Apply(true);
+        using WindowCoordinator windows = Show(hub, out IslandHost host, out IslandWindow window);
+        host.TrySetExpanded(true);
+        Click(window.ControlsButton);
+        window.UpdateLayout();
+        GlyphButton[] choices = [.. window.Controls.Modes.Children.Cast<GlyphButton>()];
+        Assert.True(window.Controls.ModeRow.IsVisible);
+        Assert.Equal([true, false, false], On());
+        Assert.Equal("Plugged in", window.Controls.ModeNote.Text);
+        Click(choices[2]);
+        Assert.Equal([PowerMode.Performance], pc.Modes.Sent);
+        Assert.Equal([false, false, true], On());
+
+        pc.Modes.Report(new PowerModeState(PowerMode.Balanced, true, true)); // Unplugged, with another mode.
+        WaitFor(() => On()[1]);
+        Assert.Equal("On battery · Energy saver on", window.Controls.ModeNote.Text);
+        pc.Modes.Refuses = true;
+        Click(choices[0]);
+        Assert.Equal([false, true, false], On()); // Shows what is true.
+        pc.Modes.Report(null);
+        WaitFor(() => !window.Controls.ModeRow.IsVisible);
+        Assert.Equal(2, pc.Modes.Sent.Count); // Showing a mode never sets it.
+
+        host.TrySetExpanded(false);
+        WaitFor(() => !pc.Modes.IsWatched);
+
+        bool[] On() => [.. choices.Select(c => c.IsOn)];
+    });
+
+    [Fact]
     public void Missing_hardware_hides_its_control_and_nothing_fails() => Run(() =>
     {
         var pc = new FakePc { Broken = true };
@@ -187,6 +221,11 @@ public class ControlsTests
         int reports = 0;
         plans.Changed += () => Interlocked.Increment(ref reports);
         Assert.InRange(plans.Read().Count(p => p.Active), 0, 1);
+
+        using var modes = new PowerModes();
+        modes.Changed += () => Interlocked.Increment(ref reports);
+        PowerModeState? mode = modes.Read();
+        Assert.Equal(mode, modes.Read());
 
         bool panel = MonitorBrightness.Panel(null) is not null;
         for (int i = 0; i < 3; i++) // Only the first read used to work, so the slider vanished on the second visit.
@@ -293,11 +332,13 @@ public class ControlsTests
 
         public FakePlans Plans { get; }
 
+        public FakeModes? Modes { get; init; }
+
         public ControlsHub Hub() => new(
             new ControlSources(
                 () => Broken ? throw new System.Runtime.InteropServices.COMException() : Opened(Volume),
                 _ => Broken ? throw new InvalidOperationException() : Opened(Brightness),
-                () => Opened(Radios), () => Opened(Plans)),
+                () => Opened(Radios), () => Opened(Plans), Modes is null ? null : () => Modes),
             Dispatcher.CurrentDispatcher);
 
         private T Opened<T>(T device)
@@ -386,6 +427,35 @@ public class ControlsTests
         }
 
         public void Dispose() => Interlocked.Decrement(ref pc.Open);
+    }
+
+    private sealed class FakeModes : IPowerModes
+    {
+        public event Action? Changed;
+
+        public PowerModeState? Now { get; private set; } = new(PowerMode.Efficiency, false, false);
+
+        public List<PowerMode> Sent { get; } = [];
+
+        public bool Refuses { get; set; }
+
+        public bool IsWatched => Changed is not null;
+
+        public PowerModeState? Read() => Now;
+
+        public void Activate(PowerMode mode)
+        {
+            Sent.Add(mode);
+            Now = Refuses ? Now : Now! with { Mode = mode };
+        }
+
+        public void Report(PowerModeState? now)
+        {
+            Now = now;
+            Changed?.Invoke();
+        }
+
+        public void Dispose() => Changed = null;
     }
 
     private sealed class FakePlans(FakePc pc) : IPowerPlans
