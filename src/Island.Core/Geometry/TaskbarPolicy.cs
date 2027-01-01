@@ -7,11 +7,15 @@ namespace Island.Core.Geometry;
 public sealed record TaskbarLayout(IReadOnlyList<PixelRect> Bars, IReadOnlyList<PixelRect> Taken)
 {
     public static TaskbarLayout Unknown { get; } = new([], []);
+
+    /// <summary>Taskbars of Island's own, which already show the time and the network.</summary>
+    public IReadOnlyList<PixelRect> Own { get; init; } = [];
 }
 
 /// <summary>A free part of a taskbar.</summary>
 /// <param name="AtEnd">It lies after the buttons, so the island sits at its right end and the buttons can grow towards it.</param>
-public sealed record TaskbarRoom(PixelRect Area, bool AtEnd);
+/// <param name="HasClock">The time is right beside it, so the island does not repeat it.</param>
+public sealed record TaskbarRoom(PixelRect Area, bool AtEnd, bool HasClock = false);
 
 /// <summary>Implements MULTI_MONITOR.md, "In the taskbar".</summary>
 public static class TaskbarPolicy
@@ -51,11 +55,12 @@ public static class TaskbarPolicy
             return null; // A taskbar always has a Start button, so it was not read.
         }
 
+        bool clock = layout.Own.Any(o => o.Left < all.Right && o.Right > all.Left && o.Top < all.Bottom && o.Bottom > work.Bottom);
         PixelRect Part(int left, int right) => new(left, work.Bottom, right, all.Bottom);
         PixelRect first = Part(all.Left, Math.Max(all.Left, taken[0].Left));
         if (first.Width >= Comfortable.ToPixels(screen.Dpi))
         {
-            return new TaskbarRoom(first, false);
+            return new TaskbarRoom(first, false, clock);
         }
 
         PixelRect widest = first;
@@ -75,7 +80,7 @@ public static class TaskbarPolicy
             widest = Part(end, all.Right);
         }
 
-        return widest.Width < (MinimumWidth.Value + 2L * Edge.Value) * screen.Dpi / Dip.BaseDpi ? null : new TaskbarRoom(widest, widest.Left > all.Left);
+        return widest.Width < (MinimumWidth.Value + 2L * Edge.Value) * screen.Dpi / Dip.BaseDpi ? null : new TaskbarRoom(widest, widest.Left > all.Left, clock);
     }
 
     /// <summary>The island on the taskbar, in the middle of its height. Null when the taskbar is too low.</summary>
@@ -87,7 +92,7 @@ public static class TaskbarPolicy
         long edge = Edge.ToPixels(dpi);
         long width = Math.Min(panel.Width.ToPixels(dpi), area.Width - 2 * edge);
         long height = Math.Min(panel.Height.ToPixels(dpi), area.Height - 2 * Around.ToPixels(dpi));
-        if (width < MinimumWidth.ToPixels(dpi) || height < MinimumHeight.ToPixels(dpi))
+        if (width < Math.Min(MinimumWidth.Value, panel.Width.Value) * (long)dpi / Dip.BaseDpi || height < MinimumHeight.ToPixels(dpi))
         {
             return null;
         }

@@ -34,6 +34,8 @@ public class TaskbarPolicyTests
     {
         TaskbarRoom room = TaskbarPolicy.FindRoom(Screen(), new([Bar], [Button(0, 300), Button(200, 600), Button(1700, 1920)]))!;
         Assert.Equal(new TaskbarRoom(Button(600, 1700), true), room);
+        PixelRect sign = TaskbarPolicy.OnTaskbar(room, 96, PanelSpec.Compact with { Width = new Dip(40) })!.Value;
+        Assert.Equal((1700 - 8 - 40, 1700 - 8), (sign.Left, sign.Right)); // Small on purpose.
         PixelRect small = TaskbarPolicy.OnTaskbar(room, 96, Display().Compact)!.Value;
         Assert.Equal((1524, 1692), (small.Left, small.Right));
         PixelRect card = TaskbarPolicy.Above(Screen().Work, 96, Display().Expanded(new Dip(300)), small, room.AtEnd)!.Value;

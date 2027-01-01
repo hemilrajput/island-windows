@@ -75,10 +75,10 @@ public class BarAppsTests
         {
             double width = BarLayout.AppWidth(bar, 230, 99, apps), dock = 99 + (width * apps), start = BarLayout.DockStart(bar, 230, dock);
             Assert.InRange(width, BarLayout.Narrowest, BarLayout.Widest);
-            Assert.True(start >= BarLayout.Island && start + dock <= bar - 230);
+            Assert.True(start >= BarLayout.Gap && start + dock <= bar - 230 - BarLayout.Island);
         }
 
-        Assert.Equal((bar - 363) / 2, BarLayout.DockStart(bar, 230, 363)); // In the middle while there is room.
+        Assert.Equal((bar - 250) / 2, BarLayout.DockStart(bar, 230, 250)); // In the middle while there is room.
     }
 
     [Fact]

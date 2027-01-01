@@ -14,6 +14,9 @@ public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyRe
     /// <summary>The small island while something is going on. A little wider, so the signs of it fit.</summary>
     public PanelSpec Active => Compact with { Width = new Dip(Math.Min(Compact.Width.Value + 48, PanelSpec.Expanded.Width.Value)) };
 
+    /// <summary>Only a sign, next to a clock that is not the island's.</summary>
+    public PanelSpec Quiet => Compact with { Width = new Dip(40) };
+
     /// <summary>The open card. Its content decides the height, which differs between pages and displays.</summary>
     public PanelSpec Expanded(Dip height) => Largest with { Height = new Dip(Math.Min(height.Value, Largest.Height.Value)) };
 

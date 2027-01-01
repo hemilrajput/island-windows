@@ -103,7 +103,7 @@ With the `taskbar` style the small island and the banner lie on the Windows task
 
 ### Island's own taskbar
 
-Each display with a Windows taskbar along the bottom can get a bar of Island's own, with exactly the same place and size. It is a passive window above the original. Windows keeps reserving the room, and its keys and panels keep working. When the bar closes or Island stops, the original is visible again at once. Full-screen apps, the lock screen and **Hide all** take the bar away. The island's free part is then measured beside the parts of this bar.
+Each display with a Windows taskbar along the bottom can get a bar of Island's own, with exactly the same place and size. It is a passive window above the original. Windows keeps reserving the room, and its keys and panels keep working. When the bar closes or Island stops, the original is visible again at once. Full-screen apps, the lock screen and **Hide all** take the bar away. The island's free part is then the one between the apps and the time, at least 264 DIPs wide, and the island sits at its right end.
 
 ### Worked examples
 

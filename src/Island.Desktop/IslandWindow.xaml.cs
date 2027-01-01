@@ -45,6 +45,7 @@ internal partial class IslandWindow : Window
     private bool _attached, _upward, _low;
     private readonly Ticker _digits, _minute, _turn;
     private readonly IslandTurns _turns = new();
+    private bool _besideClock, _unread;
     private readonly TranslateTransform _rise = new();
     private bool _takesTurns = true;
     private Summing? _summing; // What the small island draws from. Null on the strip.
@@ -193,6 +194,9 @@ internal partial class IslandWindow : Window
     /// <summary>Something is going on that the small island shows, so it takes a little more room.</summary>
     public bool IsBusy { get; private set; }
 
+    /// <summary>Nothing to report next to another clock, so a small bell is enough.</summary>
+    public bool IsQuiet => _besideClock && !IsBusy && !_unread;
+
     /// <summary>Assistive technology asks to open (true) or close the card.</summary>
     public event Action<bool>? CardRequested;
 
@@ -257,6 +261,21 @@ internal partial class IslandWindow : Window
             top || left ? 0 : radius, top || right ? 0 : radius, right ? 0 : radius, left ? 0 : radius);
         BannerHerald.Corners = Shape.CornerRadius;
         Shape.BorderThickness = new Thickness(left ? 0 : 1, top ? 0 : 1, right ? 0 : 1, 1);
+    }
+
+    /// <summary>Island's own taskbar has the time and the network right there, so they are not shown twice.</summary>
+    public void SetBesideClock(bool beside)
+    {
+        if (_besideClock != beside)
+        {
+            _besideClock = beside;
+            if (_summing is { } from)
+            {
+                SetTurns(from);
+                ShowTurn(from);
+                _turn.Restart();
+            }
+        }
     }
 
     /// <summary>The banner lies on the taskbar, so its parts are smaller.</summary>
@@ -459,10 +478,8 @@ internal partial class IslandWindow : Window
         IslandStatus status = feeds.Tasks.Snapshot.Status;
         TimeHub time = feeds.Time;
         string? song = songPrivacy == PrivacyLevel.Details && feeds.Media.Current is { Playing: true } playing ? playing.Title : null;
-        IReadOnlyList<IslandSignal> all = SmallIsland.Choose(
-            status, time.HasDue, time is { IsTimerOver: false, Timer.IsPaused: false }, song is not null, feeds.Pc.IsEnabled);
-        _turns.Set(all, _takesTurns, time.Now);
         _summing = new Summing(feeds, reason, privacy, song);
+        IReadOnlyList<IslandSignal> all = SetTurns(_summing);
         ShowTurn(_summing);
         _turn.Restart();
         IsBusy = all[0] != IslandSignal.Idle || (feeds.Pc.IsEnabled && feeds.Media.Current?.Playing == true);
@@ -474,8 +491,19 @@ internal partial class IslandWindow : Window
             _ => status.GenericText,
         };
         AutomationProperties.SetName(this, $"Island. {spoken}. {status.Unread} unread.");
+        _unread = status.Unread > 0;
         Unread.Text = status.Unread > 0 ? status.Unread.ToString() : string.Empty;
         UnreadBadge.Visibility = Show(status.Unread > 0);
+    }
+
+    private IReadOnlyList<IslandSignal> SetTurns(Summing from)
+    {
+        TimeHub time = from.Feeds.Time;
+        IReadOnlyList<IslandSignal> all = SmallIsland.Choose(
+            from.Feeds.Tasks.Snapshot.Status, time.HasDue, time is { IsTimerOver: false, Timer.IsPaused: false }, from.Song is not null,
+            showsTime: from.Feeds.Pc.IsEnabled && !_besideClock);
+        _turns.Set(all, _takesTurns, time.Now);
+        return all;
     }
 
     private static string DueText(TimeHub time, PrivacyLevel privacy)
@@ -547,6 +575,12 @@ internal partial class IslandWindow : Window
                 ShowSign("\uE8D6", "Island.Active");
                 break;
             default:
+                if (_besideClock)
+                {
+                    ShowSign("\uEA8F", "Island.Secondary", "Nothing new");
+                    break;
+                }
+
                 ShowDot();
                 break;
         }
@@ -578,11 +612,13 @@ internal partial class IslandWindow : Window
     {
         _glancing = feeds?.Time;
         Glance.Visibility = Show(feeds is not null);
-        SummaryFit.Visibility = Show(feeds is null);
+        SummaryFit.Visibility = Show(feeds is null && !(_besideClock && _turns.Current == IslandSignal.Idle));
         if (feeds is not null)
         {
             PcStatus status = feeds.Pc.Status;
-            CompactMark.Visibility = Visibility.Collapsed; // The time needs no mark.
+            CompactMark.Visibility = Show(_besideClock); // The time needs no mark.
+            SpreadRow.SetRank(GlanceClock, _besideClock ? -1 : 0);
+            SpreadRow.SetRank(GlanceNetwork, _besideClock ? -1 : 2);
             GlanceNetwork.Content = PcGlyphs.Network(status.Network);
             AutomationProperties.SetName(GlanceNetwork, status.DescribeNetwork());
             SpreadRow.SetRank(GlanceWave, feeds.Media.Current is null ? -1 : 3);

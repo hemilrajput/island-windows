@@ -81,14 +81,14 @@ public static class BarLayout
 {
     public const double Widest = 44, Narrowest = 30, Gap = 8;
 
-    /// <summary>Kept free for the island at the start.</summary>
-    public const double Island = 232;
+    /// <summary>Kept free for the island and its banners, between the apps and the clock.</summary>
+    public const double Island = 264;
 
     /// <summary>The width of one app. They become narrower before they run into something.</summary>
     public static double AppWidth(double bar, double right, double fixedPart, int apps) => apps <= 0 ? Widest
         : Math.Clamp(Math.Floor((bar - Island - right - (2 * Gap) - fixedPart) / apps), Narrowest, Widest);
 
-    /// <summary>In the middle of the display, unless that would touch the island or the right part.</summary>
+    /// <summary>In the middle of the display, unless the island would lose its room before the right part.</summary>
     public static double DockStart(double bar, double right, double dock) =>
-        Math.Max(Island, Math.Min((bar - dock) / 2, bar - right - Gap - dock));
+        Math.Max(Gap, Math.Min((bar - dock) / 2, bar - right - Island - dock));
 }

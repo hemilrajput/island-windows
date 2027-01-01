@@ -167,9 +167,13 @@ internal sealed class OwnTaskbars : IDisposable
         PixelRect[] covered = [.. shown.Select(b => OverlayWindow.GetBounds(b.Handle)).OfType<PixelRect>()];
         return windows with
         {
-            Taken = [.. windows.Taken.Where(t => !covered.Any(c => t.Left < c.Right && t.Right > c.Left && t.Top < c.Bottom && t.Bottom > c.Top)), .. shown.SelectMany(b => b.Taken)],
+            Taken = [.. windows.Taken.Where(t => !covered.Any(c => t.Left < c.Right && t.Right > c.Left && t.Top < c.Bottom && t.Bottom > c.Top)), .. shown.SelectMany(TakenOn)],
+            Own = covered,
         };
     }
+
+    /// <summary>Everything up to the last app counts as taken, so the island sits beside the clock and not at the far end.</summary>
+    private static IEnumerable<PixelRect> TakenOn(BarWindow bar) => bar.Taken.Select((part, i) => i == 0 ? part with { Left = OverlayWindow.GetBounds(bar.Handle)?.Left ?? part.Left } : part);
 
     public void KeepAbove(IReadOnlyList<nint> bars)
     {

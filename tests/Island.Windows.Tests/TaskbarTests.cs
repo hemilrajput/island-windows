@@ -45,6 +45,48 @@ public class TaskbarTests
     });
 
     [Fact]
+    public void Beside_another_clock_the_island_is_a_bell_until_something_happens() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+        (_, PixelRect bar) = PutTaskbar(desk, free: 600);
+        foreach (Island.Core.Tasks.TaskItem task in desk.Tasks.Snapshot.Items.ToArray())
+        {
+            desk.Tasks.Dismiss(task.Key);
+        }
+
+        desk.Pc.Apply(true);
+        Settle(desk);
+        Assert.Equal(Visibility.Visible, desk.Open.GlanceClock.Visibility); // The only clock.
+        int dpi = desk.Details.Surface.Dpi, clock = 1600 * dpi / 96;
+        desk.Windows.SetTaskbar(new TaskbarLayout([bar], [bar with { Right = 1200 * dpi / 96 }, bar with { Left = clock }]) { Own = [bar] });
+        Settle(desk);
+        Assert.True(desk.Open.IsQuiet);
+        Assert.NotEqual(Visibility.Visible, desk.Open.GlanceClock.Visibility);
+        Assert.NotEqual(Visibility.Visible, desk.Open.GlanceNetwork.Visibility);
+        PixelRect bell = Shown(desk);
+        Assert.Equal((new Dip(40).ToPixels(dpi), clock - new Dip(8).ToPixels(dpi)), (bell.Width, bell.Right));
+
+        desk.Time.Apply(true);
+        desk.Time.StartTimer(TimeSpan.FromMinutes(5));
+        Settle(desk);
+        desk.Clock.Now += TimeSpan.FromSeconds(20);
+        desk.Open.NextTurn();
+        Assert.Equal(Visibility.Visible, desk.Open.SummaryFit.Visibility); // No turn for the time.
+        Assert.True(Shown(desk).Width > 4 * bell.Width && Shown(desk).Right == bell.Right);
+        desk.Time.StopTimer();
+        Settle(desk);
+        Assert.Equal(bell, Shown(desk));
+
+        desk.Details.ShowAlert(Message, false, () => { });
+        Settle(desk);
+        Assert.True(bar.Contains(Shown(desk)) && Shown(desk).Right == bell.Right);
+        desk.Details.HideAlert();
+        Assert.True(desk.Details.TrySetExpanded(true));
+        Settle(desk);
+        Assert.Equal(bell.Right, Shown(desk).Right);
+    });
+
+    [Fact]
     public void Symbols_stay_where_they_are_while_pages_differ_in_height() => Run(() =>
     {
         using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);

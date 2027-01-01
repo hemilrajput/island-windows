@@ -43,8 +43,9 @@ public class OwnTaskbarTests
         desk.Apply(s => s with { OwnTaskbar = true });
         var windows = new TaskbarLayout([desk.Strip], [desk.Strip]); // Theirs is full, but covered.
         TaskbarRoom room = TaskbarPolicy.FindRoom(desk.Screen, desk.Own.Layout(windows))!;
-        Assert.False(room.AtEnd);
-        Assert.True(room.Area.Right <= desk.Own.Bars.Single().Taken[0].Left);
+        Assert.True(room is { AtEnd: true, HasClock: true });
+        Assert.Equal((desk.Own.Bars.Single().Taken[0].Right, desk.Own.Bars.Single().Taken[1].Left), (room.Area.Left, room.Area.Right));
+        Assert.True(TaskbarPolicy.OnTaskbar(room, desk.Screen.Dpi, PanelSpec.Compact with { Width = new Dip(240), Height = new Dip(40) })!.Value.Width >= new Dip(240).ToPixels(desk.Screen.Dpi)); // A banner fits.
         desk.Apply(s => s with { OwnTaskbar = false });
         Assert.Null(TaskbarPolicy.FindRoom(desk.Screen, desk.Own.Layout(windows)));
     });

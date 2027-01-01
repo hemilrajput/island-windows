@@ -180,6 +180,7 @@ internal sealed class IslandHost : IDisposable
         _low = room is not null && TaskbarPolicy.OnTaskbar(room, _surface.Dpi, _display.LowBanner) is { } banner
             && banner.Width >= new Dip(240).ToPixels(_surface.Dpi);
         _window.SetLow(_low);
+        _window.SetBesideClock(room?.HasClock == true);
         return true;
     }
 
@@ -197,7 +198,7 @@ internal sealed class IslandHost : IDisposable
     {
         if (!KeepPage())
         {
-            bool busy = _window.IsBusy;
+            (bool, bool) width = (_window.IsBusy, _window.IsQuiet);
             (bool, PrivacyLevel) song = (_feeds.Media.Current is not null, _feeds.SongPrivacy(Reason));
             if (_page == CardPage.Music && _song != song)
             {
@@ -207,9 +208,9 @@ internal sealed class IslandHost : IDisposable
             _song = song;
             Fill();
             Grow();
-            if (busy != _window.IsBusy && _view == IslandView.Compact && !_window.IsStrip)
+            if (width != (_window.IsBusy, _window.IsQuiet) && _view == IslandView.Compact && !_window.IsStrip)
             {
-                Place(true, MotionContent.Growth); // Wider for live signs, and back.
+                Place(true, MotionContent.Growth); // Wider for live signs, narrow for none.
             }
         }
     }
@@ -625,6 +626,7 @@ internal sealed class IslandHost : IDisposable
     {
         IslandView.Expanded => Large(_site is { } site ? _display.Site(site.Site.Width) : _display.Expanded(new Dip(_cardHeight)), dpi),
         IslandView.Banner => _low ? Small(_display.LowBanner, dpi) : Large(_display.Banner, dpi),
+        _ when _window is { IsQuiet: true, IsStrip: false } => Small(_display.Quiet, dpi),
         _ => Small(_window is { IsBusy: true, IsStrip: false } ? _display.Active : _display.Compact, dpi),
     };
 
