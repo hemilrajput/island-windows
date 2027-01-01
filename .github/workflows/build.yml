@@ -1,0 +1,19 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet build Island.slnx -c Release
+      # The Windows tests need a signed-in desktop, so they run on a developer's PC only.
+      - run: dotnet test tests/Island.Core.Tests -c Release --no-build

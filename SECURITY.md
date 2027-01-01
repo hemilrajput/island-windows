@@ -1,5 +1,7 @@
 # Security and privacy baseline
 
+**Report a security problem** privately with [Report a vulnerability](https://github.com/hemilrajput/island-windows/security/advisories/new), not in a public issue.
+
 ## Trust boundaries
 
 The user’s Windows account, the desktop application, each local sender, the external displays and optional coding tools are separate trust decisions. A user who can see one monitor might be a client or an audience. Even a process owned by the same user can report false status. Treat incoming reports as informational.
@@ -119,6 +121,8 @@ Off by default. For users who switch it on, Island gives the engine uBlock Origi
 Island can start at sign-in through one `Run` value for the current user. It is off by default, is written only after the user turns it on in Settings, needs no administrator rights and is removed when Island is uninstalled. There is no service or scheduled task.
 
 ## Release review
+
+On 1 January 2027 the owner chose to publish the source and version 0.3.0 before this review was complete. The setup is unsigned, and its download page says so. The open points below still apply.
 
 - [ ] Run the app as a normal Windows user and verify all basic monitor operations.
 - [ ] Check with a password manager that its passwords never appear in clipboard history.

@@ -30,7 +30,9 @@ foreach ($project in 'Island.Cli', 'Island.Desktop') {
         -p:PublishReadyToRun=true -p:DebugType=none -p:SatelliteResourceLanguages=en -o $stage -v q
     if ($LASTEXITCODE) { throw "$project did not build." }
 }
-Copy-Item "$PSScriptRoot\island-run.ps1" $stage
+Copy-Item "$PSScriptRoot\island-run.ps1", "$root\LICENSE", "$root\THIRD-PARTY-NOTICES.md" $stage
+$dotnet = Split-Path (Get-Command dotnet).Source
+foreach ($name in 'LICENSE.txt', 'ThirdPartyNotices.txt') { Copy-Item "$dotnet\$name" "$stage\dotnet-$name" }
 
 $id = @($Define -match '^Id=' -replace '^Id=')[0]
 $setup = Join-Path $folder "$(if ($id) { $id } else { 'Island' })-Setup-$version.exe"

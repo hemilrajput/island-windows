@@ -373,6 +373,10 @@ Measured on the development PC with the Release build, every feature the user ha
 | Claude Code | 11 Pro 10.0.26300 | 2.1.358, one-shot (`-p`) sessions | Real: start, tool use, stop, session end. Simulated only: waiting, subagent stop | Opt-in pilot |
 | Codex | - | None | None | No |
 
+## Public release 0.3.0
+
+Checked on 1 January 2027 on one PC with Windows 11: the published setup installed without questions, Island ran for ten seconds with default settings, and the uninstaller closed it and removed the program, its Start menu entry and nothing else. Not checked: a clean PC, an upgrade from an older version, and the warnings Windows shows for a downloaded, unsigned file.
+
 ## Not run
 
 - F07 with another user, session or remote PC. F08 with a real permission prompt, and F10 with a real coding tool. One session was meant to test tool denial, but the harmless command was allowed to run. F11 beyond the settings folder and wire format.

@@ -136,7 +136,7 @@ winget install JRSoftware.InnoSetup   # Once. Version 7 is needed.
 
 This writes `artifacts\Island-Setup-<version>.exe` and its SHA-256. The version comes from `Directory.Build.props`; raise it for every setup that you pass on. The setup contains .NET, so the other PC needs only Windows 11 x64. The app has one NuGet dependency, `Microsoft.Web.WebView2`, for the music players. The engine itself comes with Windows 11.
 
-The setup is not signed and meant for a private pilot only. Windows can warn about it, and Smart App Control can refuse it.
+The setup is not signed. Windows can warn about it, and Smart App Control can refuse it.
 
 | Task | How |
 |---|---|
