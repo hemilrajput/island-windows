@@ -24,6 +24,7 @@ internal sealed class Waveform : FrameworkElement
     private static readonly double[] Grain = [1, 0.56, 0.84, 0.42, 0.7, 0.94, 0.5, 0.64, 0.34, 0.5, 0.24, 0.36, 0.18, 0.26];
 
     private readonly double[] _levels = new double[Grain.Length];
+    private readonly DrawingGroup _picture = new(); // Redrawn alone, so a step of the wave asks for no new layout.
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
     private Func<ISoundMeter>? _open;
     private ISoundMeter? _meter;
@@ -112,11 +113,18 @@ internal sealed class Waveform : FrameworkElement
 
         Array.Copy(_levels, 0, _levels, 1, _levels.Length - 1);
         _levels[0] = newest;
-        InvalidateVisual();
+        Draw();
     }
 
     protected override void OnRender(DrawingContext drawing)
     {
+        Draw();
+        drawing.DrawDrawing(_picture);
+    }
+
+    private void Draw()
+    {
+        using DrawingContext drawing = _picture.Open();
         double step = 2 * Bar, middle = ActualWidth / 2;
         int side = Math.Min(Grain.Length - 1, (int)((middle - Bar / 2) / step));
         if (side < 0 || ActualHeight <= 0)

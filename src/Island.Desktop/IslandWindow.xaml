@@ -100,14 +100,14 @@
                         BorderThickness="1" BorderBrush="{DynamicResource Island.TileEdge}" Background="{DynamicResource Island.Fill}">
                     <TextBlock x:Name="Unread" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1" />
                 </Border>
-                <!-- Only while something plays. -->
-                <local:Waveform x:Name="SongWave" DockPanel.Dock="Right" Bar="2" Width="24" Height="16" Margin="8,0,2,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                <!-- Only while something plays. One colour: several cost twice as much to draw, and can't be told apart this small. -->
+                <local:Waveform x:Name="SongWave" DockPanel.Dock="Right" Brush="{DynamicResource Island.FlowMiddle}" Bar="2" Width="24" Height="16" Margin="8,0,2,0" VerticalAlignment="Center" Visibility="Collapsed" />
                 <Grid>
                     <!-- Nothing to report: the time and the network. -->
                     <local:SpreadRow x:Name="Glance" Margin="0,0,3,0" Visibility="Collapsed">
                         <TextBlock x:Name="GlanceClock" local:SpreadRow.Rank="0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" />
                         <ContentControl x:Name="GlanceNetwork" local:SpreadRow.Rank="2" Style="{DynamicResource Island.Glyph}" FontSize="14" />
-                        <local:Waveform x:Name="GlanceWave" local:SpreadRow.Rank="3" Bar="1.5" Width="17" Height="14" VerticalAlignment="Center" AutomationProperties.Name="Media playing" />
+                        <local:Waveform x:Name="GlanceWave" local:SpreadRow.Rank="3" Brush="{DynamicResource Island.FlowMiddle}" Bar="1.5" Width="17" Height="14" VerticalAlignment="Center" AutomationProperties.Name="Media playing" />
                     </local:SpreadRow>
                     <local:FirstFit x:Name="SummaryFit">
                         <TextBlock x:Name="Summary" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" />

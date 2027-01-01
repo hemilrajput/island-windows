@@ -317,6 +317,17 @@ Controls shows which power mode Windows uses and changes it. The Time page has t
 - The real service answered Island's own code for London: six places, then a report with four days.
 - Not run: the row in the running app over a whole day, a PC set to Fahrenheit, Narrator.
 
+## Light on the PC
+
+Measured on the development PC with the Release build, every feature the user has switched on, and one island.
+
+- At rest: 16 ms of processor time in 50 s. About 100 MB private memory, 5 MB of it objects of Island. The guard of the taskbar adds 6 MB and no processor time.
+- Start: two settings of .NET for long, heavy work are off now (profiling of running code and a second thread for memory). Processor time of the first 50 s went from 6.5 s to 3.8 s. These are single runs, and music may have played in some of them, which adds about 0.1 s every 5 s.
+- A trace of the start shows 1.4 s of work on the main thread, a third of it for the window of the island. Nothing in it is done twice.
+- Music: the small wave beside the time is the only thing that runs for long, at about 25 ms of processor time a second. It has one colour instead of three, which took about half the drawing in a test, and a step of it asks for no new layout.
+- The setup now holds code compiled in advance. It took about 0.5 s off the processor time of a start in one run.
+- Not measured: two displays, battery use, the graphics card, the first start after installing, the ten-minute idle run of TEST_PLAN.md with this version.
+
 ## Lyrics
 
 - The Music page shows the words from lrclib.net as they are sung. Settings: `lyrics`.

@@ -11,6 +11,9 @@
     <ApplicationIcon>..\..\assets\island.ico</ApplicationIcon>
     <!-- Windows shows it in Task Manager and in the list of icons near the clock. -->
     <AssemblyTitle>Island</AssemblyTitle>
+    <!-- Made for programs that work hard for long. Here they only made the first 40 seconds busier. -->
+    <TieredPGO>false</TieredPGO>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

@@ -27,7 +27,7 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse }
 foreach ($project in 'Island.Cli', 'Island.Desktop') {
     # A separate build folder, so a running development copy is never locked or replaced.
     dotnet publish "$root\src\$project" -c Release -r win-x64 --self-contained true --artifacts-path (Join-Path $folder 'build') `
-        -p:DebugType=none -p:SatelliteResourceLanguages=en -o $stage -v q
+        -p:PublishReadyToRun=true -p:DebugType=none -p:SatelliteResourceLanguages=en -o $stage -v q
     if ($LASTEXITCODE) { throw "$project did not build." }
 }
 Copy-Item "$PSScriptRoot\island-run.ps1" $stage
