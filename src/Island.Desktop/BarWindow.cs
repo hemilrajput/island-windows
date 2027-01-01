@@ -22,6 +22,9 @@ namespace Island.Desktop;
 /// </summary>
 internal sealed class BarWindow : Window
 {
+    /// <summary>Of every block on the bar, the island's too.</summary>
+    public const int BlockHeight = 40, Corner = 13;
+
     private const double StartWidth = 40;
 
     private readonly TimeProvider _clock;
@@ -193,7 +196,7 @@ internal sealed class BarWindow : Window
 
     private static Border Capsule(UIElement content)
     {
-        var capsule = new Border { Height = 40, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), Padding = new Thickness(3, 1, 3, 1), Child = content };
+        var capsule = new Border { Height = BlockHeight, CornerRadius = new CornerRadius(Corner), BorderThickness = new Thickness(1), Padding = new Thickness(3, 1, 3, 1), Child = content };
         capsule.SetResourceReference(Border.BackgroundProperty, "Island.Tile");
         capsule.SetResourceReference(Border.BorderBrushProperty, "Island.TileEdge");
         return capsule;

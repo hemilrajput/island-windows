@@ -61,9 +61,11 @@ public class TaskbarTests
         desk.Windows.SetTaskbar(new TaskbarLayout([bar], [bar with { Right = 1200 * dpi / 96 }, bar with { Left = clock }]) { Own = [bar] });
         Settle(desk);
         Assert.True(desk.Open.IsQuiet);
-        Assert.NotEqual(Visibility.Visible, desk.Open.GlanceClock.Visibility);
-        Assert.NotEqual(Visibility.Visible, desk.Open.GlanceNetwork.Visibility);
+        Assert.False(desk.Open.GlanceClock.IsVisible);
+        Assert.False(desk.Open.GlanceNetwork.IsVisible);
         PixelRect bell = Shown(desk);
+        Rect sign = desk.Open.CompactMark.TransformToAncestor(desk.Open.Shape).TransformBounds(new Rect(desk.Open.CompactMark.RenderSize));
+        Assert.Equal((12.0, 28.0), (sign.Left, sign.Right)); // In the middle, and whole.
         Assert.Equal((new Dip(40).ToPixels(dpi), clock - new Dip(8).ToPixels(dpi)), (bell.Width, bell.Right));
 
         desk.Time.Apply(true);
@@ -72,7 +74,7 @@ public class TaskbarTests
         desk.Clock.Now += TimeSpan.FromSeconds(20);
         desk.Open.NextTurn();
         Assert.Equal(Visibility.Visible, desk.Open.SummaryFit.Visibility); // No turn for the time.
-        Assert.True(Shown(desk).Width > 4 * bell.Width && Shown(desk).Right == bell.Right);
+        Assert.True(Shown(desk).Width > bell.Width && Shown(desk).Right == bell.Right);
         desk.Time.StopTimer();
         Settle(desk);
         Assert.Equal(bell, Shown(desk));
@@ -84,6 +86,31 @@ public class TaskbarTests
         Assert.True(desk.Details.TrySetExpanded(true));
         Settle(desk);
         Assert.Equal(bell.Right, Shown(desk).Right);
+    });
+
+    [Fact]
+    public void Numbers_beside_another_clock_have_a_sign_and_no_empty_space() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+        (_, PixelRect bar) = PutTaskbar(desk, free: 600);
+        int dpi = desk.Details.Surface.Dpi;
+        desk.Windows.SetTaskbar(new TaskbarLayout([bar], [bar with { Right = 1100 * dpi / 96 }, bar with { Left = 1600 * dpi / 96 }]) { Own = [bar] });
+        IslandWindow window = desk.Open;
+        long before = 0;
+        foreach (string project in new[] { "a", "b", "c" })
+        {
+            Report(desk.Tasks, project, Island.Core.Tasks.TaskState.Running);
+            WritingTests.Wait(400); // Reports are shown together.
+            Settle(desk);
+            Assert.Equal((Visibility.Visible, Visibility.Collapsed), (window.WorkChip.Visibility, window.UnreadBadge.Visibility));
+            Rect work = In(window.WorkChip), last = window.NewsChip.IsVisible ? In(window.NewsChip) : work;
+            Assert.InRange(work.Left, 4, 8);
+            Assert.InRange(window.Shape.ActualWidth - last.Right, 4, 8); // Ends with its content.
+            Assert.True(Shown(desk).Height == new Dip(BarWindow.BlockHeight).ToPixels(dpi) && Shown(desk).Width >= before);
+            before = Shown(desk).Width;
+        }
+
+        Rect In(FrameworkElement part) => part.TransformToAncestor(window.Shape).TransformBounds(new Rect(part.RenderSize));
     });
 
     [Fact]

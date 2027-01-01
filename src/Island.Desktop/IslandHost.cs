@@ -36,6 +36,7 @@ internal sealed class IslandHost : IDisposable
     private bool _requestedVisible;
     private bool _motion;
     private bool _hasRoom;
+    private int _restWidth; // Of the small island beside another clock, in DIPs.
     private CardPage _page = CardPage.Main;
     private (bool Playing, PrivacyLevel Privacy) _song;
     private int _cardHeight; // In DIPs. Only grows while a page is open, so it never shrinks away from the pointer.
@@ -73,6 +74,7 @@ internal sealed class IslandHost : IDisposable
         _window.MouseLeave += OnMouseLeave;
         _window.MouseLeftButtonUp += OnClick;
         _window.CardRequested += OnCard;
+        _window.TurnChanged += OnTurn;
         _window.PageRequested += OnPage;
         _window.SettingsRequested += OnSettings;
         _window.CalendarRequested += OnCalendar;
@@ -180,8 +182,32 @@ internal sealed class IslandHost : IDisposable
         _low = room is not null && TaskbarPolicy.OnTaskbar(room, _surface.Dpi, _display.LowBanner) is { } banner
             && banner.Width >= new Dip(240).ToPixels(_surface.Dpi);
         _window.SetLow(_low);
-        _window.SetBesideClock(room?.HasClock == true);
+        _window.SetBesideClock(IsBesideClock);
+        MeasureRest();
+        SetOutline();
         return true;
+    }
+
+    /// <summary>Next to the time on Island's own taskbar, where it looks like the other blocks.</summary>
+    private bool IsBesideClock => _room?.HasClock == true && !_window.IsStrip;
+
+    private Dip CornerRadius => IsBesideClock && _view != IslandView.Expanded ? new Dip(Math.Min(BarWindow.Corner, _display.CornerRadius.Value)) : _display.CornerRadius;
+
+    private void SetOutline() => _window.SetOutline(CornerRadius.Value, _display.Compact.Touches, IsInTaskbar);
+
+    private bool MeasureRest()
+    {
+        int before = _restWidth;
+        _restWidth = IsBesideClock ? _window.MeasureRest() : 0;
+        return before != _restWidth;
+    }
+
+    private void OnTurn()
+    {
+        if (MeasureRest() && _view == IslandView.Compact)
+        {
+            Place(true, MotionContent.Growth);
+        }
     }
 
     private PrivacyReason Reason => _redacted ? PrivacyReason.Unverified : _display.Reason;
@@ -198,7 +224,7 @@ internal sealed class IslandHost : IDisposable
     {
         if (!KeepPage())
         {
-            (bool, bool) width = (_window.IsBusy, _window.IsQuiet);
+            bool busy = _window.IsBusy;
             (bool, PrivacyLevel) song = (_feeds.Media.Current is not null, _feeds.SongPrivacy(Reason));
             if (_page == CardPage.Music && _song != song)
             {
@@ -208,9 +234,9 @@ internal sealed class IslandHost : IDisposable
             _song = song;
             Fill();
             Grow();
-            if (width != (_window.IsBusy, _window.IsQuiet) && _view == IslandView.Compact && !_window.IsStrip)
+            if ((MeasureRest() | busy != _window.IsBusy) && _view == IslandView.Compact && !_window.IsStrip)
             {
-                Place(true, MotionContent.Growth); // Wider for live signs, narrow for none.
+                Place(true, MotionContent.Growth); // Wider for live signs, and back.
             }
         }
     }
@@ -496,7 +522,7 @@ internal sealed class IslandHost : IDisposable
         _motion = settings.Motion == MotionMode.System;
         _window.SetOptions(_motion, settings.Capture, settings.Surface == IslandSurface.Black, settings.TakeTurns);
         FindRoom();
-        _window.SetOutline(_display.CornerRadius.Value, _display.Compact.Touches, IsInTaskbar);
+        SetOutline();
         RefreshPrivacy();
     }
 
@@ -526,6 +552,7 @@ internal sealed class IslandHost : IDisposable
         }
 
         _window.SetView(view);
+        SetOutline();
         if (view != IslandView.Expanded)
         {
             ShowPage(CardPage.Main);
@@ -626,9 +653,12 @@ internal sealed class IslandHost : IDisposable
     {
         IslandView.Expanded => Large(_site is { } site ? _display.Site(site.Site.Width) : _display.Expanded(new Dip(_cardHeight)), dpi),
         IslandView.Banner => _low ? Small(_display.LowBanner, dpi) : Large(_display.Banner, dpi),
-        _ when _window is { IsQuiet: true, IsStrip: false } => Small(_display.Quiet, dpi),
-        _ => Small(_window is { IsBusy: true, IsStrip: false } ? _display.Active : _display.Compact, dpi),
+        _ when IsBesideClock => Small(Widest with { Width = new Dip(Math.Min(_restWidth, Widest.Width.Value)) }, dpi),
+        _ => Small(_window is { IsBusy: true, IsStrip: false } ? Widest : _display.Compact, dpi),
     };
+
+    /// <summary>The small island at its widest. As high as the blocks beside it on Island's own taskbar.</summary>
+    private PanelSpec Widest => IsBesideClock ? _display.Active with { Height = new Dip(BarWindow.BlockHeight) } : _display.Active;
 
     /// <summary>On the taskbar when the island belongs there and has room.</summary>
     private PixelRect? Small(PanelSpec panel, int dpi) =>
@@ -646,7 +676,7 @@ internal sealed class IslandHost : IDisposable
     /// </summary>
     private PixelRect? Stage(int dpi) => _window.IsStrip ? Bounds(IslandView.Compact, dpi) :
         Small(_display.Compact, dpi) is { } compact
-        && Small(_display.Active, dpi) is { } active
+        && Small(Widest, dpi) is { } active
         && Bounds(IslandView.Banner, dpi) is { } banner
         && Large(_siteWidth > 0 ? _display.Site(new Dip(_siteWidth)) : _display.Largest, dpi) is { } card
             ? Union(Union(Union(compact, active), banner), card) : null;
@@ -659,7 +689,7 @@ internal sealed class IslandHost : IDisposable
 
     private void Clip(PixelRect shape, int dpi)
     {
-        var clip = (shape, dpi, (int)_display.CornerRadius.ToPixels(dpi), _display.Compact.Touches);
+        var clip = (shape, dpi, (int)CornerRadius.ToPixels(dpi), _display.Compact.Touches);
         // Windows was once seen without the shape, for a reason nobody found. Without it the empty part would be in the way.
         if (_clip != clip || !OverlayWindow.IsClipped(Handle))
         {

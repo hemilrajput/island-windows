@@ -260,7 +260,67 @@ internal partial class IslandWindow : Window
         Shape.CornerRadius = new CornerRadius(
             top || left ? 0 : radius, top || right ? 0 : radius, right ? 0 : radius, left ? 0 : radius);
         BannerHerald.Corners = Shape.CornerRadius;
+        Seat.CornerRadius = Shape.CornerRadius;
         Shape.BorderThickness = new Thickness(left ? 0 : 1, top ? 0 : 1, right ? 0 : 1, 1);
+    }
+
+    /// <summary>
+    /// What the small island needs for its content beside another clock, in DIPs. It ends with its content there, so
+    /// nothing stands apart in an empty block.
+    /// </summary>
+    public int MeasureRest()
+    {
+        if (IsQuiet)
+        {
+            return 40; // A bell in the middle.
+        }
+
+        double width = Compact.Margin.Left + Compact.Margin.Right + 2;
+        foreach (UIElement part in Compact.Children)
+        {
+            part.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            width += part.DesiredSize.Width;
+        }
+
+        Compact.InvalidateMeasure(); // The parts were asked outside of their row.
+        return (int)Math.Ceiling(width);
+    }
+
+    /// <summary>Another thing has its turn, which may need another width.</summary>
+    public event Action? TurnChanged;
+
+    /// <summary>Signs with their numbers take the place of the words, each in its own block.</summary>
+    private void ShowChips(IslandSignal signal, IslandStatus status)
+    {
+        bool waits = signal == IslandSignal.Waiting, works = _besideClock && (waits || signal == IslandSignal.Running), news = _besideClock && status.Unread > 0;
+        WorkChip.Visibility = Show(works);
+        NewsChip.Visibility = Show(news);
+        UnreadBadge.Visibility = Show(!news && status.Unread > 0);
+        Seat.Visibility = Show(_besideClock && _view == IslandView.Compact);
+        if (works)
+        {
+            string tone = waits ? "Island.Waiting" : "Island.Active";
+            WorkTint.SetResourceReference(Border.BackgroundProperty, tone);
+            WorkSign.SetResourceReference(ForegroundProperty, tone);
+            WorkSign.Content = Sign.Content;
+            WorkCount.Text = Summary.Text;
+            AutomationProperties.SetName(WorkCount, AutomationProperties.GetName(Summary));
+        }
+
+        if (news)
+        {
+            NewsCount.Text = status.Unread.ToString();
+            AutomationProperties.SetName(NewsCount, $"{status.Unread} unread");
+        }
+
+        bool onlyNews = news && signal == IslandSignal.Idle;
+        if (works || onlyNews)
+        {
+            CompactMark.Visibility = SummaryFit.Visibility = Visibility.Collapsed;
+        }
+
+        NewsChip.Margin = new Thickness(onlyNews ? 0 : 6, 0, 0, 0);
+        Compact.Margin = new Thickness(works || onlyNews ? 5 : 11, 0, news || works ? 5 : _besideClock && signal == IslandSignal.Idle ? 5 : 9, 0);
     }
 
     /// <summary>Island's own taskbar has the time and the network right there, so they are not shown twice.</summary>
@@ -493,7 +553,6 @@ internal partial class IslandWindow : Window
         AutomationProperties.SetName(this, $"Island. {spoken}. {status.Unread} unread.");
         _unread = status.Unread > 0;
         Unread.Text = status.Unread > 0 ? status.Unread.ToString() : string.Empty;
-        UnreadBadge.Visibility = Show(status.Unread > 0);
     }
 
     private IReadOnlyList<IslandSignal> SetTurns(Summing from)
@@ -512,7 +571,7 @@ internal partial class IslandWindow : Window
         return new DueAlert(due, time.Now).Text(privacy);
     }
 
-    private UIElement[] TurnParts => [CompactMark, MiniCover, SongWave, Glance, SummaryFit];
+    private UIElement[] TurnParts => [WorkChip, CompactMark, MiniCover, SongWave, Glance, SummaryFit];
 
     /// <summary>The turn is over, or the small island can be seen again.</summary>
     internal void NextTurn()
@@ -530,6 +589,7 @@ internal partial class IslandWindow : Window
         }
 
         ShowTurn(from);
+        TurnChanged?.Invoke();
         if (Media.AllowsMotion && IslandHost.SystemAllowsMotion())
         {
             // Both end by themselves and leave the plain values behind.
@@ -595,6 +655,7 @@ internal partial class IslandWindow : Window
         AutomationProperties.SetName(Summary, spoken ?? string.Empty);
         AutomationProperties.SetName(ShortSummary, signal == IslandSignal.Countdown ? "Timer" : spoken ?? text);
         System.Windows.Documents.Typography.SetNumeralAlignment(Summary, signal == IslandSignal.Countdown ? FontNumeralAlignment.Tabular : FontNumeralAlignment.Normal);
+        ShowChips(signal, status);
         _counting = signal == IslandSignal.Countdown ? time : null;
         _digits.Restart();
     }
@@ -611,7 +672,7 @@ internal partial class IslandWindow : Window
     private void ShowGlance(IslandFeeds? feeds)
     {
         _glancing = feeds?.Time;
-        Glance.Visibility = Show(feeds is not null);
+        Glance.Visibility = Show(feeds is not null && !(_besideClock && feeds.Media.Current is null)); // Without the time only the waves are left.
         SummaryFit.Visibility = Show(feeds is null && !(_besideClock && _turns.Current == IslandSignal.Idle));
         if (feeds is not null)
         {
@@ -1028,6 +1089,7 @@ internal partial class IslandWindow : Window
         }
 
         Compact.Visibility = Show(!IsStrip && view == IslandView.Compact);
+        Seat.Visibility = Show(_besideClock && !IsStrip && view == IslandView.Compact);
         Banner.Visibility = Show(view == IslandView.Banner);
         Card.Visibility = Show(view == IslandView.Expanded);
         ShowLook();

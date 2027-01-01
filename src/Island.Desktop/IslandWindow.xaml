@@ -58,7 +58,24 @@
                     </DockPanel>
                 </Button>
             </Grid>
+            <!-- On Island's own taskbar the small island is a block like the others there. It covers the border of the shape. -->
+            <Border x:Name="Seat" Margin="-1" BorderThickness="1" Visibility="Collapsed" Background="{DynamicResource Island.Tile}" BorderBrush="{DynamicResource Island.TileEdge}" />
             <DockPanel x:Name="Compact" Margin="11,0,9,0">
+                <!-- Each number sits with its own sign, on a tint of its colour. -->
+                <Grid x:Name="WorkChip" DockPanel.Dock="Left" Height="28" Visibility="Collapsed">
+                    <Border x:Name="WorkTint" CornerRadius="9" Opacity="0.18" />
+                    <StackPanel Orientation="Horizontal" Margin="9,0,10,0">
+                        <ContentControl x:Name="WorkSign" Style="{DynamicResource Island.Glyph}" FontSize="15" />
+                        <TextBlock x:Name="WorkCount" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="7,0,0,1" />
+                    </StackPanel>
+                </Grid>
+                <Grid x:Name="NewsChip" DockPanel.Dock="Right" Height="28" Visibility="Collapsed">
+                    <Border CornerRadius="9" Background="{DynamicResource Island.Fill}" />
+                    <StackPanel Orientation="Horizontal" Margin="9,0,10,0">
+                        <ContentControl Style="{DynamicResource Island.Glyph}" FontSize="14" Content="&#xEA8F;" Foreground="{DynamicResource Island.Secondary}" />
+                        <TextBlock x:Name="NewsCount" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,1" />
+                    </StackPanel>
+                </Grid>
                 <!-- Shape as well as colour: a triangle waits, a bell is due, a full dot runs, a ring is idle. -->
                 <Border x:Name="MiniCover" DockPanel.Dock="Left" Visibility="Collapsed" CornerRadius="5" Width="22" Height="22"
                         Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality" />
