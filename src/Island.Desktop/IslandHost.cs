@@ -315,6 +315,9 @@ internal sealed class IslandHost : IDisposable
     /// <summary>Does nothing while the card is closed.</summary>
     public void OpenPage(CardPage page) => OnPage(page);
 
+    /// <summary>The feature behind the page is on, and this display may show it.</summary>
+    public bool Offers(CardPage page) => CardPages.Keep(page, _feeds.Offers(Reason)) == page;
+
     private void OnPage(CardPage page)
     {
         if (_view == IslandView.Expanded && (page != _page || _site is not null))
@@ -738,10 +741,10 @@ internal sealed class IslandHost : IDisposable
 
     /// <summary>
     /// The card opens above the taskbar, so the pointer that opened it still rests where the small island was. That
-    /// place, and the way from there to the card, keep it open.
+    /// place, and the way from there to the card, keep it open. So does the block with the time, which can open it too.
     /// </summary>
     private bool IsOnTaskbar => _room is not null && Small(_display.Active, _surface.Dpi) is { } small
-        && PointerIsIn(small with { Top = _surface.Work.Bottom - (int)new Dip(8).ToPixels(_surface.Dpi), Bottom = _surface.Bounds.Bottom });
+        && PointerIsIn(small with { Right = IsBesideClock ? _surface.Bounds.Right : small.Right, Top = _surface.Work.Bottom - (int)new Dip(8).ToPixels(_surface.Dpi), Bottom = _surface.Bounds.Bottom });
 
     /// <summary>Held files open the small island on the shelf after the usual delay, and leaving closes it as usual.</summary>
     private void OnFilesOver(bool over)

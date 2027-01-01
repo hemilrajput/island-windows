@@ -39,15 +39,26 @@
             </DockPanel>
         </Border>
         <UniformGrid x:Name="Tiles" DockPanel.Dock="Top" Margin="-4">
-            <local:GlyphButton x:Name="WifiButton" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE701;" Label="Wi-Fi" Margin="4" Click="OnWifi" />
-            <local:GlyphButton x:Name="BluetoothButton" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE702;" Label="Bluetooth" Margin="4" Click="OnBluetooth" />
+            <Grid x:Name="WifiCell">
+                <local:GlyphButton x:Name="WifiButton" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE701;" Label="Wi-Fi" Margin="4" Click="OnWifi" />
+                <Button x:Name="WifiList" Style="{DynamicResource Island.IconButton}" Width="26" Height="36" MinHeight="0" FontSize="11" HorizontalAlignment="Right" Margin="0,0,7,0"
+                        Content="&#xE76C;" ToolTip="Choose a network" AutomationProperties.Name="Choose a network" Click="OnNetworks" />
+            </Grid>
+            <Grid x:Name="BluetoothCell">
+                <local:GlyphButton x:Name="BluetoothButton" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE702;" Label="Bluetooth" Margin="4" Click="OnBluetooth" />
+                <Button x:Name="BluetoothList" Style="{DynamicResource Island.IconButton}" Width="26" Height="36" MinHeight="0" FontSize="11" HorizontalAlignment="Right" Margin="0,0,7,0"
+                        Content="&#xE76C;" ToolTip="Bluetooth devices" AutomationProperties.Name="Bluetooth devices" Click="OnDevices" />
+            </Grid>
             <local:GlyphButton x:Name="PlanButton" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE945;" Label="Power" Margin="4" Click="OnPlan" />
             <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xE7F5;" Label="Sound output" State="Open settings" Content="Sound output…" Margin="4" Click="OnSoundPage" />
             <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xE708;" Label="Night light" State="Open settings" Content="Night light…" Margin="4" Click="OnNightLightPage" />
             <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xF138;" Label="Focus" State="Open settings" Content="Focus…" Margin="4" Click="OnFocusPage" />
+            <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xE709;" Label="Flight mode" State="Open settings" Content="Flight mode…" Margin="4" Click="OnFlightPage" />
+            <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xE776;" Label="Accessibility" State="Open settings" Content="Accessibility…" Margin="4" Click="OnAccessibilityPage" />
             <local:GlyphButton x:Name="ScreenshotTile" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE7A8;" Label="Screenshot" State="Choose an area" Content="Take a screenshot" Margin="4" Visibility="Collapsed" Click="OnScreenshot" />
             <local:GlyphButton x:Name="RecordTile" Style="{DynamicResource Island.ControlTile}" Glyph="&#xE714;" Margin="4" Visibility="Collapsed" Click="OnRecord" />
             <local:GlyphButton x:Name="ColorTile" Style="{DynamicResource Island.ControlTile}" Glyph="&#xEF3C;" Label="Colour" State="Pick and copy" Content="Pick a colour" Margin="4" Visibility="Collapsed" Click="OnColor" />
+            <local:GlyphButton Style="{DynamicResource Island.ControlTile}" Glyph="&#xE712;" Label="More" State="Windows panel" Content="More, in the panel of Windows" Margin="4" Click="OnPanel" />
         </UniformGrid>
     </DockPanel>
 </UserControl>

@@ -71,6 +71,17 @@ public class OwnTaskbarTests
     });
 
     [Fact]
+    public void Block_with_the_network_asks_for_the_controls_of_its_display() => CardPageTests.Run(() =>
+    {
+        using var desk = new Bars();
+        desk.Apply(s => s with { OwnTaskbar = true });
+        SurfaceId? asked = null;
+        desk.Own.ControlsRequested += id => asked = id;
+        Click(desk.Own.Bars.Single().State);
+        Assert.Equal(desk.Screen.Id, asked);
+    });
+
+    [Fact]
     public void Click_starts_shows_or_puts_away() => CardPageTests.Run(() =>
     {
         using var desk = new Bars();

@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 namespace Island.Windows.Windowing;
 
 /// <summary>
-/// Makes a taskbar of Windows see-through, and back. While Start or a panel is open Windows lifts its taskbar into a
-/// layer no app can reach, so a bar that lies over it would be covered. A mark on the window says what to undo, and
+/// Makes a taskbar of Windows see-through, and back. While Start or a panel is open Windows puts its taskbar
+/// in front, and a bar that lies over it was seen to be covered. A mark on the window says what to undo, and
 /// any process can read it, so <see cref="Guard"/> can do it after a crash.
 /// </summary>
 public static partial class TaskbarVeil

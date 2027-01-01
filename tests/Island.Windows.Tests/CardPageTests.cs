@@ -400,8 +400,8 @@ public class CardPageTests
             Fits(desk.Counts);
         }
 
-        GlyphButton[] tiles = [.. desk.Open.Controls.Tiles.Children.Cast<GlyphButton>().Where(t => t.IsVisible)];
-        Assert.Equal(6, tiles.Length);
+        GlyphButton[] tiles = [.. desk.Open.Controls.Tiles.Children.Cast<UIElement>().Select(c => c as GlyphButton ?? (GlyphButton)((Grid)c).Children[0]).Where(t => t.IsVisible)];
+        Assert.Equal(9, tiles.Length);
         Assert.Single(tiles.Select(t => t.ActualHeight).Distinct());
         foreach (TextBlock name in tiles.Select(t => Find(t).OfType<TextBlock>().Single(b => b.Text == t.Label)))
         {

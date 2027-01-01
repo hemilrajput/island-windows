@@ -114,6 +114,24 @@ public class TaskbarTests
     });
 
     [Fact]
+    public void Block_with_the_network_opens_and_closes_the_controls() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+        PutTaskbar(desk, free: 600);
+        SurfaceId here = desk.Details.SurfaceId;
+        Assert.False(desk.Windows.TogglePage(here, CardPage.Controls)); // Turned off, so the panel of Windows opens instead.
+        desk.Windows.CollapseAll();
+        desk.Controls.Apply(true);
+        Assert.True(desk.Windows.TogglePage(here, CardPage.Controls));
+        Assert.Equal((true, CardPage.Controls), (desk.Details.IsExpanded, desk.Details.Page));
+        desk.Details.OpenPage(CardPage.Main);
+        Assert.True(desk.Windows.TogglePage(here, CardPage.Controls)); // Another page was open, so it changes and stays.
+        Assert.Equal((true, CardPage.Controls), (desk.Details.IsExpanded, desk.Details.Page));
+        Assert.True(desk.Windows.TogglePage(here, CardPage.Controls));
+        Assert.False(desk.Details.IsExpanded);
+    });
+
+    [Fact]
     public void Symbols_stay_where_they_are_while_pages_differ_in_height() => Run(() =>
     {
         using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);

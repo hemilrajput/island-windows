@@ -101,6 +101,11 @@ internal sealed class OwnTaskbars : IDisposable
 
     public event Action? SettingsRequested;
 
+    /// <summary>The block with the network and the battery was clicked on this display.</summary>
+    public event Action<SurfaceId>? ControlsRequested;
+
+    public event Action? PanelOpening;
+
     /// <summary>A bar came, went or changed its parts, so the free places are others.</summary>
     public event Action? Changed;
 
@@ -186,7 +191,7 @@ internal sealed class OwnTaskbars : IDisposable
         Cover();
     }
 
-    /// <summary>Windows lifts its taskbar above everything while Start or a panel is open, so it must not be seen then.</summary>
+    /// <summary>Windows puts its taskbar in front while Start or a panel is open, so it must not be seen then.</summary>
     private void Cover() => _sources.Cover([.. _bars.Values.Where(b => b.IsVisible).Select(b => OverlayWindow.GetBounds(b.Handle)).OfType<PixelRect>()]);
 
     public void Dispose()
@@ -282,6 +287,12 @@ internal sealed class OwnTaskbars : IDisposable
         };
         bar.AppMenuRequested += (b, button) => Open(b, button, button.App, menu: true);
         bar.MenuRequested += OpenMenu;
+        bar.PanelOpening += () => PanelOpening?.Invoke();
+        bar.ControlsRequested += b =>
+        {
+            _flyout?.Leave();
+            ControlsRequested?.Invoke(_bars.First(p => p.Value == b).Key);
+        };
         bar.HiddenIconsRequested += () => _ = TaskbarReader.OpenHiddenIconsAsync();
         return bar;
     }

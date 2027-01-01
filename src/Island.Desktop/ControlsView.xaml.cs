@@ -53,6 +53,10 @@ internal partial class ControlsView : UserControl
 
         ShowRadio(WifiButton, "Wi-Fi", hub.Radios.Wifi);
         ShowRadio(BluetoothButton, "Bluetooth", hub.Radios.Bluetooth);
+        WifiCell.Visibility = WifiButton.Visibility;
+        BluetoothCell.Visibility = BluetoothButton.Visibility;
+        WifiList.SetResourceReference(ForegroundProperty, WifiButton.IsOn ? "Island.OnActive" : "Island.Secondary");
+        BluetoothList.SetResourceReference(ForegroundProperty, BluetoothButton.IsOn ? "Island.OnActive" : "Island.Secondary");
         ModeRow.Visibility = Show(hub.Mode is not null);
         if (hub.Mode is { } mode)
         {
@@ -79,7 +83,7 @@ internal partial class ControlsView : UserControl
         bool wide = constraint.Width >= 420;
         bool widest = constraint.Width >= 520;
         int tiles = Seen(Tiles);
-        Tiles.Columns = widest && tiles is 4 or 7 or 8 ? 4 : wide && tiles != 4 ? 3 : 2; // As few rows as possible, and full ones.
+        Tiles.Columns = widest && tiles is 4 or 7 or 8 or > 9 ? 4 : wide && tiles != 4 ? 3 : 2; // As few rows as possible, and full ones.
         Levels.Columns = widest ? Math.Max(1, Seen(Levels)) : 1;
         DockPanel.SetDock(ModeWords, widest ? Dock.Left : Dock.Top);
         DockPanel.SetDock(ModeName, widest ? Dock.Top : Dock.Left);
@@ -103,7 +107,7 @@ internal partial class ControlsView : UserControl
                 (choice.FontSize, choice.Padding, choice.Margin) = wide ? (12, new Thickness(4, 0, 4, 0), new Thickness(3, 0, 3, 0)) : (11, new Thickness(0), new Thickness(2, 0, 2, 0));
             }
 
-            foreach (Control tile in Tiles.Children)
+            foreach (Control tile in Tiles.Children.Cast<UIElement>().Select(c => c is Grid cell ? cell.Children[0] : c))
             {
                 if (wide)
                 {
@@ -191,6 +195,16 @@ internal partial class ControlsView : UserControl
     private void OnNightLightPage(object sender, RoutedEventArgs e) => _hub?.OpenPage(WindowsPage.NightLight);
 
     private void OnFocusPage(object sender, RoutedEventArgs e) => _hub?.OpenPage(WindowsPage.Focus);
+
+    private void OnNetworks(object sender, RoutedEventArgs e) => _hub?.OpenPage(WindowsPage.Networks);
+
+    private void OnDevices(object sender, RoutedEventArgs e) => _hub?.OpenPage(WindowsPage.Bluetooth);
+
+    private void OnFlightPage(object sender, RoutedEventArgs e) => _hub?.OpenPage(WindowsPage.FlightMode);
+
+    private void OnAccessibilityPage(object sender, RoutedEventArgs e) => _hub?.OpenPage(WindowsPage.Accessibility);
+
+    private void OnPanel(object sender, RoutedEventArgs e) => _hub?.OpenPage(WindowsPage.Panel);
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 }

@@ -35,7 +35,7 @@ public sealed record PowerModeState(PowerMode? Mode, bool OnBattery, bool IsSavi
 }
 
 /// <summary>Windows pages for settings no app has a supported way to change.</summary>
-public enum WindowsPage { Sound, NightLight, Focus }
+public enum WindowsPage { Sound, NightLight, Focus, Networks, Bluetooth, FlightMode, Accessibility, Panel }
 
 /// <summary>Monitors use their own range, which rarely matches 0 to 100.</summary>
 public static class Levels

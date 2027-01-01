@@ -314,6 +314,29 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         return true;
     }
 
+    /// <summary>Opens the card of this display on a page, or closes it when it shows that page already. False where that page can't be shown.</summary>
+    public bool TogglePage(SurfaceId surface, CardPage page)
+    {
+        if (!_hosts.TryGetValue(surface, out IslandHost? host) || !IsShown(host) || !host.Offers(page))
+        {
+            return false;
+        }
+
+        if (_expanded == host && host.Page == page)
+        {
+            Collapse(host);
+            return true;
+        }
+
+        if (_expanded != host && !Expand(host))
+        {
+            return false;
+        }
+
+        Guard(host, () => host.OpenPage(page));
+        return host.Page == page;
+    }
+
     /// <summary>Turns the card of this display into a website, and opens it when needed. False where there is no card.</summary>
     public bool OpenSite(SurfaceId surface, PlayerWindow window, PlayerSite site)
     {

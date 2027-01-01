@@ -247,6 +247,15 @@ public partial class App : Application
             _windows!.SetTaskbar(_bars.Layout(_taskbar));
         };
         _bars.SettingsRequested += ShowSettings;
+        _bars.PanelOpening += _windows.CollapseAll;
+        _bars.ControlsRequested += surface =>
+        {
+            if (!_windows.TogglePage(surface, CardPage.Controls))
+            {
+                _windows.CollapseAll();
+                ShellKeys.OpenQuickSettings(); // The page is turned off, or there is no card here.
+            }
+        };
         _observer.Activated += () =>
         {
             KeepAboveTaskbar();
@@ -597,10 +606,20 @@ public partial class App : Application
     private void OpenWindowsPage(WindowsPage page)
     {
         _windows!.CollapseAll();
+        if (page == WindowsPage.Panel)
+        {
+            ShellKeys.OpenQuickSettings();
+            return;
+        }
+
         string address = page switch
         {
             WindowsPage.Sound => "ms-settings:sound",
             WindowsPage.NightLight => "ms-settings:nightlight",
+            WindowsPage.Networks => "ms-availablenetworks:",
+            WindowsPage.Bluetooth => "ms-settings:bluetooth",
+            WindowsPage.FlightMode => "ms-settings:network-airplanemode",
+            WindowsPage.Accessibility => "ms-settings:easeofaccess",
             _ => "ms-settings:quiethours",
         };
         try

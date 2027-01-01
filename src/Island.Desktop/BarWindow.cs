@@ -50,8 +50,8 @@ internal sealed class BarWindow : Window
         SetResourceReference(ForegroundProperty, "Island.Text");
 
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(BarButton.Of("\uF0E2", "Start", ShellKeys.OpenStart, StartWidth));
-        row.Children.Add(BarButton.Of("\uE721", "Search", ShellKeys.OpenSearch, StartWidth));
+        row.Children.Add(BarButton.Of("\uF0E2", "Start", () => OpenPanel(ShellKeys.OpenStart), StartWidth));
+        row.Children.Add(BarButton.Of("\uE721", "Search", () => OpenPanel(ShellKeys.OpenSearch), StartWidth));
         var line = new Border { Width = 1, Margin = new Thickness(5, 9, 5, 9) };
         line.SetResourceReference(Border.BackgroundProperty, "Island.TileEdge");
         row.Children.Add(line);
@@ -68,14 +68,14 @@ internal sealed class BarWindow : Window
             ToolTip = "Quick settings",
         };
         AutomationProperties.SetName(state, "Quick settings");
-        state.Click += (_, _) => ShellKeys.OpenQuickSettings();
+        state.Click += (_, _) => ControlsRequested?.Invoke(this);
         State = state;
         _time = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right };
         _date = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right };
         _date.SetResourceReference(ForegroundProperty, "Island.Secondary");
         Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
         Clock = new BarButton { Content = new StackPanel { Margin = new Thickness(10, 0, 10, 1), Children = { _time, _date } } };
-        Clock.Click += (_, _) => ShellKeys.OpenNotifications();
+        Clock.Click += (_, _) => OpenPanel(ShellKeys.OpenNotifications);
         var end = new StackPanel { Orientation = Orientation.Horizontal, Children = { _hidden, state, Clock } };
         _tools = Capsule(end);
 
@@ -134,6 +134,11 @@ internal sealed class BarWindow : Window
     public event Action<BarWindow>? MenuRequested;
 
     public event Action? HiddenIconsRequested;
+
+    public event Action<BarWindow>? ControlsRequested;
+
+    /// <summary>A panel of Windows is about to open, where a card may be now.</summary>
+    public event Action? PanelOpening;
 
     /// <summary>Buttons are kept where the app stays, so nothing flickers under the pointer.</summary>
     public void Show(IReadOnlyList<BarApp> apps, Func<BarApp, AppFace> face)
@@ -220,6 +225,12 @@ internal sealed class BarWindow : Window
             AppMenuRequested?.Invoke(this, button);
         };
         return button;
+    }
+
+    private void OpenPanel(Action open)
+    {
+        PanelOpening?.Invoke();
+        open();
     }
 
     private void ShowTime()
