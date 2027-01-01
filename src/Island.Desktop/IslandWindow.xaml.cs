@@ -42,7 +42,7 @@ internal partial class IslandWindow : Window
     private CardPage _page = CardPage.Main;
     private bool _showsSite; // In place of the page.
     private Motion? _motion;
-    private bool _attached;
+    private bool _attached, _upward, _low;
     private readonly Ticker _digits, _minute, _turn;
     private readonly IslandTurns _turns = new();
     private readonly TranslateTransform _rise = new();
@@ -226,10 +226,20 @@ internal partial class IslandWindow : Window
     protected override AutomationPeer OnCreateAutomationPeer() => new IslandPeer(this);
 
     /// <summary>Square and without a border where it grows out of the edge of the screen.</summary>
-    public void SetOutline(double radius, ScreenEdge touches)
+    /// <param name="upward">The card opens upward from the taskbar, so its symbols are at the bottom, where they stay while pages differ in height.</param>
+    public void SetOutline(double radius, ScreenEdge touches, bool upward = false)
     {
         bool top = touches == ScreenEdge.Top, left = touches == ScreenEdge.Left, right = touches == ScreenEdge.Right;
-        bool attached = top || left || right;
+        bool attached = top || left || right || upward;
+        if (_upward != upward)
+        {
+            _upward = upward;
+            DockPanel.SetDock(Header, upward ? Dock.Bottom : Dock.Top);
+            Header.Margin = upward ? new Thickness(0, 12, 0, 0) : new Thickness(0, 0, 0, 12);
+            Body.VerticalAlignment = upward ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+            ShowLook();
+        }
+
         if (_attached != attached)
         {
             _attached = attached;
@@ -248,6 +258,36 @@ internal partial class IslandWindow : Window
         BannerHerald.Corners = Shape.CornerRadius;
         Shape.BorderThickness = new Thickness(left ? 0 : 1, top ? 0 : 1, right ? 0 : 1, 1);
     }
+
+    /// <summary>The banner lies on the taskbar, so its parts are smaller.</summary>
+    public void SetLow(bool low)
+    {
+        if (_low == low)
+        {
+            return;
+        }
+
+        _low = low;
+        BannerHerald.Scale = low ? LowScale : 1;
+        BannerLogo.LayoutTransform = BannerSymbol.LayoutTransform = low ? new ScaleTransform(LowScale, LowScale) : Transform.Identity;
+        BannerLogo.Margin = low ? new Thickness(1, 0, 16, 0) : new Thickness(4, 0, 20, 0);
+        BannerText.FontSize = low ? 13 : 14;
+        BannerNote.FontSize = low ? 11.5 : 12;
+        BannerNote.Margin = low ? new Thickness(0) : new Thickness(0, 1, 0, 1);
+        if (low)
+        {
+            BannerOpen.Width = BannerOpen.Height = 28;
+            BannerOpen.MinHeight = 0;
+        }
+        else
+        {
+            BannerOpen.ClearValue(WidthProperty);
+            BannerOpen.ClearValue(HeightProperty);
+            BannerOpen.ClearValue(MinHeightProperty);
+        }
+    }
+
+    private const double LowScale = 0.68;
 
     /// <summary>Someone chose another page. The owner decides, because the card's size changes too.</summary>
     public event Action<CardPage>? PageRequested;
@@ -676,7 +716,8 @@ internal partial class IslandWindow : Window
         bool narrow = width < 360;
         Media.SetWide(width >= 480);
         Home.SetNarrow(narrow);
-        Card.Margin = narrow ? new Thickness(11, 11, 11, 15) : new Thickness(15, 11, 15, 15);
+        double side = narrow ? 11 : 15;
+        Card.Margin = _upward ? new Thickness(side, 15, side, 11) : new Thickness(side, 11, side, 15);
         FitTabs(room.Width - Card.Margin.Left - Card.Margin.Right, narrow ? 28 : 34);
         Shelf.SetRows(narrow ? 4 : 5);
         Body.Width = room.Width;
@@ -786,7 +827,7 @@ internal partial class IslandWindow : Window
             frost = !_black && cover is null ? _backdrop?.Invoke(tone) : null;
         }
 
-        object? look = cover is not null ? cover : black ? (_view == IslandView.Compact ? BlackAtRest : BlackOpen) : frost;
+        object? look = cover is not null ? cover : black ? (_view == IslandView.Compact && !_upward ? BlackAtRest : BlackOpen) : frost;
         if (_look == look)
         {
             return;
@@ -1097,7 +1138,7 @@ internal partial class IslandWindow : Window
         BannerSymbol.Glyph = glyph;
         bool herald = alert is AppAlert && !inline && wording != TaskWording.Neutral;
         BannerSymbol.Tone = herald ? Tone.Active : tone; // Like the ring around it.
-        BannerSymbol.Margin = herald ? new Thickness(4, 0, 20, 0) : new Thickness(0, 0, 12, 0);
+        BannerSymbol.Margin = herald ? (_low ? new Thickness(1, 0, 16, 0) : new Thickness(4, 0, 20, 0)) : new Thickness(0, 0, 12, 0);
         if (herald)
         {
             BannerHerald.Show(

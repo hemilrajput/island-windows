@@ -30,6 +30,9 @@ internal sealed class Herald : FrameworkElement
     /// <summary>Those of the shape it lies in.</summary>
     public CornerRadius Corners { get; set; }
 
+    /// <summary>Of the ring and the bubble, for a low banner.</summary>
+    public double Scale { get; set; } = 1;
+
     internal IReadOnlyList<Color> Colours => _colours;
 
     internal bool IsMoving => HasAnimatedProperties;
@@ -81,19 +84,21 @@ internal sealed class Herald : FrameworkElement
             if (share is > 0 and < 1)
             {
                 double gone = 1 - Math.Pow(1 - share, 2.2); // Fast at first.
-                double radius = Ring + (gone * (Reach - Ring));
+                double radius = (Ring * Scale) + (gone * (Reach - (Ring * Scale)));
                 drawing.DrawEllipse(null, new Pen(new SolidColorBrush(Fade(_colours[i % _colours.Count], 0.75 * Math.Pow(1 - share, 1.6))), 1.8), middle, radius, radius);
             }
         }
 
         drawing.Pop();
         double left = moves ? Math.Clamp(1 - (age / _length), 0, 1) : 1, part = 360.0 / _colours.Count;
+        drawing.PushTransform(new ScaleTransform(Scale, Scale, middle.X, middle.Y));
         for (int i = 0; i < _colours.Count; i++)
         {
             Arc(i * part, Math.Min((i + 1) * part, 360 * left), _colours[i]);
         }
 
         Bubble();
+        drawing.Pop();
 
         void Arc(double from, double to, Color colour)
         {

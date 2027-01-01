@@ -283,8 +283,10 @@ internal partial class SettingsWindow : Window
         Gap.Value = display.Compact.TopGap.Value;
         Offset.Value = display.Compact.OffsetX.Value;
         IslandWidth.Value = display.Compact.Width.Value;
-        Gap.IsEnabled = !display.Compact.Attached;
-        GapNote.Text = display.Compact.Attached ? "No gap while the island is attached to the edge." : string.Empty;
+        Anchor.IsEnabled = !display.Compact.InTaskbar;
+        Gap.IsEnabled = !display.Compact.Attached && !display.Compact.InTaskbar;
+        GapNote.Text = display.Compact.InTaskbar ? "The taskbar decides the position. You can still move the island left or right."
+            : display.Compact.Attached ? "No gap while the island is attached to the edge." : string.Empty;
         string gapName = display.Compact.OnSide ? "Gap from the side" : "Gap from the top";
         string offsetName = display.Compact.OnSide ? "Move up or down" : "Move left or right";
         GapLabel.Content = $"{gapName}: {display.Compact.TopGap.Value}";

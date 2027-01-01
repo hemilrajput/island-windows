@@ -57,6 +57,13 @@ public sealed class PlacementPolicy : IPlacementPolicy
             return OnSide();
         }
 
+        if (panel.InTaskbar)
+        {
+            // Above the taskbar. TaskbarPolicy lines it up with the small island, which lies on the taskbar itself.
+            long start = Math.Clamp(minX + panel.OffsetX.ToPixels(dpi), minX, maxX), top = work.Bottom - edge - height;
+            return new PixelRect((int)start, (int)top, (int)(start + width), (int)(top + height));
+        }
+
         long anchorX = panel.Anchor switch
         {
             PanelAnchor.Left => minX,

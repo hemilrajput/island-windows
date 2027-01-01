@@ -1,5 +1,6 @@
 using Island.Core.Capture;
 using Island.Core.Displays;
+using Island.Core.Geometry;
 using Island.Core.Alerts;
 using Island.Core.Media;
 using Island.Core.Settings;
@@ -21,6 +22,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     private bool _locked;
     private bool _reliable;
     private bool _excluded;
+    private TaskbarLayout _taskbar = TaskbarLayout.Unknown;
     private DesktopWidgets? _widgets;
     private GameStrips? _strips;
 
@@ -112,6 +114,27 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         RefreshVisibility();
         Widgets.Apply(enabled, settings);
         Strips.Apply(enabled, settings);
+    }
+
+    /// <summary>Where the buttons on the taskbars are now.</summary>
+    public void SetTaskbar(TaskbarLayout layout)
+    {
+        _taskbar = layout;
+        foreach (IslandHost host in _hosts.Values.ToArray())
+        {
+            Guard(host, () => host.SetTaskbar(layout));
+        }
+    }
+
+    /// <summary>Using the taskbar brings it to the front, and islands on it belong above it.</summary>
+    public void KeepAboveTaskbar()
+    {
+        IReadOnlyList<nint>? bars = null;
+        foreach (IslandHost host in _hosts.Values.Where(h => h is { IsInTaskbar: true, IsShown: true }).ToArray())
+        {
+            bars ??= OverlayWindow.FindTaskbars();
+            Guard(host, () => OverlayWindow.KeepAbove(host.Handle, bars));
+        }
     }
 
     /// <summary>Surfaces currently covered by another application's fullscreen window.</summary>
@@ -379,6 +402,7 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
         try
         {
             host = new IslandHost(surface, DisplayPolicy.Resolve(surface, _settings), _settings, feeds);
+            host.SetTaskbar(_taskbar);
             host.SetRedacted(_redacted);
             host.ExpandRequested += RequestExpand;
             host.BoardRequested += h =>

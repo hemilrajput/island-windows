@@ -30,7 +30,10 @@ public sealed record PanelSpec(Dip Width, Dip Height, PanelAnchor Anchor, Dip Of
     /// <summary>Touches its edge of the screen, so the gap does not apply.</summary>
     public bool Attached { get; init; }
 
-    public bool OnSide => Anchor is PanelAnchor.LeftSide or PanelAnchor.RightSide;
+    /// <summary>The small island lies on the taskbar and the card opens above it. The anchor and the gap do not apply.</summary>
+    public bool InTaskbar { get; init; }
+
+    public bool OnSide => !InTaskbar && Anchor is PanelAnchor.LeftSide or PanelAnchor.RightSide;
 
     /// <summary>The edge the drawn shape grows out of.</summary>
     public ScreenEdge Touches => !Attached ? ScreenEdge.None : Anchor switch

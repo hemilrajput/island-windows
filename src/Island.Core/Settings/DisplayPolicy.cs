@@ -52,6 +52,9 @@ public sealed record EffectiveDisplay(bool Enabled, PanelSpec Compact, PrivacyRe
 
     public PanelSpec Banner => Compact with { Width = new Dip(360), Height = new Dip(64), RestHeight = Compact.Height };
 
+    /// <summary>Low enough for the taskbar.</summary>
+    public PanelSpec LowBanner => Banner with { Height = new Dip(40) };
+
     /// <summary>How round the drawn shape is.</summary>
     public Dip CornerRadius { get; init; } = new(IslandSettings.RoundestCorner);
 }
@@ -110,6 +113,7 @@ public static class DisplayPolicy
             new Dip(startAtRight ? -160 : o.OffsetXDip ?? d.OffsetXDip), new Dip(o.TopGapDip ?? d.TopGapDip))
         {
             Attached = settings.Shape == IslandShape.Attached,
+            InTaskbar = settings.Shape == IslandShape.Taskbar,
         };
         return new EffectiveDisplay(
             enabled, compact,

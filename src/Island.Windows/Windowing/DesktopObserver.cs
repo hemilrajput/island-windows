@@ -50,6 +50,9 @@ public sealed unsafe partial class DesktopObserver : IDisposable
     /// <summary>Raised often while windows move. Subscribers must throttle.</summary>
     public event Action? Changed;
 
+    /// <summary>Another window became the active one, the taskbar included. Not throttled, so keep the answer short.</summary>
+    public event Action? Activated;
+
     /// <summary>False when detection is partial, for example under a restrictive policy.</summary>
     public bool IsComplete => _hooks.Count == Events.Length;
 
@@ -100,7 +103,7 @@ public sealed unsafe partial class DesktopObserver : IDisposable
 
     public void Dispose()
     {
-        Changed = null;
+        Changed = Activated = null;
         foreach (nint hook in _hooks)
         {
             _ = UnhookWinEvent(hook);
@@ -121,6 +124,7 @@ public sealed unsafe partial class DesktopObserver : IDisposable
         if (type == EventForeground)
         {
             RememberForeground(hwnd);
+            Activated?.Invoke();
         }
         else if (type != 0x8001 && GetAncestor(hwnd, 2) != hwnd)
         {

@@ -83,6 +83,7 @@ Start with two real displays. A useful test machine is an Intel Iris Xe laptop a
 | H14 | Use only the keyboard, Narrator, high contrast, 200% text and reduced motion. | Controls are reachable and named. No text-only colour cues, clipped actions or duplicate announcements. |
 | H15 | Relaunch twice and restart Explorer in a test session. | One desktop process and one working tray icon. Exit removes all registered resources. |
 | H16 | Attach a third monitor with a different DPI or test through virtual displays. | Window count follows logical surfaces. Log whether evidence is physical or virtual. |
+| H17 | Choose **In the taskbar**. Open and close apps, click the taskbar and Start, hover the island, and receive a notification. | The island covers no button, stays visible above the taskbar and never takes focus. The card opens above and stays while the pointer rests on the island's place. |
 
 ## 4. Resilience, settings and provider tests
 

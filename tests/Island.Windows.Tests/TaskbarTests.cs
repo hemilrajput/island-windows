@@ -1,0 +1,143 @@
+using System.Windows;
+using System.Windows.Controls;
+using Island.Core.Alerts;
+using Island.Core.Displays;
+using Island.Core.Geometry;
+using Island.Core.Settings;
+using Island.Desktop;
+using Island.Windows.Windowing;
+using static Island.Windows.Tests.CardPageTests;
+
+namespace Island.Windows.Tests;
+
+/// <summary>The island on the taskbar. The taskbar is made up, and only the windows are real.</summary>
+[Collection("Windows")]
+public class TaskbarTests
+{
+    private static readonly AppAlert Message = new(AppNotice.Create("Mail", "id", ["Anna", "Hello"]), false, DateTimeOffset.UtcNow);
+
+    [Fact]
+    public void Island_and_banner_lie_on_the_taskbar_and_the_card_opens_above_it() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+        (PixelRect work, PixelRect bar) = PutTaskbar(desk, free: 600);
+        Assert.True(bar.Contains(Shown(desk)));
+        int left = Shown(desk).Left;
+
+        desk.Details.ShowAlert(Message, false, () => { });
+        Settle(desk);
+        PixelRect banner = Shown(desk);
+        Assert.True(bar.Contains(banner));
+        Assert.Equal(left, banner.Left);
+        Assert.True(desk.Open.BannerNote.ActualHeight > 0);
+        Rect text = desk.Open.BannerNote.TransformToAncestor(desk.Open.Shape).TransformBounds(new Rect(desk.Open.BannerNote.RenderSize));
+        Assert.True(text.Bottom <= desk.Open.Shape.ActualHeight);
+        desk.Details.HideAlert();
+
+        Assert.True(desk.Details.TrySetExpanded(true));
+        Settle(desk);
+        PixelRect card = Shown(desk);
+        Assert.True(work.Contains(card));
+        Assert.Equal(left, card.Left);
+        Assert.Equal(Dock.Bottom, DockPanel.GetDock(desk.Open.Header));
+        Assert.True(desk.Details.TrySetExpanded(false));
+        Assert.True(bar.Contains(Shown(desk)));
+    });
+
+    [Fact]
+    public void Symbols_stay_where_they_are_while_pages_differ_in_height() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+        PutTaskbar(desk, free: 600);
+        desk.Time.Apply(true);
+        Assert.True(desk.Details.TrySetExpanded(true));
+        Settle(desk);
+        PixelRect first = Shown(desk);
+        double before = desk.Open.SettingsButton.PointToScreen(default).Y;
+        desk.Details.OpenPage(CardPage.Time);
+        Settle(desk);
+        Assert.Equal(CardPage.Time, desk.Details.Page);
+        Assert.NotEqual(first.Height, Shown(desk).Height);
+        Assert.Equal(before, desk.Open.SettingsButton.PointToScreen(default).Y, 1.0);
+    });
+
+    [Fact]
+    public void Open_card_stays_in_place_when_the_taskbar_fills_up_and_the_island_moves_off_it_afterwards() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+        (PixelRect work, PixelRect bar) = PutTaskbar(desk, free: 600);
+        Assert.True(desk.Details.TrySetExpanded(true));
+        PixelRect card = Shown(desk);
+        desk.Windows.SetTaskbar(new TaskbarLayout([bar], [bar]));
+        Assert.Equal(card, Shown(desk));
+        desk.Details.TrySetExpanded(false);
+        Assert.True(work.Contains(Shown(desk)));
+    });
+
+    [Fact]
+    public void Narrow_part_gets_the_island_but_shows_the_banner_above() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+        (PixelRect work, PixelRect bar) = PutTaskbar(desk, free: 240);
+        Assert.True(bar.Contains(Shown(desk)));
+        desk.Details.ShowAlert(Message, false, () => { });
+        Assert.True(work.Contains(Shown(desk)));
+    });
+
+    [Fact]
+    public void Pointer_that_rests_on_the_taskbar_keeps_the_card_open() => Run(() =>
+    {
+        using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+        PutTaskbar(desk, free: 600);
+        bool over = true;
+        IslandHost.PointerIsIn = _ => over;
+        bool closed = false;
+        desk.Details.CollapseRequested += _ => closed = true;
+        Assert.True(desk.Details.TrySetExpanded(true));
+        WritingTests.Wait(900);
+        Assert.False(closed);
+        over = false;
+        WritingTests.Wait(900);
+        Assert.True(closed);
+    });
+
+    [Fact]
+    public void Window_returns_above_another_one_that_came_to_the_front() => Run(() =>
+    {
+        Window Make() => new() { ShowActivated = false, ShowInTaskbar = false, Topmost = true, WindowStyle = WindowStyle.None, Width = 40, Height = 20, Left = 0, Top = 0 };
+        Window island = Make(), other = Make();
+        island.Show();
+        other.Show();
+        nint a = new System.Windows.Interop.WindowInteropHelper(island).Handle, b = new System.Windows.Interop.WindowInteropHelper(other).Handle;
+        Assert.False(OverlayWindow.IsAbove(a, b));
+        OverlayWindow.KeepAbove(a, [b]);
+        Assert.True(OverlayWindow.IsAbove(a, b));
+        island.Close();
+        other.Close();
+    });
+
+    /// <summary>The only one that looks at the real taskbars, and only at places. Without Explorer there is none to read.</summary>
+    [Fact]
+    public async Task Buttons_of_the_real_taskbars_are_found()
+    {
+        int there = OverlayWindow.FindTaskbars().Count;
+        TaskbarLayout? layout = await TaskbarReader.ReadAsync();
+        Assert.NotNull(layout);
+        Assert.Equal(there, layout.Bars.Count);
+        Assert.All(layout.Bars, bar => Assert.Contains(layout.Taken, t => t.Left < bar.Right && t.Right > bar.Left && t.Top < bar.Bottom && t.Bottom > bar.Top));
+    }
+
+    private static PixelRect Shown(Desk desk) => OverlayWindow.GetVisibleBounds(desk.Details.Handle)!.Value;
+
+    /// <summary>The made-up display gets a taskbar of 48 DIPs whose buttons begin after the free part.</summary>
+    internal static (PixelRect Work, PixelRect Bar) PutTaskbar(Desk desk, int free)
+    {
+        Surface screen = desk.Applied.Topology.Screens.Single(s => s.Id == desk.Details.SurfaceId);
+        PixelRect all = screen.Bounds, work = all with { Bottom = all.Bottom - (48 * screen.Dpi / 96) }, bar = all with { Top = work.Bottom };
+        desk.Windows.Apply(
+            new Topology(2, [.. desk.Applied.Topology.Screens.Select(s => s with { Work = work })]), desk.Applied.Settings);
+        desk.Windows.SetTaskbar(new TaskbarLayout([bar], [bar with { Left = free * screen.Dpi / 96 }]));
+        Settle(desk);
+        return (work, bar);
+    }
+}

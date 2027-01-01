@@ -611,10 +611,11 @@
                                             <ComboBoxItem Content="Floating island" />
                                             <ComboBoxItem Content="Attached notch" />
                                             <ComboBoxItem Content="Fixed task strip" />
+                                            <ComboBoxItem Content="In the taskbar" />
                                         </ComboBox>
                                     </local:SettingRow>
                                     <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                               Text="Float or attach the island to open its pages on hover. The fixed strip shows task counts only, and its Tasks button opens a window." />
+                                               Text="Float or attach the island to open its pages on hover. In the taskbar it uses the free space beside your apps, shows notifications there and opens its card above. The fixed strip shows task counts only, and its Tasks button opens a window." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">

@@ -16,6 +16,7 @@ public static unsafe partial class OverlayWindow
     private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
     private const int RegionUnion = 2;
     private const uint Previous = 3;
+    private const int AccessDenied = 5;
     private const long WsExTopmost = 0x8, WsExTransparent = 0x20;
     private static readonly nint HwndTopmost = -1, HwndBottom = 1;
 
@@ -63,6 +64,43 @@ public static unsafe partial class OverlayWindow
     public static void PutOnTop(nint hwnd) =>
         Check(SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
 
+    /// <summary>The taskbar of every display that has one.</summary>
+    public static IReadOnlyList<nint> FindTaskbars()
+    {
+        List<nint> found = [];
+        foreach (string name in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+        {
+            for (nint bar = FindWindowEx(0, 0, name, null); bar != 0; bar = FindWindowEx(0, bar, name, null))
+            {
+                found.Add(bar);
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>The taskbar comes to the front whenever someone uses it. Does nothing while the window is above it.</summary>
+    public static void KeepAbove(nint hwnd, IReadOnlyList<nint> bars)
+    {
+        if (bars.Any(bar => IsWindowVisible(bar) && !IsAbove(hwnd, bar)))
+        {
+            PutOnTop(hwnd);
+        }
+    }
+
+    internal static bool IsAbove(nint hwnd, nint other)
+    {
+        for (nint next = GetWindow(other, Previous); next != 0; next = GetWindow(next, Previous))
+        {
+            if (next == hwnd)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The pointer never sees the window, so clicks reach the app below. Only for a window with transparency.</summary>
     public static void PassClicksThrough(nint hwnd) => AddStyle(hwnd, WsExTransparent);
 
@@ -99,7 +137,19 @@ public static unsafe partial class OverlayWindow
             above = 0; // The first place below the windows that always stay on top.
         }
 
-        Check(SetWindowPos(hwnd, above, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate));
+        // Windows refuses a place next to a window of a protected process. Such a one is often hidden right there, and
+        // hidden windows do not count, so the next place is as good.
+        while (!SetWindowPos(hwnd, above, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate))
+        {
+            int error = Marshal.GetLastPInvokeError();
+            nint next = above > HwndBottom ? GetWindow(above, Previous) : 0;
+            if (error != AccessDenied || next == 0 || IsWindowVisible(above))
+            {
+                throw new Win32Exception(error);
+            }
+
+            above = next;
+        }
     }
 
     /// <summary>Windows that nobody can see and Island's own do not count.</summary>

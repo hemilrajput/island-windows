@@ -90,6 +90,17 @@ return [x, y, x + width, y + height)
 
 Use `topGapDip=8`, `compactWidthDip=168` and `compactHeightDip=36` by default. An expanded panel is 580 DIPs wide and as tall as its open page needs, up to 720. The window reserves the full size, and only the drawn shape and the clickable region follow the page. If its usable area is under `280 × 160` DIPs, keep the compact island and offer the normal accessible task window through the tray. For a smaller but usable expanded panel, wrap text and provide internal scrolling. NoRoom means suppress that surface until it has adequate space.
 
+### In the taskbar
+
+With the `taskbar` style the small island and the banner lie on the Windows taskbar, in a part without buttons. Island lays its own window over that part. It does not change the taskbar or put anything into it.
+
+- The part before the first button comes first, if it holds 232 DIPs. Otherwise the widest free part counts, and there the island sits at the right end. It keeps 8 DIPs to the sides and 4 above and below.
+- The card opens above the taskbar, 8 DIPs from it and in line with the small island, so it covers no button. The place the pointer came from keeps it open.
+- A banner is 40 DIPs high. With less than 240 DIPs of width it comes up above the taskbar instead.
+- When a taskbar is full, hides by itself, was not read or does not exist on a display, the island lies above the bottom edge of the work area.
+- Where the buttons are is read through assistive technology when a window opens, closes or becomes active, half a second later. Only places are read, never names. There is no polling.
+- Using the taskbar brings it to the front. Island then goes back above it.
+
 ### Worked examples
 
 | Display | Work area in px | DPI | Compact size in px | Top-left in px |

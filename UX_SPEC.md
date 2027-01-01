@@ -260,6 +260,8 @@ One long page of rows, each with its text on the left and its control on the rig
 
 **Position.** On the top edge at the left, centre or right, or halfway down the left or right side. On a side the card opens inward and downward from the small island. It starts higher only when its tallest page would not fit, so changing pages never moves the header.
 
+**In the taskbar.** The small island and its banners use the free part of the Windows taskbar, so nothing covers the tabs of a browser. The card opens upward above it, with its symbols at the bottom, where they stay while pages differ in height.
+
 **Shape.** Floating is the default. Attached touches its edge of the screen, with square corners there and round ones elsewhere. Corner roundness goes from 0 to 18 DIPs.
 
 **Surface.** Solid is the default. Black is `#000000` with neutral blocks and light text in either theme, so an attached island looks like a part of the screen's frame. A line of white at 8% surrounds it only while it is open. Only the open Music page has the colours of the cover instead. Frosted takes the wallpaper behind the island, removes all detail and dims it until every text colour keeps 4.5:1. The colours belong to the screen, so they stay in place while the island opens. Blocks and controls become see-through. Island reads the wallpaper once and again only when it or the displays change. It never captures the screen, so other windows do not show through. This is a drawn picture, so it also works with Windows' transparency effects switched off.

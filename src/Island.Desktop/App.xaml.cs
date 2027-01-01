@@ -33,6 +33,8 @@ public partial class App : Application
     private WindowCoordinator? _windows;
     private DesktopObserver? _observer;
     private DispatcherTimer? _observerThrottle;
+    private DispatcherTimer? _taskbarDelay;
+    private int _windowCount;
     private IdentifyBadges? _badges;
     private SettingsWindow? _settingsWindow;
     private TaskWindow? _taskWindow;
@@ -222,6 +224,20 @@ public partial class App : Application
             ReleaseHeldAlerts();
             _ = _wallpaper.RefreshAsync(); // Each display can have its own picture.
         };
+        _taskbarDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }; // The buttons move for a moment.
+        _taskbarDelay.Tick += async (_, _) =>
+        {
+            _taskbarDelay.Stop();
+            if (await TaskbarReader.ReadAsync() is { } layout)
+            {
+                _windows!.SetTaskbar(layout);
+            }
+        };
+        _observer.Activated += () =>
+        {
+            _windows!.KeepAboveTaskbar();
+            ReadTaskbarSoon();
+        };
         _observer.Changed += _observerThrottle.Start; // Starting a running timer does not delay it.
         _observerThrottle.Tick += (_, _) =>
         {
@@ -323,6 +339,7 @@ public partial class App : Application
         _alerts?.Clear();
         _tasks?.Dispose();
         _observerThrottle?.Stop();
+        _taskbarDelay?.Stop();
         _observer?.Dispose();
         _displays?.Dispose();
         _badges?.Dispose();
@@ -441,14 +458,32 @@ public partial class App : Application
         _players!.SetBlack(settings.Surface == IslandSurface.Black);
         _sitesDoor!.SetBlack(settings.Surface == IslandSurface.Black);
         UpdateOccupied();
+        ReadTaskbarSoon();
         UpdateTaskWindow();
         UpdateSettingsWindow();
+    }
+
+    /// <summary>An app that opens or closes moves the buttons. Nobody asks while no island lies there.</summary>
+    private void ReadTaskbarSoon()
+    {
+        if (_settings!.Current.Shape == IslandShape.Taskbar)
+        {
+            _taskbarDelay!.Stop();
+            _taskbarDelay.Start();
+        }
     }
 
     private bool UpdateOccupied()
     {
         IReadOnlyList<DesktopWindow> windows = DesktopObserver.ReadWindows();
-        _windows!.Widgets.SetOthers(windows);
+        if (_windowCount != windows.Count)
+        {
+            _windowCount = windows.Count;
+            ReadTaskbarSoon();
+        }
+
+        _windows!.KeepAboveTaskbar();
+        _windows.Widgets.SetOthers(windows);
         _windows.Strips.KeepOnTop();
         return _windows.SetOccupied(FullscreenPolicy.FindOccupied(windows, _topology.Screens));
     }

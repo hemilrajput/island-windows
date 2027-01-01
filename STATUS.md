@@ -226,6 +226,16 @@ A user saw Slack's sample notification on the island but not real messages. One 
 - 678 core and 269 Windows tests passed. One player test failed once while the PC was busy and passed three times after.
 - In the running app a silent made-up message came up in the new look on one display, and the active window stayed the same. Not run: a real Slack message, a real pointer and high contrast.
 
+## In the taskbar
+
+At the top the island covers tabs of a browser. A new island style, **In the taskbar**, puts the small island and its banners on the free part of the Windows taskbar, and the card opens above it. It is opt-in and does not change the taskbar itself. I-44, a replacement for the taskbar, is a different thing and stays open.
+
+- New: `TaskbarPolicy` (Core), `TaskbarReader` (Desktop), `OverlayWindow.KeepAbove`, `DesktopObserver.Activated`. Changed: placement, host, coordinator, banner, Settings.
+- Tests: 683 in Core and 275 on Windows passed. One more, which reads the real taskbars, was added afterwards and passed with the live check.
+- Live check with a test window on the real taskbars at 125% and 100%: island and banner lay on both, the card opened above, and the island went back above a taskbar that a script had brought forward. Reading took 34 to 123 ms. The check found that the reader did not work at all at first, which the made-up tests could not show.
+- Also fixed: a desktop widget disappeared when a hidden window of a protected process lay right above the desktop, because Windows refuses a place next to it. Four widget tests failed for that reason, also with the build from before.
+- Not run: the style in the running app, a real pointer, clicks on the taskbar and Start, apps aligned to the left, a taskbar that hides by itself, a restart of Explorer and high contrast. Another app that goes on the taskbar in the same place would be covered.
+
 ## A wider and lower card
 
 The card is 580 DIPs wide instead of 460, and its pages use the width: the player has one line for the song, times and volume, the overview has lower tiles, and Controls has fewer rows. The music page went from about 230 to 175 DIPs high.

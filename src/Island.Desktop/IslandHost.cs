@@ -47,6 +47,9 @@ internal sealed class IslandHost : IDisposable
     private int _siteWidth; // Of the widest one so far. The window grows once for it and stays, because each change shows for a moment.
     private nint _beforeSite; // Who had the keyboard before the website.
     private bool _siteTakesKeyboard; // Once it is there.
+    private TaskbarLayout _taskbar = TaskbarLayout.Unknown;
+    private TaskbarRoom? _room; // On the taskbar. Null while the island lies above it, as on a display without one.
+    private bool _low; // The banner fits on the taskbar.
     private bool _disposed;
     private (PixelRect Shape, int Dpi, int Radius, ScreenEdge Touches)? _clip; // Relative to the window.
 
@@ -135,6 +138,8 @@ internal sealed class IslandHost : IDisposable
     /// <summary>The wallpaper changed, or the frosted look was switched.</summary>
     public void RefreshBackdrop() => _window.RefreshBackdrop();
 
+    public bool IsInTaskbar => _display.Compact.InTaskbar;
+
     public bool HidesForFullscreen => _display.Fullscreen == FullscreenMode.Hide;
 
     internal bool IsShown => _window.IsVisible;
@@ -151,6 +156,31 @@ internal sealed class IslandHost : IDisposable
         {
             _feeds.Controls.Open(OverlayWindow.GetMonitor(Handle)); // The old monitor handle no longer counts.
         }
+    }
+
+    /// <summary>The taskbar changed. An open card or banner stays where it is, and the small island moves afterwards.</summary>
+    public void SetTaskbar(TaskbarLayout layout)
+    {
+        _taskbar = layout;
+        if (_view == IslandView.Compact && FindRoom())
+        {
+            Place(true, MotionContent.Growth);
+        }
+    }
+
+    private bool FindRoom()
+    {
+        TaskbarRoom? room = IsInTaskbar ? TaskbarPolicy.FindRoom(_surface, _taskbar) : null;
+        if (_room == room)
+        {
+            return false;
+        }
+
+        _room = room;
+        _low = room is not null && TaskbarPolicy.OnTaskbar(room, _surface.Dpi, _display.LowBanner) is { } banner
+            && banner.Width >= new Dip(240).ToPixels(_surface.Dpi);
+        _window.SetLow(_low);
+        return true;
     }
 
     private PrivacyReason Reason => _redacted ? PrivacyReason.Unverified : _display.Reason;
@@ -464,7 +494,8 @@ internal sealed class IslandHost : IDisposable
         _hoverClose = TimeSpan.FromMilliseconds(settings.HoverCloseMs);
         _motion = settings.Motion == MotionMode.System;
         _window.SetOptions(_motion, settings.Capture, settings.Surface == IslandSurface.Black, settings.TakeTurns);
-        _window.SetOutline(_display.CornerRadius.Value, _display.Compact.Touches);
+        FindRoom();
+        _window.SetOutline(_display.CornerRadius.Value, _display.Compact.Touches, IsInTaskbar);
         RefreshPrivacy();
     }
 
@@ -488,6 +519,11 @@ internal sealed class IslandHost : IDisposable
 
         bool changed = _view != view;
         _view = view;
+        if (view == IslandView.Compact)
+        {
+            FindRoom();
+        }
+
         _window.SetView(view);
         if (view != IslandView.Expanded)
         {
@@ -504,6 +540,8 @@ internal sealed class IslandHost : IDisposable
         {
             Place(changed);
         }
+
+        StartHover(_hoverClose, view == IslandView.Expanded && IsOnTaskbar); // The card opened away from the pointer.
     }
 
     /// <summary>Replaced in tests, because the answer depends on the Windows animation setting.</summary>
@@ -583,22 +621,32 @@ internal sealed class IslandHost : IDisposable
 
     private PixelRect? Bounds(int dpi) => Bounds(_view, dpi);
 
-    private PixelRect? Bounds(IslandView view, int dpi) => PlacementPolicy.CalculateBounds(_surface.Work, dpi, view switch
+    private PixelRect? Bounds(IslandView view, int dpi) => view switch
     {
-        IslandView.Expanded => _site is { } site ? _display.Site(site.Site.Width) : _display.Expanded(new Dip(_cardHeight)),
-        IslandView.Banner => _display.Banner,
-        _ => _window is { IsBusy: true, IsStrip: false } ? _display.Active : _display.Compact,
-    });
+        IslandView.Expanded => Large(_site is { } site ? _display.Site(site.Site.Width) : _display.Expanded(new Dip(_cardHeight)), dpi),
+        IslandView.Banner => _low ? Small(_display.LowBanner, dpi) : Large(_display.Banner, dpi),
+        _ => Small(_window is { IsBusy: true, IsStrip: false } ? _display.Active : _display.Compact, dpi),
+    };
+
+    /// <summary>On the taskbar when the island belongs there and has room.</summary>
+    private PixelRect? Small(PanelSpec panel, int dpi) =>
+        (_room is { } room ? TaskbarPolicy.OnTaskbar(room, dpi, panel) : null) ?? PlacementPolicy.CalculateBounds(_surface.Work, dpi, panel);
+
+    /// <summary>Never on the taskbar.</summary>
+    private PixelRect? Large(PanelSpec panel, int dpi) =>
+        _room is { } room && TaskbarPolicy.OnTaskbar(room, dpi, _display.Compact) is { } small
+            ? TaskbarPolicy.Above(_surface.Work, dpi, panel, small, room.AtEnd)
+            : PlacementPolicy.CalculateBounds(_surface.Work, dpi, panel);
 
     /// <summary>
     /// The window has room for every view, and only its region and drawn shape change between them.
     /// Resizing it would show the old picture in the wrong place for one frame.
     /// </summary>
     private PixelRect? Stage(int dpi) => _window.IsStrip ? Bounds(IslandView.Compact, dpi) :
-        PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Compact) is { } compact
-        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _display.Active) is { } active
+        Small(_display.Compact, dpi) is { } compact
+        && Small(_display.Active, dpi) is { } active
         && Bounds(IslandView.Banner, dpi) is { } banner
-        && PlacementPolicy.CalculateBounds(_surface.Work, dpi, _siteWidth > 0 ? _display.Site(new Dip(_siteWidth)) : _display.Largest) is { } card
+        && Large(_siteWidth > 0 ? _display.Site(new Dip(_siteWidth)) : _display.Largest, dpi) is { } card
             ? Union(Union(Union(compact, active), banner), card) : null;
 
     private static PixelRect Union(PixelRect a, PixelRect b) => new(
@@ -655,6 +703,13 @@ internal sealed class IslandHost : IDisposable
 
     /// <summary>A file from the shelf is on its way out, so only the drag knows where the pointer is.</summary>
     private bool IsPointerOver => _filesOver || (_window.IsMouseOver && !_window.Shelf.IsDragging);
+
+    /// <summary>
+    /// The card opens above the taskbar, so the pointer that opened it still rests where the small island was. That
+    /// place, and the way from there to the card, keep it open.
+    /// </summary>
+    private bool IsOnTaskbar => _room is not null && Small(_display.Active, _surface.Dpi) is { } small
+        && PointerIsIn(small with { Top = _surface.Work.Bottom - (int)new Dip(8).ToPixels(_surface.Dpi), Bottom = _surface.Bounds.Bottom });
 
     /// <summary>Held files open the small island on the shelf after the usual delay, and leaving closes it as usual.</summary>
     private void OnFilesOver(bool over)
@@ -943,7 +998,11 @@ internal sealed class IslandHost : IDisposable
         }
         else if (_view == IslandView.Expanded && !IsPointerOver)
         {
-            if (_writing is null) // It stays open for someone who types, wherever the pointer is.
+            if (IsOnTaskbar)
+            {
+                StartHover(_hoverClose, true); // No window says when the pointer leaves that place.
+            }
+            else if (_writing is null) // It stays open for someone who types, wherever the pointer is.
             {
                 CollapseRequested?.Invoke(this);
             }

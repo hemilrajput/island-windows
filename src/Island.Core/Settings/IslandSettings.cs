@@ -13,7 +13,7 @@ public enum MotionMode { System, Off }
 public enum IslandTheme { System, Dark, Light }
 
 /// <summary>Attached grows out of the top edge of the screen.</summary>
-public enum IslandShape { Floating, Attached, TaskStrip }
+public enum IslandShape { Floating, Attached, TaskStrip, Taskbar }
 
 /// <summary>
 /// Frosted shows the desktop picture softly behind the island. Black makes it look like a part of the screen's frame.
