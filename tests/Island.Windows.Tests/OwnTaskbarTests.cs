@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
@@ -52,6 +53,32 @@ public class OwnTaskbarTests
         Assert.True(TaskbarPolicy.OnTaskbar(room, desk.Screen.Dpi, PanelSpec.Compact with { Width = new Dip(240), Height = new Dip(40) })!.Value.Width >= new Dip(240).ToPixels(desk.Screen.Dpi)); // A banner fits.
         desk.Apply(s => s with { OwnTaskbar = false });
         Assert.Null(TaskbarPolicy.FindRoom(desk.Screen, desk.Own.Layout(windows)));
+    });
+
+    [Fact]
+    public void Picture_of_an_app_has_one_pixel_for_each_of_the_display() => CardPageTests.Run(() =>
+    {
+        var whole = BitmapSource.Create(96, 96, 96, 96, PixelFormats.Pbgra32, null, new byte[96 * 96 * 4], 96 * 4);
+        var picture = new AppPicture(24);
+        picture.Show(whole);
+        foreach ((double scale, int pixels) in new[] { (1.0, 24), (1.25, 30), (1.5, 36), (1.75, 42), (2, 48) })
+        {
+            picture.Fit(scale);
+            var source = Assert.IsAssignableFrom<BitmapSource>(picture.Source);
+            Assert.Equal((pixels, pixels), (source.PixelWidth, source.PixelHeight));
+            Assert.Equal(pixels, picture.Width * scale, 6);
+        }
+
+        using var desk = new Bars();
+        desk.Apply(s => s with { OwnTaskbar = true });
+        BarWindow bar = desk.Own.Bars.Single();
+        double here = VisualTreeHelper.GetDpi(bar).DpiScaleX;
+        foreach (AppButton button in bar.Apps)
+        {
+            Point at = button.Picture.TransformToAncestor(bar).Transform(default);
+            Assert.Equal(Math.Round(at.X * here), at.X * here, 3); // Between two pixels it would blur.
+            Assert.Equal(Math.Round(at.Y * here), at.Y * here, 3);
+        }
     });
 
     [Fact]

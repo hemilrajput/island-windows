@@ -145,7 +145,8 @@ internal sealed class BarFlyout : Window
 
     private Grid Tile(BarWindowInfo window, string title, AppFace face, bool details)
     {
-        var icon = new Image { Source = face.Picture, Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0) };
+        var icon = new AppPicture(16) { Margin = new Thickness(0, 0, 8, 0) };
+        icon.Show(face.Picture);
         var words = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, FontWeight = FontWeights.SemiBold };
         var head = new DockPanel { Height = 28, Margin = new Thickness(0, 0, 30, 0), Children = { icon, words } };
         var body = new StackPanel { Width = PictureWidth, Margin = new Thickness(9, 3, 9, 9), Children = { head } };
@@ -158,7 +159,9 @@ internal sealed class BarFlyout : Window
             }
             else
             {
-                room.Children.Add(new Image { Source = face.Picture, Width = 48, Height = 48, Opacity = 0.8 }); // Windows keeps no picture of a minimised window.
+                var large = new AppPicture(48) { Opacity = 0.8 }; // Windows keeps no picture of a minimised window.
+                large.Show(face.Picture);
+                room.Children.Add(large);
             }
 
             body.Children.Add(room);

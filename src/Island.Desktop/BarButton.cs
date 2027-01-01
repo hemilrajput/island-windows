@@ -87,14 +87,13 @@ internal class BarButton : Button
 /// <summary>An app on the bar. The light below it has the app's own colour and says whether it runs and is in front.</summary>
 internal sealed class AppButton : BarButton
 {
-    private readonly Image _picture = new() { Width = 24, Height = 24 };
+    private readonly AppPicture _picture = new(24);
     private readonly TranslateTransform _lift = new();
     private readonly AppLight _light = new();
     private Color _colour = Colors.Gray;
 
     public AppButton()
     {
-        RenderOptions.SetBitmapScalingMode(_picture, BitmapScalingMode.HighQuality);
         _picture.RenderTransform = _lift;
         _picture.Margin = new Thickness(0, 0, 0, 3);
         Content = new Grid { Width = 30, Height = 36, Children = { _light, _picture } };
@@ -104,10 +103,12 @@ internal sealed class AppButton : BarButton
 
     internal Color Colour => _colour;
 
+    internal AppPicture Picture => _picture;
+
     public void Show(BarApp app, AppFace face)
     {
         App = app;
-        _picture.Source = face.Picture;
+        _picture.Show(face.Picture);
         _colour = face.Colour;
         _light.Show(app.Windows.Count, app.IsActive, _colour);
         string state = app.Windows.Count switch { 0 => "pinned", 1 => "running", int n => $"{n} windows" };
@@ -119,7 +120,8 @@ internal sealed class AppButton : BarButton
     {
         double share = IsPressed ? 0.30 : IsMouseOver ? 0.24 : App.IsActive ? 0.16 : 0;
         Background = share == 0 ? Brushes.Transparent : Theme.Frozen(Color.FromArgb((byte)(share * 255), _colour.R, _colour.G, _colour.B));
-        double lift = IsMouseOver && !IsPressed && !SystemParameters.HighContrast ? -2 : 0;
+        double scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
+        double lift = IsMouseOver && !IsPressed && !SystemParameters.HighContrast ? -Math.Round(2 * scale) / scale : 0; // Whole pixels, or it would blur.
         if (this.MayMove())
         {
             _lift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(lift, TimeSpan.FromMilliseconds(260)) { EasingFunction = new SpringEase() });
@@ -190,6 +192,9 @@ internal sealed class AppButton : BarButton
 /// <summary>How an app looks on the bar. Shared by every display.</summary>
 internal sealed record AppFace(string Name, ImageSource? Picture, Color Colour)
 {
+    /// <summary>Enough for the largest place at 200%, and little to keep.</summary>
+    public const int Side = 96;
+
     /// <summary>For an app that has no picture, so its place is never empty.</summary>
     public static ImageSource Unknown { get; } = DrawUnknown();
 

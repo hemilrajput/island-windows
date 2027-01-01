@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Island.Core.Displays;
 using Island.Core.Geometry;
+using Island.Core.Presentation;
 using Island.Core.Settings;
 using Island.Core.Taskbar;
 using Island.Windows.Shell;
@@ -35,14 +36,17 @@ internal sealed record BarSources(
             return own with { Name = name };
         }
 
-        if (ShellApps.ReadPicture(id, path, 48) is not { } picture)
+        // The large one is drawn with the most care. An old app has only a small one, which Windows leaves small.
+        if (ShellApps.ReadPicture(id, path, 256) is not { } picture
+            || (PictureScale.Filled(picture.Pixels, picture.Width, picture.Height) < 0.5 && (picture = ShellApps.ReadPicture(id, path, 48)) is null))
         {
             return new AppFace(name, AppFace.Unknown, Color.FromRgb(0xC6, 0xCB, 0xD0));
         }
 
-        var image = BitmapSource.Create(picture.Width, picture.Height, 96, 96, PixelFormats.Pbgra32, null, picture.Pixels, picture.Width * 4);
+        (byte[] pixels, int width, int height) = PictureScale.Reduce(picture.Pixels, picture.Width, picture.Height, AppFace.Side);
+        var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
         image.Freeze();
-        return new AppFace(name, image, AppFace.ColourOf(picture.Pixels, picture.Width, picture.Height));
+        return new AppFace(name, image, AppFace.ColourOf(pixels, width, height));
     }
 
     private static AppFace? FromIcon(nint icon)
