@@ -72,7 +72,7 @@ public static class SettingsJson
             {
                 ("nowPlaying", settings.NowPlaying), ("songsEverywhere", settings.SongsEverywhere), ("musicPlayer", settings.MusicPlayer), ("blockAds", settings.BlockAds), ("lyrics", settings.Lyrics), ("microphone", settings.Microphone), ("sensorUse", settings.SensorUse),
                 ("quickControls", settings.QuickControls), ("shelf", settings.Shelf), ("clipboardHistory", settings.ClipboardHistory),
-                ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("notes", settings.Notes), ("notifications", settings.Notifications), ("capture", settings.Capture),
+                ("reminders", settings.Reminders), ("calendar", settings.Calendar), ("notes", settings.Notes), ("notifications", settings.Notifications), ("capture", settings.Capture), ("ownTaskbar", settings.OwnTaskbar),
             })
             {
                 if (on)
@@ -241,6 +241,7 @@ public static class SettingsJson
             Notifications = o.Bool("notifications") ?? false,
             NotificationsWithoutText = ReadQuietApps(o.Take("notificationsWithoutText")),
             Capture = o.Bool("capture") ?? false,
+            OwnTaskbar = o.Bool("ownTaskbar") ?? false,
             PresentationHidden = o.Bool("presentationHidden") ?? false,
             Motion = o.Enum<MotionMode>("motion") ?? d.Motion,
             Theme = o.Enum<IslandTheme>("theme") ?? d.Theme,

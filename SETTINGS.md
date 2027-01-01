@@ -82,6 +82,7 @@ This example represents two displays after the laptop has been confirmed by the 
 | `quickControls` | Boolean. Default false. Adds the Controls page to the card. Written only when true, like `nowPlaying`. |
 | `home` | Boolean. Default true. Adds the clock, battery, PC load and tiles to the card, and the time, battery and network to the small island while nothing else needs it. The task strip never shows them. Written only when false, because versions before it reject unknown keys. |
 | `desktopWidget` | `none`, `topLeft`, `topRight`, `bottomLeft` or `bottomRight`. Default none. Puts that overview on the desktop of every display with an island. Nothing is shown while `home` is false. Written only when not the default. |
+| `ownTaskbar` | Boolean. Default false. Lays Island's own taskbar over the one of Windows on every display that has one along the bottom. Changes nothing in Windows. Written only when on, because older builds reject it. |
 | `gameStrip` | Same values as `desktopWidget`. Default none. Shows how busy the PC is over full-screen apps, and turns on the `shortcuts.gameStrip` binding. Does not need `home`. Written only when not the default. |
 | `shelf`, `clipboardHistory`, `reminders`, `calendar`, `notes` | Booleans. Default false. Each turns on one feature. Written only when true, like `nowPlaying`. Their content is never in this file. The rules are in [SECURITY.md](SECURITY.md). |
 | `notifications` | Boolean. Default false. Shows new notifications of other apps on the island. Written only when true, like `nowPlaying`. |

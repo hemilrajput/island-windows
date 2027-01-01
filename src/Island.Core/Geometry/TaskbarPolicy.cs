@@ -19,6 +19,16 @@ public static class TaskbarPolicy
     private static readonly Dip Edge = new(8), Around = new(4), MinimumWidth = new(96), MinimumHeight = new(28);
     private static readonly Dip Comfortable = new(232); // The small island with its signs, and a gap on both sides.
 
+    /// <summary>The whole taskbar of a display. Null when it has none along the bottom, or one that hides by itself.</summary>
+    public static PixelRect? FindStrip(Surface screen, TaskbarLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        ArgumentNullException.ThrowIfNull(layout);
+        (PixelRect all, PixelRect work) = (screen.Bounds, screen.Work);
+        return all.Bottom > work.Bottom && layout.Bars.Any(b => b.Left < all.Right && b.Right > all.Left && b.Top < all.Bottom && b.Bottom > work.Bottom)
+            ? new PixelRect(all.Left, work.Bottom, all.Right, all.Bottom) : null;
+    }
+
     /// <summary>
     /// Null when the display has no taskbar along the bottom, when nothing is known about it or when it is full. The
     /// start of the taskbar comes first, because it stays free while apps come and go in the middle.
@@ -28,7 +38,7 @@ public static class TaskbarPolicy
         ArgumentNullException.ThrowIfNull(screen);
         ArgumentNullException.ThrowIfNull(layout);
         (PixelRect all, PixelRect work) = (screen.Bounds, screen.Work);
-        if (all.Bottom <= work.Bottom || !layout.Bars.Any(b => b.Left < all.Right && b.Right > all.Left && b.Top < all.Bottom && b.Bottom > work.Bottom))
+        if (FindStrip(screen, layout) is null)
         {
             return null;
         }

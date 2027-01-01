@@ -127,12 +127,13 @@ internal sealed class WindowCoordinator(IslandFeeds feeds) : IDisposable
     }
 
     /// <summary>Using the taskbar brings it to the front, and islands on it belong above it.</summary>
-    public void KeepAboveTaskbar()
+    /// <param name="own">Island's own taskbars, which count as well.</param>
+    public void KeepAboveTaskbar(IReadOnlyList<nint> own)
     {
         IReadOnlyList<nint>? bars = null;
         foreach (IslandHost host in _hosts.Values.Where(h => h is { IsInTaskbar: true, IsShown: true }).ToArray())
         {
-            bars ??= OverlayWindow.FindTaskbars();
+            bars ??= [.. OverlayWindow.FindTaskbars(), .. own];
             Guard(host, () => OverlayWindow.KeepAbove(host.Handle, bars));
         }
     }

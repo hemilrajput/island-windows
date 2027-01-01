@@ -1074,7 +1074,10 @@ internal partial class IslandWindow : Window
                 At(motion.From.Width, motion.To.Width), At(motion.From.Height, motion.To.Height));
             if (_stage.Width > 0)
             {
-                shape.Intersect(new Rect(_stage)); // The spring goes a little too far, and the window ends here.
+                Rect inside = Rect.Intersect(shape, new Rect(_stage)); // The spring goes a little too far, and the window ends here.
+                shape = !inside.IsEmpty ? inside : new Rect( // It comes from a place the window no longer reaches.
+                    Math.Clamp(shape.X, 0, Math.Max(0, _stage.Width - shape.Width)), Math.Clamp(shape.Y, 0, Math.Max(0, _stage.Height - shape.Height)),
+                    shape.Width, shape.Height);
             }
 
             Draw(shape);

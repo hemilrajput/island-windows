@@ -1,6 +1,6 @@
 # Implementation status
 
-**31 December 2026.**
+**1 January 2027.**
 
 ## Issue #2 · Notch, task strip and shared board
 
@@ -225,6 +225,17 @@ A user saw Slack's sample notification on the island but not real messages. One 
 - The banner has the colours of the app's picture: a glow, spreading rings and a ring that runs down. It was drawn off screen in the black and the dark look and reviewed.
 - 678 core and 269 Windows tests passed. One player test failed once while the PC was busy and passed three times after.
 - In the running app a silent made-up message came up in the new look on one display, and the active window stayed the same. Not run: a real Slack message, a real pointer and high contrast.
+
+## Island's own taskbar
+
+I-44, the taskbar part. **Use Island's own taskbar** in Settings (`ownTaskbar`, off by default) puts a bar in Island's design over the Windows taskbar on each display. The Windows taskbar is not hidden or changed, so it shows again when Island ends and no watchdog is needed.
+
+- New: `BarApps` and `BarLayout` (Core), `AppWindows`, `LiveThumbnail`, `ShellApps` and `ShellKeys` (Windows), `BarWindow`, `BarFlyout`, `BarButton` and `OwnTaskbars` (Desktop). `TaskbarReader` now also reads which apps are listed, without their names.
+- Fixed a crash in the build from before: when the free part of the taskbar changed, the island could animate from a place its window no longer reached, and Island ended. A test repeats it, and failed before the fix.
+- Fixed a crash in the first live run of the bar: a program that Windows lists by its path came twice, and Island ended after about four minutes. A test with apps that come, go and change places repeats it, and failed before the fix.
+- Tests: 693 in Core and 285 on Windows passed. In earlier runs on the same day, a shortcut test failed once and the reconnect test hit its 30 s limit once while the PC was busy. Both passed when repeated.
+- In the running app on both displays at 125% and 100%: each bar had exactly the place of the Windows taskbar and lay above it, with the islands above the bars. The user saw live previews open. After the start, 0.02 s of processor time in 10 s and 115 MB. The run showed an app without a symbol and an updated app listed twice. Both are fixed, and the bar was looked at again on the first display. The second had a full-screen app then, so its bar was away. The fixed build has run for a few minutes only.
+- Not run by me: real clicks on apps, Start, search, hidden icons, quick settings, clock and show desktop, ending Island in Task Manager (H18), an Explorer restart, high contrast, Narrator and a taskbar that hides by itself. The Start menu part is not started.
 
 ## In the taskbar
 

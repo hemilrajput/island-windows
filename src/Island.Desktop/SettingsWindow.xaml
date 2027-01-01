@@ -619,6 +619,13 @@
                                 </StackPanel>
                             </Border>
                             <Border Style="{DynamicResource Island.Row}">
+                                <StackPanel>
+                                    <CheckBox x:Name="OwnTaskbarBox" Content="Use Island's own taskbar" MinHeight="32"
+                                              VerticalContentAlignment="Center" Checked="OnOwnTaskbar" Unchecked="OnOwnTaskbar" />
+                                    <TextBlock Style="{DynamicResource Island.Note}" TextWrapping="Wrap" Margin="0,0,56,4" Text="A new design over the Windows taskbar, with your pinned and open apps and live previews. The original stays underneath. Right-click the bar to see it for 30 seconds." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{DynamicResource Island.Row}">
                                 <local:SettingRow>
                                     <Label Content="_Theme" Target="{Binding ElementName=ThemeChoice}" />
                                     <ComboBox x:Name="ThemeChoice" MinWidth="200" MinHeight="32" SelectionChanged="OnGlobal">

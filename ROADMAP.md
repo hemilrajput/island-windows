@@ -88,7 +88,7 @@ Decided on 30 December 2026: Island should offer the same kinds of features as N
 - [ ] **I-43 — Agent sessions.** Timelines, summaries and usage for Claude Code. Replies or stopping a session need a new security decision, because Island only reads status today.
 
 **M11 · Taskbar and wallpaper**
-- [ ] **I-44 — Taskbar and Start menu.** Must always restore the Windows taskbar, including after a crash.
+- [ ] **I-44 — Taskbar and Start menu.** Must always restore the Windows taskbar, including after a crash. The taskbar is built as a layer over the original; the Start menu is open.
 - [ ] **I-45 — Live wallpaper.**
 
 Island already has two things NotchPixel lists as upcoming or does not describe: a separate island on each display, and project names hidden per display.

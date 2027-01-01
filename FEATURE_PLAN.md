@@ -121,7 +121,9 @@ Size: **S** is a small change, **M** a normal ticket, **L** several commits, **X
 ### I-44 · Taskbar and Start menu (XL)
 - **You see:** a replacement taskbar on each display, with pinned and open apps.
 - **Limits:** Windows has no supported way to replace its taskbar, so updates can break this.
-- **Rule:** a separate watchdog must bring the Windows taskbar back after a crash. That is built and tested before anything else in this ticket.
+- **Built:** the taskbar, as a window that lies over the one of Windows. The Start menu stays the one of Windows.
+- **Rule:** the Windows taskbar is never hidden or changed, so there is nothing to bring back after a crash and no watchdog is needed. Anything that would hide it needs one first, built and tested before the rest.
+- **Missing:** numbers and flashing on apps, moving and pinning, jump lists, the keyboard, and icons near the clock other than behind the arrow. A right-click shows the original for 30 seconds.
 
 ### I-45 · Live wallpaper (L)
 - **You see:** a video behind the desktop icons, paused when covered, in games or on battery if chosen.

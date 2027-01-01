@@ -102,6 +102,9 @@ public sealed record IslandSettings
 
     public IslandSurface Surface { get; init; } = IslandSurface.Solid;
 
+    /// <summary>Island's own taskbar lies over the one of Windows.</summary>
+    public bool OwnTaskbar { get; init; }
+
     /// <summary>Half the default height, which makes the small island a pill.</summary>
     public const int RoundestCorner = 18;
 

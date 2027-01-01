@@ -84,6 +84,7 @@ Start with two real displays. A useful test machine is an Intel Iris Xe laptop a
 | H15 | Relaunch twice and restart Explorer in a test session. | One desktop process and one working tray icon. Exit removes all registered resources. |
 | H16 | Attach a third monitor with a different DPI or test through virtual displays. | Window count follows logical surfaces. Log whether evidence is physical or virtual. |
 | H17 | Choose **In the taskbar**. Open and close apps, click the taskbar and Start, hover the island, and receive a notification. | The island covers no button, stays visible above the taskbar and never takes focus. The card opens above and stays while the pointer rests on the island's place. |
+| H18 | Turn on **Use Island's own taskbar**. Open, switch, minimise and close apps, use every button, then end Island in Task Manager. | Everything does what its name says. The Windows taskbar is back at once and was never changed. |
 
 ## 4. Resilience, settings and provider tests
 

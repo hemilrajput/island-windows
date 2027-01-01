@@ -75,6 +75,35 @@ public class TaskbarTests
     });
 
     [Fact]
+    public void Island_moves_on_and_off_the_taskbar_in_motion() => Run(() =>
+    {
+        Func<bool> allows = IslandHost.SystemAllowsMotion;
+        IslandHost.SystemAllowsMotion = () => true;
+        try
+        {
+            using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
+            (PixelRect work, PixelRect bar) = PutTaskbar(desk, free: 600);
+            Surface[] screens = [.. desk.Applied.Topology.Screens.Select(s => s with { Work = work })];
+            desk.Windows.Apply(new Topology(3, screens), desk.Applied.Settings with { Motion = MotionMode.System });
+            TaskbarLayout free = new([bar], [bar with { Left = 600 * screens[0].Dpi / 96 }]), full = new([bar], [bar]);
+            foreach (int pause in new[] { 600, 600, 60, 60, 600 }) // Also in the middle of the last move.
+            {
+                desk.Windows.SetTaskbar(full); // The window no longer reaches the place the island comes from.
+                WritingTests.Wait(pause);
+                Assert.Contains(desk.Details, desk.Windows.Hosts);
+                desk.Windows.SetTaskbar(free);
+                WritingTests.Wait(pause);
+            }
+
+            Assert.True(bar.Contains(Shown(desk)));
+        }
+        finally
+        {
+            IslandHost.SystemAllowsMotion = allows;
+        }
+    });
+
+    [Fact]
     public void Narrow_part_gets_the_island_but_shows_the_banner_above() => Run(() =>
     {
         using var desk = new Desk(styled: true, shape: IslandShape.Taskbar);
@@ -121,7 +150,7 @@ public class TaskbarTests
     public async Task Buttons_of_the_real_taskbars_are_found()
     {
         int there = OverlayWindow.FindTaskbars().Count;
-        TaskbarLayout? layout = await TaskbarReader.ReadAsync();
+        TaskbarLayout? layout = (await TaskbarReader.ReadAsync())?.Layout;
         Assert.NotNull(layout);
         Assert.Equal(there, layout.Bars.Count);
         Assert.All(layout.Bars, bar => Assert.Contains(layout.Taken, t => t.Left < bar.Right && t.Right > bar.Left && t.Top < bar.Bottom && t.Bottom > bar.Top));

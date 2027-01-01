@@ -148,6 +148,7 @@ internal partial class SettingsWindow : Window
             MusicPlayerBox.IsChecked = settings.MusicPlayer;
             BlockAdsBox.IsChecked = settings.BlockAds;
             TurnsBox.IsChecked = settings.TakeTurns;
+            OwnTaskbarBox.IsChecked = settings.OwnTaskbar;
             LyricsBox.IsChecked = settings.Lyrics;
             SongsBox.IsChecked = settings.SongsEverywhere;
             MicrophoneBox.IsChecked = settings.Microphone;
@@ -391,6 +392,15 @@ internal partial class SettingsWindow : Window
             var routing = (RoutingMode)Routing.SelectedIndex;
             var surface = (IslandSurface)SurfaceChoice.SelectedIndex;
             _service.Update(s => s with { DisplayMode = mode, Theme = theme, Routing = routing, Shape = shape, Surface = surface }, prompt: true);
+        }
+    }
+
+    private void OnOwnTaskbar(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            bool enabled = OwnTaskbarBox.IsChecked == true;
+            _service.Update(s => s with { OwnTaskbar = enabled });
         }
     }
 

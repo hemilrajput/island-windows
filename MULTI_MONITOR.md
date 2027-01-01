@@ -101,6 +101,10 @@ With the `taskbar` style the small island and the banner lie on the Windows task
 - Where the buttons are is read through assistive technology when a window opens, closes or becomes active, half a second later. Only places are read, never names. There is no polling.
 - Using the taskbar brings it to the front. Island then goes back above it.
 
+### Island's own taskbar
+
+Each display with a Windows taskbar along the bottom can get a bar of Island's own, with exactly the same place and size. It is a passive window above the original. Windows keeps reserving the room, and its keys and panels keep working. When the bar closes or Island stops, the original is visible again at once. Full-screen apps, the lock screen and **Hide all** take the bar away. The island's free part is then measured beside the parts of this bar.
+
 ### Worked examples
 
 | Display | Work area in px | DPI | Compact size in px | Top-left in px |

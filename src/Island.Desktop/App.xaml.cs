@@ -34,6 +34,8 @@ public partial class App : Application
     private DesktopObserver? _observer;
     private DispatcherTimer? _observerThrottle;
     private DispatcherTimer? _taskbarDelay;
+    private OwnTaskbars? _bars;
+    private TaskbarLayout _taskbar = TaskbarLayout.Unknown;
     private int _windowCount;
     private IdentifyBadges? _badges;
     private SettingsWindow? _settingsWindow;
@@ -217,7 +219,9 @@ public partial class App : Application
         {
             Reconcile();
             _windows.SetRedacted(false);
+            _bars!.SetRedacted(false);
             _windows.SetReliable(true);
+            UpdateOccupied();
             UpdateTaskWindow();
             _players!.Check(_topology);
             _sitesDoor!.Check(_topology);
@@ -228,14 +232,24 @@ public partial class App : Application
         _taskbarDelay.Tick += async (_, _) =>
         {
             _taskbarDelay.Stop();
-            if (await TaskbarReader.ReadAsync() is { } layout)
+            if (await TaskbarReader.ReadAsync(_settings.Current.OwnTaskbar) is { } reading)
             {
-                _windows!.SetTaskbar(layout);
+                _taskbar = reading.Layout;
+                _bars!.SetReading(reading);
+                _windows!.SetTaskbar(_bars.Layout(_taskbar));
             }
         };
+        _bars = new OwnTaskbars(_pc!, TimeProvider.System, BarSources.Real());
+        _bars.Changed += () =>
+        {
+            KeepAboveTaskbar();
+            _windows!.SetTaskbar(_bars.Layout(_taskbar));
+        };
+        _bars.SettingsRequested += ShowSettings;
         _observer.Activated += () =>
         {
-            _windows!.KeepAboveTaskbar();
+            KeepAboveTaskbar();
+            _bars!.Refresh();
             ReadTaskbarSoon();
         };
         _observer.Changed += _observerThrottle.Start; // Starting a running timer does not delay it.
@@ -283,6 +297,7 @@ public partial class App : Application
             {
                 // Windows may already be mirroring, so withhold details until a scan confirms.
                 _windows.SetRedacted(true);
+                _bars!.SetRedacted(true);
                 ConcealWeb();
             }
 
@@ -340,6 +355,7 @@ public partial class App : Application
         _tasks?.Dispose();
         _observerThrottle?.Stop();
         _taskbarDelay?.Stop();
+        _bars?.Dispose();
         _observer?.Dispose();
         _displays?.Dispose();
         _badges?.Dispose();
@@ -454,6 +470,7 @@ public partial class App : Application
         IslandSettings settings = _settings!.Current;
         _topology = DisplayPolicy.MatchProfiles(_displays!.Current, settings);
         _windows!.Apply(_topology, settings);
+        _bars!.Apply(_topology, settings);
         _recording!.Keep(_topology);
         _players!.SetBlack(settings.Surface == IslandSurface.Black);
         _sitesDoor!.SetBlack(settings.Surface == IslandSurface.Black);
@@ -466,10 +483,23 @@ public partial class App : Application
     /// <summary>An app that opens or closes moves the buttons. Nobody asks while no island lies there.</summary>
     private void ReadTaskbarSoon()
     {
-        if (_settings!.Current.Shape == IslandShape.Taskbar)
+        if (_settings!.Current is { Shape: IslandShape.Taskbar } or { OwnTaskbar: true })
         {
             _taskbarDelay!.Stop();
             _taskbarDelay.Start();
+        }
+    }
+
+    private void KeepAboveTaskbar()
+    {
+        if (_bars!.Handles is { Count: > 0 } own)
+        {
+            _bars.KeepAbove(OverlayWindow.FindTaskbars());
+            _windows!.KeepAboveTaskbar(own);
+        }
+        else
+        {
+            _windows!.KeepAboveTaskbar([]);
         }
     }
 
@@ -482,10 +512,13 @@ public partial class App : Application
             ReadTaskbarSoon();
         }
 
-        _windows!.KeepAboveTaskbar();
-        _windows.Widgets.SetOthers(windows);
+        KeepAboveTaskbar();
+        _bars!.Refresh();
+        _windows!.Widgets.SetOthers(windows);
         _windows.Strips.KeepOnTop();
-        return _windows.SetOccupied(FullscreenPolicy.FindOccupied(windows, _topology.Screens));
+        IReadOnlySet<SurfaceId> occupied = FullscreenPolicy.FindOccupied(windows, _topology.Screens);
+        _bars.SetVisible(_windows.IsVisible, occupied);
+        return _windows.SetOccupied(occupied);
     }
 
     /// <summary>Withholds task window details at once, because a pending scan makes every display unsettled.</summary>
@@ -676,6 +709,7 @@ public partial class App : Application
     private void OnLockChanged(bool locked)
     {
         _windows!.SetLocked(locked);
+        UpdateOccupied();
         if (locked)
         {
             _capture!.Close();
