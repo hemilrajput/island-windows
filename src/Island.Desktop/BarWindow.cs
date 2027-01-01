@@ -17,8 +17,7 @@ using Island.Windows.Windowing;
 namespace Island.Desktop;
 
 /// <summary>
-/// Island's own taskbar on one display. It lies exactly over the one of Windows, which stays there and keeps its room:
-/// when this window goes, for whatever reason, the original is back at once.
+/// Island's own taskbar on one display. It lies exactly over the one of Windows, which stays there and keeps its room.
 /// </summary>
 internal sealed class BarWindow : Window
 {

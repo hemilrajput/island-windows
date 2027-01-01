@@ -28,12 +28,16 @@ public class OwnTaskbarTests
         Assert.Equal(desk.Strip, OverlayWindow.GetBounds(bar.Handle));
         Assert.True(bar.IsVisible && !bar.IsActive && bar.Topmost == false);
         Assert.Equal(3, bar.Apps.Count());
+        Assert.Equal([desk.Strip], desk.Covered);
         desk.Own.SetVisible(true, new HashSet<SurfaceId> { desk.Screen.Id }); // Something is full screen.
         Assert.Empty(desk.Own.Bars);
+        Assert.Empty(desk.Covered);
         desk.Own.SetVisible(true, new HashSet<SurfaceId>());
         Assert.Single(desk.Own.Bars);
+        Assert.Single(desk.Covered);
         desk.Own.ShowWindowsTaskbar();
         Assert.Empty(desk.Own.Bars);
+        Assert.Empty(desk.Covered);
     });
 
     [Fact]
@@ -167,7 +171,7 @@ public class OwnTaskbarTests
                 p => p with { Overrides = p.Overrides with { Privacy = details ? PrivacyLevel.Details : PrivacyLevel.Generic } }) with { Motion = MotionMode.Off, Surface = IslandSurface.Black };
             Strip = new PixelRect(0, P(452), P(width), P(500));
             Own = new OwnTaskbars(new PcHub(null, Dispatcher.CurrentDispatcher), TimeProvider.System, new BarSources(
-                () => Windows, app => Face(app.Key), app => Did.Add($"start {app.Key}"), w => Did.Add($"activate {w}"), w => Did.Add($"minimize {w}"), w => Did.Add($"close {w}")));
+                () => Windows, app => Face(app.Key), app => Did.Add($"start {app.Key}"), w => Did.Add($"activate {w}"), w => Did.Add($"minimize {w}"), w => Did.Add($"close {w}"), covered => Covered = covered));
             Own.SetReading(new TaskbarReading(new TaskbarLayout([Strip], [Strip]), [new("mail"), new("web"), new("notes")], true));
             Own.SetVisible(true, new HashSet<SurfaceId>());
             Apply(s => s);
@@ -182,6 +186,8 @@ public class OwnTaskbarTests
         public IslandSettings Settings { get; private set; }
 
         public List<string> Did { get; } = [];
+
+        public IReadOnlyList<PixelRect> Covered { get; private set; } = [];
 
         public IReadOnlyList<BarWindowInfo> Windows { get; set; } = [new(11, "mail", null, IsActive: true), new(21, "web", null), new(22, "web", null)];
 

@@ -35,6 +35,7 @@ public partial class App : Application
     private DispatcherTimer? _observerThrottle;
     private DispatcherTimer? _taskbarDelay;
     private OwnTaskbars? _bars;
+    private TaskbarCover? _cover;
     private TaskbarLayout _taskbar = TaskbarLayout.Unknown;
     private int _windowCount;
     private IdentifyBadges? _badges;
@@ -239,7 +240,7 @@ public partial class App : Application
                 _windows!.SetTaskbar(_bars.Layout(_taskbar));
             }
         };
-        _bars = new OwnTaskbars(_pc!, TimeProvider.System, BarSources.Real());
+        _bars = new OwnTaskbars(_pc!, TimeProvider.System, BarSources.Real((_cover = new TaskbarCover(Environment.ProcessPath!)).Apply));
         _bars.Changed += () =>
         {
             KeepAboveTaskbar();
@@ -356,6 +357,7 @@ public partial class App : Application
         _observerThrottle?.Stop();
         _taskbarDelay?.Stop();
         _bars?.Dispose();
+        _cover?.Dispose();
         _observer?.Dispose();
         _displays?.Dispose();
         _badges?.Dispose();

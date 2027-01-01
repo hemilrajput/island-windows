@@ -15,12 +15,13 @@ namespace Island.Desktop;
 /// <summary>What the bars need from Windows. Replaced in tests, so those never start or move a real app.</summary>
 internal sealed record BarSources(
     Func<IReadOnlyList<BarWindowInfo>> Windows, Func<BarApp, AppFace> Face, Action<BarApp> Start,
-    Action<long> Activate, Action<long> Minimize, Action<long> Close)
+    Action<long> Activate, Action<long> Minimize, Action<long> Close, Action<IReadOnlyList<PixelRect>> Cover)
 {
-    public static BarSources Real()
+    /// <param name="cover">Gets the places of the bars that are shown.</param>
+    public static BarSources Real(Action<IReadOnlyList<PixelRect>> cover)
     {
         var windows = new AppWindows();
-        return new BarSources(windows.Read, ReadFace, app => ShellApps.Start(app.AppId, app.Path), AppWindows.Activate, AppWindows.Minimize, AppWindows.Close);
+        return new BarSources(windows.Read, ReadFace, app => ShellApps.Start(app.AppId, app.Path), AppWindows.Activate, AppWindows.Minimize, AppWindows.Close, cover);
     }
 
     private static AppFace ReadFace(BarApp app)
@@ -63,8 +64,8 @@ internal sealed record BarSources(
 }
 
 /// <summary>
-/// Island's taskbar on every display that has one of Windows. Nothing is hidden or changed in Windows: each bar only lies
-/// on top, so a crash leaves the original behind. Dispatcher-owned.
+/// Island's taskbar on every display that has one of Windows. Each bar lies on top, and <see cref="TaskbarCover"/> makes the
+/// original below see-through meanwhile. Dispatcher-owned.
 /// </summary>
 internal sealed class OwnTaskbars : IDisposable
 {
@@ -181,7 +182,12 @@ internal sealed class OwnTaskbars : IDisposable
         {
             Guard(id, () => OverlayWindow.KeepAbove(bar.Handle, bars));
         }
+
+        Cover();
     }
+
+    /// <summary>Windows lifts its taskbar above everything while Start or a panel is open, so it must not be seen then.</summary>
+    private void Cover() => _sources.Cover([.. _bars.Values.Where(b => b.IsVisible).Select(b => OverlayWindow.GetBounds(b.Handle)).OfType<PixelRect>()]);
 
     public void Dispose()
     {
@@ -253,6 +259,7 @@ internal sealed class OwnTaskbars : IDisposable
 
         if (changed)
         {
+            Cover();
             Changed?.Invoke();
         }
     }
